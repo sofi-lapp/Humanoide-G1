@@ -1,0 +1,117 @@
+<resources>
+    <string name="app_name">Habitat Inspection</string>
+    <string name="brand_header">HABITAT / INSPECTION</string>
+    <string name="operator_panel_eyebrow">Panel operativo · Martina</string>
+    <string name="nav_properties">Propiedades</string>
+    <string name="nav_inspection">Inspección</string>
+    <string name="nav_alerts">Alertas</string>
+    <string name="nav_history">Historial</string>
+
+    <string name="connect_eyebrow">Selección del robot</string>
+    <string name="connect_scanning">Localizando el robot</string>
+    <string name="connect_found">Robot encontrado</string>
+    <string name="connect_entering">Ingresando al sistema</string>
+    <string name="connect_scanning_sub">Escaneando el entorno</string>
+    <string name="connect_robot_name">Unitree G1 · robot simulado</string>
+    <string name="connect_scanning_hint">Buscando robots disponibles en la red local simulada.</string>
+    <string name="connect_available">Robots disponibles</string>
+    <string name="connect_card_sub">Conexión simulada · batería inicial 92%</string>
+    <string name="connect_cta">Seleccionar y conectar</string>
+    <string name="connect_cta_loading">Conectando…</string>
+
+    <string name="properties_hero_title">Seleccione una propiedad para iniciar la inspección</string>
+    <string name="properties_saved_title">Propiedades guardadas</string>
+    <string name="properties_new_button">Nueva</string>
+    <string name="properties_route_configured">Ruta configurada</string>
+    <string name="properties_edit_button">Editar</string>
+    <string name="properties_empty_title">Todavía no hay propiedades</string>
+    <string name="properties_empty_body">Creá una para definir la ruta del robot.</string>
+    <string name="properties_repeat_scan">Repetir búsqueda del robot</string>
+
+    <string name="sheet_local_config">Configuración local</string>
+    <string name="sheet_create_property">Crear propiedad</string>
+    <string name="sheet_edit_property">Editar propiedad</string>
+    <string name="sheet_name_label">Nombre</string>
+    <string name="sheet_name_placeholder">Ej. Depto. Belgrano</string>
+    <string name="sheet_address_label">Dirección</string>
+    <string name="sheet_address_placeholder">Calle, número, barrio</string>
+    <string name="sheet_rooms_label">Ambientes · uno por línea</string>
+    <string name="sheet_room_count_label">Cantidad de ambientes</string>
+    <string name="sheet_room_count_hint">Se creará un punto por ambiente</string>
+    <string name="sheet_save_cta">Guardar y definir puntos</string>
+
+    <string name="plan_eyebrow">Planificación de la inspección</string>
+    <string name="plan_fallback_title">Plan de recorrido</string>
+    <string name="plan_empty">Primero creá una propiedad</string>
+    <string name="plan_normal_title">Ruta normal</string>
+    <string name="plan_normal_sub">Secuencia nominal</string>
+    <string name="plan_incident_title">Con incidente</string>
+    <string name="plan_incident_sub">Escenario de prueba</string>
+    <string name="plan_scenario_label">Configuración de prueba · escenario simulado</string>
+    <string name="plan_stops_title">Puntos de parada</string>
+    <string name="plan_stops_editable">Orden editable</string>
+    <string name="plan_prechecks_title">Comprobaciones previas</string>
+    <string name="plan_prechecks_body">Confirmá cada condición en el lugar. La inspección se habilita cuando están todas.</string>
+    <string name="plan_start_cta">Iniciar inspección</string>
+
+    <string name="mission_title">Inspección</string>
+    <string name="mission_no_active_eyebrow">Sin recorrido activo</string>
+    <string name="mission_empty_title">No hay una inspección en curso</string>
+    <string name="mission_empty_body">Seleccioná una propiedad y configurá sus puntos para iniciar.</string>
+    <string name="mission_choose_property">Elegir propiedad</string>
+    <string name="mission_next_action">Qué hacer ahora</string>
+    <string name="mission_current_point">Punto actual</string>
+    <string name="mission_safe_point">P · Punto seguro</string>
+    <string name="mission_evaluated">evaluado</string>
+    <string name="mission_last_order">Última orden</string>
+    <string name="mission_operator_commands">Comandos del operador</string>
+    <string name="mission_current_instruction">Instrucción actual</string>
+    <string name="mission_simulator_toggle">Simulador de pruebas</string>
+    <string name="mission_simulator_notice">Panel de simulación, no forma parte de la operación real. Inyecta eventos en la inspección activa para probar fallas. El escenario principal se elige en Plan.</string>
+    <string name="mission_presence_check">Verificación presencial simulada realizada</string>
+    <string name="mission_recover_cta">Recuperar solo el robot</string>
+    <string name="mission_evidence_label">Evidencia de la inspección</string>
+    <string name="mission_evidence_cta">Ver informe y detalle por ambiente</string>
+
+    <string name="alerts_eyebrow">Centro de seguridad</string>
+    <string name="alerts_title">Alertas</string>
+    <string name="alerts_no_causes">Sin causas</string>
+    <string name="alerts_attention_title">Atención requerida</string>
+    <string name="alerts_attention_body">Reconocer una alerta no resuelve su causa ni reanuda el robot.</string>
+    <string name="alerts_history_title">Historial de alertas</string>
+    <string name="alerts_history_sub">Eventos de esta simulación local</string>
+    <string name="alerts_empty">No hay alertas registradas</string>
+    <string name="alerts_detail_eyebrow">Detalle de alerta</string>
+    <string name="alerts_event_status">Estado del evento</string>
+    <string name="alerts_ack_cta">C07 · Reconocer alerta</string>
+    <string name="alerts_popup_eyebrow">Alerta del sistema</string>
+    <string name="alerts_popup_body">La causa requiere revisión. Reconocer el evento no resuelve la condición operativa.</string>
+    <string name="alerts_popup_close">Cerrar</string>
+    <string name="alerts_popup_view">Ver alerta</string>
+
+    <string name="history_eyebrow">Informes de inspección</string>
+    <string name="history_title">Historial</string>
+    <string name="history_inspections">Inspecciones</string>
+    <string name="history_saved_local">Guardadas localmente</string>
+    <string name="history_completed">Completadas</string>
+    <string name="history_completion_rate">Tasa de finalización</string>
+    <string name="history_recent_title">Inspecciones recientes</string>
+    <string name="history_recent_sub">El historial incluye registros iniciales de ejemplo; las nuevas inspecciones se generan en esta simulación.</string>
+    <string name="history_empty">Aún no hay inspecciones</string>
+
+    <string name="report_eyebrow">Informe de inspección</string>
+    <string name="report_result_label">Resultado del pre-relevamiento</string>
+    <string name="report_log_title">Registro de la inspección</string>
+    <string name="report_log_sub">Órdenes, respuestas y eventos con su hora.</string>
+    <string name="report_log_empty">Sin eventos registrados.</string>
+
+    <string name="dialog_confirm_cta">Confirmar acción</string>
+    <string name="dialog_cancel_cta">Volver sin enviar</string>
+    <string name="dialog_c07_presence">Realicé la comprobación presencial simulada.</string>
+
+    <string name="cd_back">Volver</string>
+    <string name="cd_close">Cerrar</string>
+    <string name="cd_robot_menu">Abrir menú del robot</string>
+    <string name="cd_unitree">Robot Unitree G1</string>
+    <string name="cd_route_map">Representación esquemática del recorrido del robot</string>
+</resources>

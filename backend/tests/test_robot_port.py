@@ -1,0 +1,84 @@
+"""El servidor le avisa al robot cada estado decidido (sync) y convierte sus incidentes físicos en acciones del dominio."""
+import asyncio
+
+from habitat import domain
+from habitat.domain import SendCommand, Tick
+from habitat.models import Command, CommandArgs, MissionStatus, RobotState, now_ms
+from habitat.robot import Incident, SimulatedRobot
+from habitat.seed import demo_state
+from habitat.server import Runtime
+from habitat.store import Store
+
+
+class FakeRobot(SimulatedRobot):
+    name = "falso"
+
+    def __init__(self):
+        self.synced = []
+        self.pending = None
+
+    def sync(self, state):
+        self.synced.append(state.robot)
+
+    def incident(self):
+        pending, self.pending = self.pending, None
+        return pending
+
+
+def running_state():
+    """Estado con una inspección en curso y movimiento verificado."""
+    t = now_ms() - 10_000
+    s = demo_state(t)
+    s = domain.transition(s, domain.SetChecks(True), t)
+    s = domain.transition(s, SendCommand(Command.C01, CommandArgs(property=s.properties[0])), t)
+    for _ in range(6):
+        t += 500
+        s = domain.transition(s, Tick(), t)
+    assert domain.active_mission(s).status == MissionStatus.Running and s.movement
+    return s
+
+
+def make_runtime(robot):
+    runtime = Runtime(Store(":memory:"), robot)
+    runtime.state = running_state()
+    return runtime
+
+
+def test_tick_and_dispatch_sync_the_robot():
+    robot = FakeRobot()
+    runtime = make_runtime(robot)
+    asyncio.run(runtime.tick())
+    asyncio.run(runtime.dispatch(domain.SetChecks(False)))
+    assert len(robot.synced) == 2
+
+
+def test_fall_reported_by_robot_aborts_the_inspection():
+    robot = FakeRobot()
+    runtime = make_runtime(robot)
+    live_id = domain.active_mission(runtime.state).id
+    robot.pending = Incident.Fall
+    asyncio.run(runtime.tick())
+    mission = next(m for m in runtime.state.missions if m.id == live_id)
+    assert mission.status == MissionStatus.Aborted
+    assert runtime.state.robot == RobotState.Fallen
+    assert robot.synced[-1] == RobotState.Fallen
+
+
+def test_fall_is_not_applied_twice():
+    robot = FakeRobot()
+    runtime = make_runtime(robot)
+    robot.pending = Incident.Fall
+    asyncio.run(runtime.tick())
+    alerts = len(runtime.state.alerts)
+    robot.pending = Incident.Fall
+    asyncio.run(runtime.tick())
+    assert len(runtime.state.alerts) == alerts
+
+
+def test_blocked_path_reported_by_robot_leaves_the_inspection_stuck():
+    robot = FakeRobot()
+    runtime = make_runtime(robot)
+    robot.pending = Incident.Blocked
+    asyncio.run(runtime.tick())
+    assert domain.active_mission(runtime.state).status == MissionStatus.Stuck
+    assert not runtime.state.movement

@@ -1,0 +1,6 @@
+# Solo para HABITAT_ROBOT=mujoco (el G1 caminando en el simulador). Probado con mujoco 4.0.1 y onnxruntime 1.32 (Python 3.11).
+-r requirements.txt
+mujoco>=3.2
+onnxruntime>=1.18
+numpy>=1.26
+opencv-python>=4.9

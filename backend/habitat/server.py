@@ -9,7 +9,8 @@ REST:
 WebSocket:
   /ws/telemetry                          instantánea cada 500 ms (y tras cada acción)
 
-Variables de entorno: HABITAT_DB (ruta SQLite), HABITAT_SIM_ENDPOINTS=0 para deshabilitar las acciones de prueba.
+Variables de entorno: HABITAT_DB (ruta SQLite), HABITAT_SIM_ENDPOINTS=0 para deshabilitar las acciones de prueba,
+HABITAT_ROBOT=mujoco para usar el G1 del simulador (con HABITAT_ESCENARIO y HABITAT_VISOR=1, ver mujoco_robot.py).
 """
 from __future__ import annotations
 
@@ -26,7 +27,7 @@ from .models import (
     Command, DomainState, MissionStatus, RobotState, Scenario, args_from_json, now_ms,
     property_from_json, to_json,
 )
-from .robot import RobotAdapter, SimulatedRobot
+from .robot import Incident, RobotAdapter, SimulatedRobot
 from .seed import demo_state
 from .store import Store
 
@@ -78,6 +79,7 @@ class Runtime:
     async def dispatch(self, action: Any) -> dict[str, Any]:
         async with self.lock:
             self.state = domain.transition(self.state, action, now_ms(), self.robot)
+            self.robot.sync(self.state)
             self.dirty = True
             self.store.save(self.state)
             self.dirty = False
@@ -85,8 +87,20 @@ class Runtime:
 
     async def tick(self) -> None:
         async with self.lock:
-            self.state = domain.transition(self.state, domain.Tick(), now_ms(), self.robot)
+            now = now_ms()
+            self.state = domain.transition(self.state, domain.Tick(), now, self.robot)
+            self.state = self._apply_incident(self.state, now)
+            self.robot.sync(self.state)
             self.dirty = True
+
+    def _apply_incident(self, state: DomainState, now: int) -> DomainState:
+        """Lo que el robot detecta físicamente entra al dominio como las mismas acciones que prueba el simulador."""
+        incident = self.robot.incident()
+        if incident == Incident.Fall and state.robot != RobotState.Fallen:
+            return domain.transition(state, domain.SimulateFall(), now, self.robot)
+        if incident == Incident.Blocked:
+            return domain.transition(state, domain.BlockPath(), now, self.robot)
+        return state
 
     async def run(self) -> None:
         since_save = 0.0
@@ -133,12 +147,20 @@ def parse_action(body: dict[str, Any], allow_test_actions: bool) -> Any:
     raise HTTPException(422, f"Tipo de acción desconocido: {kind!r}")
 
 
+def robot_from_env() -> RobotAdapter:
+    if os.environ.get("HABITAT_ROBOT", "simulado") == "mujoco":
+        from .mujoco_robot import MuJoCoRobot  # importa mujoco solo si se pide
+        return MuJoCoRobot(os.environ.get("HABITAT_ESCENARIO", "depto_2_ambientes"),
+                           visor=os.environ.get("HABITAT_VISOR") == "1")
+    return SimulatedRobot()
+
+
 def create_app(db_path: str | None = None, robot: RobotAdapter | None = None,
                run_loop: bool = True, allow_test_actions: bool | None = None) -> FastAPI:
     db_path = db_path or os.environ.get("HABITAT_DB", os.path.join(os.path.dirname(__file__), "..", "data", "habitat.db"))
     if allow_test_actions is None:
         allow_test_actions = os.environ.get("HABITAT_SIM_ENDPOINTS", "1") != "0"
-    runtime = Runtime(Store(db_path), robot or SimulatedRobot(), allow_test_actions)
+    runtime = Runtime(Store(db_path), robot or robot_from_env(), allow_test_actions)
 
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI):

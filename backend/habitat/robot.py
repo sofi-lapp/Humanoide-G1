@@ -1,15 +1,19 @@
 """Frontera con el robot.
 
 El dominio nunca habla con MuJoCo ni con el SDK de Unitree: pide al adaptador que avance un paso de la
-inspección y recibe lo observado. Hoy hay un adaptador simulado (el mismo comportamiento nominal que tenía
-la app). Más adelante se agregan `MuJoCoRobot` (simulador del G1) y `UnitreeRobot` (G1 real, unitree_sdk2)
-implementando esta misma interfaz, sin tocar el dominio ni la app.
+inspección y recibe lo observado. Hay dos adaptadores: `SimulatedRobot` (el comportamiento nominal que tenía la app)
+y `MuJoCoRobot` (el G1 caminando en el simulador, en `mujoco_robot.py`). Más adelante se agrega `UnitreeRobot`
+(G1 real, unitree_sdk2) implementando esta misma interfaz, sin tocar el dominio ni la app.
+
+Además de `advance`, el servidor le pasa al robot cada estado ya decidido (`sync`), para que un robot físico se
+detenga, pause o vuelva al punto seguro, y le pregunta si pasó algo que el dominio no puede inferir (`incident`).
 """
 from __future__ import annotations
 
+import enum
 import math
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Optional, Protocol
 
 from .models import DomainState, Mission, Scenario
 
@@ -21,11 +25,24 @@ class Advance:
     battery: int         # batería tras este paso (%)
 
 
+class Incident(enum.Enum):
+    Fall = "caída"
+    Blocked = "paso bloqueado"
+
+
 class RobotAdapter(Protocol):
     name: str
 
     def advance(self, state: DomainState, mission: Mission) -> Advance:
         """Avanza un paso por el ambiente actual de la misión y devuelve lo observado."""
+        ...
+
+    def sync(self, state: DomainState) -> None:
+        """Recibe el estado ya decidido por el dominio (tras cada tick y cada acción)."""
+        ...
+
+    def incident(self) -> Optional[Incident]:
+        """Incidente físico detectado por el robot desde la última consulta, si hubo."""
         ...
 
 
@@ -50,3 +67,9 @@ class SimulatedRobot:
                 ids.append(object_id)
         battery = state.battery - 1 if state.battery > 21 else state.battery
         return Advance(coverage=coverage, object_ids=ids, battery=battery)
+
+    def sync(self, state: DomainState) -> None:
+        pass
+
+    def incident(self) -> Optional[Incident]:
+        return None

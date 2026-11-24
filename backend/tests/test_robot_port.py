@@ -158,3 +158,12 @@ def test_reconnecting_during_return_reports_where_the_robot_really_is():
     s = domain.transition(s, domain.SetNetwork(False), t, home)
     s = domain.transition(s, domain.SetNetwork(True), t + 3000, home)
     assert s.location == "P"
+
+
+def test_presential_recovery_leaves_the_robot_at_p():
+    s = running_state()
+    t = now_ms()
+    s = domain.transition(s, domain.SimulateFall(), t)
+    assert s.location != "P"
+    s = domain.transition(s, domain.Recover(presence=True), t)
+    assert s.robot == RobotState.Ready and s.location == "P"

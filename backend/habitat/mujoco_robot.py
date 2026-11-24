@@ -342,10 +342,10 @@ class MuJoCoRobot:
         ambiente = self._ambientes.get(normalizar(nombre))
         if ambiente is None:
             # El robot no tiene cómo llegar a un ambiente que el escenario no tiene: nunca se informa como recorrido.
-            clave = f"{mission.id}/{nombre}"
-            if clave not in self._sin_mapear:
-                self._sin_mapear.add(clave)
-                self._incidente = Incident.Blocked
+            # Se traba cada vez que se intenta (también tras reanudar): la salida es volver a P o cancelar.
+            self._incidente = Incident.Blocked
+            if nombre not in self._sin_mapear:
+                self._sin_mapear.add(nombre)
                 log.warning("El ambiente %r no existe en el escenario: se informa paso bloqueado.", nombre)
             return Advance(coverage=actual.coverage, object_ids=list(actual.ids), battery=battery)
         cobertura, vistos = self._sim.inspeccionar(f"{mission.id}/{nombre}", ambiente)

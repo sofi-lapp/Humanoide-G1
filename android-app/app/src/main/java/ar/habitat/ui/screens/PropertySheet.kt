@@ -1,0 +1,372 @@
+package ar.habitat.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Remove
+import androidx.compose.material.icons.outlined.Save
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ar.habitat.R
+import ar.habitat.data.MockData
+import ar.habitat.model.Property
+import ar.habitat.ui.components.HabitatButton
+import ar.habitat.ui.theme.*
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun PropertySheet(
+    property: Property?,
+    locked: Boolean,
+    onClose: () -> Unit,
+    onSubmit: (name: String, address: String, roomsText: String, roomCount: Int) -> String,
+) {
+    val sheetKey = property?.id ?: "new"
+    var name by rememberSaveable(sheetKey) { mutableStateOf(property?.name.orEmpty()) }
+    var address by rememberSaveable(sheetKey) { mutableStateOf(property?.address.orEmpty()) }
+    var roomsText by rememberSaveable(sheetKey) {
+        mutableStateOf(property?.rooms?.joinToString("\n") ?: "Living\nCocina\nDormitorio\nBaño")
+    }
+    var roomCount by rememberSaveable(sheetKey) { mutableIntStateOf(property?.rooms?.size ?: 3) }
+    var error by rememberSaveable(sheetKey) { mutableStateOf("") }
+
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MdSurface,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 14.dp, bottom = 10.dp)
+                    .size(width = 44.dp, height = 6.dp)
+                    .clip(CircleShape)
+                    .background(HandleGray),
+            )
+        },
+    ) {
+        PropertySheetBody(
+            isEditing = property != null,
+            name = name,
+            address = address,
+            roomsText = roomsText,
+            roomCount = roomCount,
+            error = error,
+            locked = locked,
+            onNameChange = { name = it },
+            onAddressChange = { address = it },
+            onRoomsTextChange = { roomsText = it },
+            onRoomCountChange = { roomCount = it.coerceIn(1, 10) },
+            onClose = onClose,
+            onSave = { error = onSubmit(name, address, roomsText, roomCount) },
+        )
+    }
+}
+
+@Composable
+private fun PropertySheetBody(
+    isEditing: Boolean,
+    name: String,
+    address: String,
+    roomsText: String,
+    roomCount: Int,
+    error: String,
+    locked: Boolean,
+    onNameChange: (String) -> Unit,
+    onAddressChange: (String) -> Unit,
+    onRoomsTextChange: (String) -> Unit,
+    onRoomCountChange: (Int) -> Unit,
+    onClose: () -> Unit,
+    onSave: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .imePadding()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.sheet_local_config).uppercase(),
+                    fontSize = 11.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.65.sp,
+                    color = SlateSubtle,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(
+                        if (isEditing) R.string.sheet_edit_property else R.string.sheet_create_property,
+                    ),
+                    fontSize = 24.sp,
+                    lineHeight = 29.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.8).sp,
+                    color = MdOnSurface,
+                )
+            }
+            Surface(
+                onClick = onClose,
+                shape = CircleShape,
+                color = Color(0xFFE9EDEA),
+                modifier = Modifier.size(36.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = stringResource(R.string.cd_close),
+                        tint = Color(0xFF46667B),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+
+        PropertyField(
+            label = stringResource(R.string.sheet_name_label),
+            value = name,
+            placeholder = stringResource(R.string.sheet_name_placeholder),
+            enabled = !locked,
+            singleLine = true,
+            onValueChange = onNameChange,
+        )
+
+        PropertyField(
+            label = stringResource(R.string.sheet_address_label),
+            value = address,
+            placeholder = stringResource(R.string.sheet_address_placeholder),
+            enabled = !locked,
+            singleLine = true,
+            onValueChange = onAddressChange,
+        )
+
+        if (isEditing) {
+            PropertyField(
+                label = stringResource(R.string.sheet_rooms_label),
+                value = roomsText,
+                placeholder = "",
+                enabled = !locked,
+                singleLine = false,
+                onValueChange = onRoomsTextChange,
+            )
+        } else {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.sheet_room_count_label),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = LabelBlue,
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.sheet_room_count_hint),
+                        fontSize = 11.sp,
+                        color = SlateMuted,
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = Color.White,
+                    border = BorderStroke(1.dp, Color(0xFFC9D0D4)),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        val canDec = !locked && roomCount > 1
+                        val canInc = !locked && roomCount < 10
+                        Surface(
+                            onClick = { onRoomCountChange(roomCount - 1) },
+                            enabled = canDec,
+                            shape = RoundedCornerShape(12.dp),
+                            color = DividerSoft.copy(alpha = if (canDec) 1f else 0.35f),
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Remove,
+                                    contentDescription = "Quitar ambiente",
+                                    tint = DarkInk,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                        Text(
+                            text = roomCount.toString(),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MdOnSurface,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.width(22.dp),
+                        )
+                        Surface(
+                            onClick = { onRoomCountChange(roomCount + 1) },
+                            enabled = canInc,
+                            shape = RoundedCornerShape(12.dp),
+                            color = SteelAccent.copy(alpha = if (canInc) 1f else 0.35f),
+                            modifier = Modifier.size(34.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Add,
+                                    contentDescription = "Agregar ambiente",
+                                    tint = DarkInk,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        HabitatButton(
+            text = stringResource(R.string.sheet_save_cta),
+            onClick = onSave,
+            enabled = !locked,
+            icon = Icons.Outlined.Save,
+            modifier = Modifier.fillMaxWidth(),
+        )
+
+        if (error.isNotBlank()) {
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = ErrorPillBg,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = error,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ErrorDangerDark,
+                    modifier = Modifier.padding(12.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PropertyField(
+    label: String,
+    value: String,
+    placeholder: String,
+    enabled: Boolean,
+    singleLine: Boolean,
+    onValueChange: (String) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            color = LabelBlue,
+        )
+        OutlinedTextField(
+            value = value,
+            onValueChange = onValueChange,
+            enabled = enabled,
+            singleLine = singleLine,
+            minLines = if (singleLine) 1 else 5,
+            shape = RoundedCornerShape(12.dp),
+            placeholder = {
+                if (placeholder.isNotBlank()) {
+                    Text(text = placeholder, fontSize = 14.sp, color = Color(0xFF94A8B8))
+                }
+            },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = Color.White,
+                unfocusedContainerColor = Color.White,
+                disabledContainerColor = Color.White.copy(alpha = 0.7f),
+                focusedBorderColor = MdPrimary,
+                unfocusedBorderColor = MdOutline,
+            ),
+            modifier = Modifier.fillMaxWidth(),
+        )
+    }
+}
+
+@Preview(name = "Crear propiedad", showBackground = true)
+@Composable
+private fun CreatePropertyPreview() {
+    HabitatTheme {
+        Surface(color = MdSurface) {
+            PropertySheetBody(
+                isEditing = false,
+                name = "",
+                address = "",
+                roomsText = "",
+                roomCount = 3,
+                error = "",
+                locked = false,
+                onNameChange = {},
+                onAddressChange = {},
+                onRoomsTextChange = {},
+                onRoomCountChange = {},
+                onClose = {},
+                onSave = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Editar propiedad", showBackground = true)
+@Composable
+private fun EditPropertyPreview() {
+    val prop = MockData.createDemoState().properties.first()
+    HabitatTheme {
+        Surface(color = MdSurface) {
+            PropertySheetBody(
+                isEditing = true,
+                name = prop.name,
+                address = prop.address,
+                roomsText = prop.rooms.joinToString("\n"),
+                roomCount = prop.rooms.size,
+                error = "",
+                locked = false,
+                onNameChange = {},
+                onAddressChange = {},
+                onRoomsTextChange = {},
+                onRoomCountChange = {},
+                onClose = {},
+                onSave = {},
+            )
+        }
+    }
+}

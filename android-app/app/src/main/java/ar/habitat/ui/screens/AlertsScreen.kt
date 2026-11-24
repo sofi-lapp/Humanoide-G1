@@ -1,0 +1,463 @@
+package ar.habitat.ui.screens
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import ar.habitat.R
+import ar.habitat.data.MockData
+import ar.habitat.model.AlertItem
+import ar.habitat.model.AlertSeverity
+import ar.habitat.model.PillTone
+import ar.habitat.ui.components.HabitatButton
+import ar.habitat.ui.components.StatusPill
+import ar.habitat.ui.components.TopBar
+import ar.habitat.ui.state.HabitatFormatters
+import ar.habitat.ui.theme.*
+
+@Composable
+fun AlertsScreen(
+    alerts: List<AlertItem>,
+    activeCausesCount: Int,
+    onSelectAlert: (AlertItem) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val reversed = alerts.asReversed()
+
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MdSurface),
+    ) {
+        TopBar(
+            title = stringResource(R.string.alerts_title),
+            eyebrow = stringResource(R.string.alerts_eyebrow),
+            action = {
+                StatusPill(
+                    text = if (activeCausesCount > 0) {
+                        "$activeCausesCount activas"
+                    } else {
+                        stringResource(R.string.alerts_no_causes)
+                    },
+                    tone = if (activeCausesCount > 0) PillTone.Error else PillTone.Success,
+                )
+            },
+        )
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (activeCausesCount > 0) {
+                item(key = "attention_banner") {
+                    Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = ErrorSoftBg,
+                        border = BorderStroke(1.dp, ErrorSoftBorder),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(16.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(ErrorBadge),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.GppMaybe,
+                                    contentDescription = stringResource(R.string.alerts_attention_title),
+                                    tint = Color.White,
+                                    modifier = Modifier.size(21.dp),
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.alerts_attention_title),
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = Color(0xFF832D26),
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = stringResource(R.string.alerts_attention_body),
+                                    fontSize = 12.sp,
+                                    lineHeight = 18.sp,
+                                    color = Color(0xFF7D5A56),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            item(key = "alerts_header") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = if (activeCausesCount > 0) 12.dp else 4.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Column {
+                        Text(
+                            text = stringResource(R.string.alerts_history_title),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MdOnSurface,
+                        )
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = stringResource(R.string.alerts_history_sub),
+                            fontSize = 11.sp,
+                            color = SlateMuted,
+                        )
+                    }
+                    Text(
+                        text = "${alerts.size} eventos",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = Color(0xFF6D8798),
+                    )
+                }
+            }
+
+            if (reversed.isEmpty()) {
+                item(key = "alerts_empty") {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 56.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.CheckCircle,
+                            contentDescription = null,
+                            tint = SteelAccent,
+                            modifier = Modifier.size(34.dp),
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(
+                            text = stringResource(R.string.alerts_empty),
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = MdOnSurface,
+                        )
+                    }
+                }
+            } else {
+                items(items = reversed, key = { it.id }) { alert ->
+                    AlertCard(alert = alert, onClick = { onSelectAlert(alert) })
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlertCard(alert: AlertItem, onClick: () -> Unit) {
+    val isCritical = alert.severity == AlertSeverity.Critical
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, MdOutlineVariant),
+        shadowElevation = 1.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (isCritical) ErrorIconBg else WarningCardBg),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = if (isCritical) Icons.Outlined.GppMaybe else Icons.Outlined.WarningAmber,
+                    contentDescription = alert.severity.label,
+                    tint = if (isCritical) ErrorIconText else WarningAccent,
+                    modifier = Modifier.size(19.dp),
+                )
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.Top,
+                ) {
+                    Text(
+                        text = alert.text,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MdOnSurface,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.Outlined.ChevronRight,
+                        contentDescription = "Ver detalle",
+                        tint = Color(0xFF899399),
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = HabitatFormatters.formatDateTime(alert.occurredAtMs),
+                    fontSize = 11.sp,
+                    color = SlateMuted,
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = DividerLight)
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = (if (alert.active) "Causa activa" else "Resuelta").uppercase(),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 0.88.sp,
+                        color = SlateMuted,
+                    )
+                    Text(
+                        text = if (alert.acknowledged) "Reconocida" else "Pendiente",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MdPrimary,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AlertDetailSheet(
+    alert: AlertItem,
+    disabledReason: String,
+    onClose: () -> Unit,
+    onAcknowledge: () -> Unit,
+) {
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = MdSurface,
+        dragHandle = {
+            Box(
+                modifier = Modifier
+                    .padding(top = 14.dp, bottom = 10.dp)
+                    .size(width = 44.dp, height = 6.dp)
+                    .clip(CircleShape)
+                    .background(HandleGray),
+            )
+        },
+    ) {
+        AlertDetailBody(
+            alert = alert,
+            disabledReason = disabledReason,
+            onClose = onClose,
+            onAcknowledge = onAcknowledge,
+        )
+    }
+}
+
+@Composable
+private fun AlertDetailBody(
+    alert: AlertItem,
+    disabledReason: String,
+    onClose: () -> Unit,
+    onAcknowledge: () -> Unit,
+) {
+    val isCritical = alert.severity == AlertSeverity.Critical
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.Top,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.alerts_detail_eyebrow).uppercase(),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.65.sp,
+                    color = SlateSubtle,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = alert.text,
+                    fontSize = 23.sp,
+                    lineHeight = 28.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.7).sp,
+                    color = MdOnSurface,
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = HabitatFormatters.formatDateTime(alert.occurredAtMs),
+                    fontSize = 12.sp,
+                    color = Color(0xFF758FA0),
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Surface(
+                onClick = onClose,
+                shape = CircleShape,
+                color = Color(0xFFE9EDEA),
+                modifier = Modifier.size(36.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Outlined.Close,
+                        contentDescription = stringResource(R.string.cd_close),
+                        tint = Color(0xFF46667B),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = if (isCritical) ErrorIconBg else WarningCardBg,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(
+                modifier = Modifier.padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                StatusPill(
+                    text = alert.severity.label,
+                    tone = if (isCritical) PillTone.Error else PillTone.Warning,
+                )
+                Text(
+                    text = if (alert.active) "Causa activa" else "Causa resuelta",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = if (isCritical) ErrorDangerDark else WarningPillText,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = Color.White,
+            border = BorderStroke(1.dp, MdOutlineVariant),
+            shadowElevation = 1.dp,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text(
+                    text = stringResource(R.string.alerts_event_status),
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MdOnSurface,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                val ackText = if (alert.acknowledged) {
+                    val whenStr = alert.acknowledgedAtMs?.let { HabitatFormatters.formatDateTime(it) }.orEmpty()
+                    "Reconocida $whenStr. Reconocer no resuelve la causa."
+                } else {
+                    "Aún no fue reconocida. Las alertas críticas requieren comprobación presencial simulada."
+                }
+                Text(
+                    text = ackText,
+                    fontSize = 12.sp,
+                    lineHeight = 19.sp,
+                    color = SlateSubtle,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+        HabitatButton(
+            text = stringResource(R.string.alerts_ack_cta),
+            onClick = onAcknowledge,
+            enabled = disabledReason.isBlank(),
+            icon = Icons.Outlined.Check,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        if (disabledReason.isNotBlank()) {
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = disabledReason,
+                fontSize = 11.sp,
+                color = SlateMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+@Preview(name = "Alertas", showBackground = true)
+@Composable
+private fun AlertsPreview() {
+    val demo = MockData.createDemoState()
+    HabitatTheme {
+        AlertsScreen(
+            alerts = demo.alerts,
+            activeCausesCount = demo.alerts.count { it.active },
+            onSelectAlert = {},
+        )
+    }
+}
+
+@Preview(name = "Detalle alerta", showBackground = true)
+@Composable
+private fun AlertDetailPreview() {
+    val demo = MockData.createDemoState()
+    HabitatTheme {
+        Surface(color = MdSurface) {
+            AlertDetailBody(
+                alert = demo.alerts.first(),
+                disabledReason = "",
+                onClose = {},
+                onAcknowledge = {},
+            )
+        }
+    }
+}

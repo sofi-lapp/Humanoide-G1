@@ -1,0 +1,194 @@
+"""API de Habitat Inspection.
+
+REST:
+  GET  /api/health                       estado del servicio y del adaptador de robot
+  GET  /api/state                        instantánea completa
+  POST /api/actions                      enviar una intención (comando del operador o acción del simulador)
+  GET  /api/missions/{id}/report         informe por ambiente y resultado
+  GET  /api/missions/{id}/log            registro horario de la inspección
+WebSocket:
+  /ws/telemetry                          instantánea cada 500 ms (y tras cada acción)
+
+Variables de entorno: HABITAT_DB (ruta SQLite), HABITAT_SIM_ENDPOINTS=0 para deshabilitar las acciones de prueba.
+"""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+import os
+from typing import Any
+
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+
+from . import domain
+from .models import (
+    Command, DomainState, MissionStatus, RobotState, Scenario, args_from_json, now_ms,
+    property_from_json, to_json,
+)
+from .robot import RobotAdapter, SimulatedRobot
+from .seed import demo_state
+from .store import Store
+
+TICK_S = 0.5
+SAVE_EVERY_S = 5.0
+
+
+class Runtime:
+    """Dueño del estado. Todas las mutaciones pasan por `dispatch`, bajo un lock."""
+
+    def __init__(self, store: Store, robot: RobotAdapter, allow_test_actions: bool = True):
+        self.store = store
+        self.robot = robot
+        self.allow_test_actions = allow_test_actions
+        self.lock = asyncio.Lock()
+        self.dirty = False
+        loaded = store.load()
+        if loaded is None:
+            self.state = demo_state()
+        else:
+            self.state = loaded
+            self._recover_after_restart()
+        self.store.save(self.state)
+
+    def _recover_after_restart(self) -> None:
+        """Si el servidor se reinició con una inspección viva, no hay garantía sobre el robot: se aborta."""
+        now = now_ms()
+        self.state.last_update_ms = now
+        self.state.next_step_ms = now + 1000
+        self.state.movement = False
+        self.state.link = True
+        am = domain.active_mission(self.state)
+        if am is not None:
+            am.status = MissionStatus.Aborted
+            am.ended_at_ms = now
+            self.state.robot = RobotState.Stopped
+            self.state.checks = False
+            self.state.sequence += 1
+            self.state.events.append(
+                domain.InspectionEvent(f"e-{self.state.sequence}", now, "Inspección abortada: el servidor se reinició.", am.id))
+        for o in self.state.orders:
+            if o.status.name == "Pending":
+                o.status = domain.OrderStatus.NoResponse
+                o.reason = "El servidor se reinició; no se reenvía"
+
+    def snapshot(self) -> dict[str, Any]:
+        return {"serverNowMs": now_ms(), "robotAdapter": self.robot.name, "state": to_json(self.state)}
+
+    async def dispatch(self, action: Any) -> dict[str, Any]:
+        async with self.lock:
+            self.state = domain.transition(self.state, action, now_ms(), self.robot)
+            self.dirty = True
+            self.store.save(self.state)
+            self.dirty = False
+            return self.snapshot()
+
+    async def tick(self) -> None:
+        async with self.lock:
+            self.state = domain.transition(self.state, domain.Tick(), now_ms(), self.robot)
+            self.dirty = True
+
+    async def run(self) -> None:
+        since_save = 0.0
+        while True:
+            await asyncio.sleep(TICK_S)
+            await self.tick()
+            since_save += TICK_S
+            if self.dirty and since_save >= SAVE_EVERY_S:
+                async with self.lock:
+                    self.store.save(self.state)
+                    self.dirty = False
+                since_save = 0.0
+
+
+def parse_action(body: dict[str, Any], allow_test_actions: bool) -> Any:
+    kind = body.get("type")
+    try:
+        if kind == "SendCommand":
+            return domain.SendCommand(Command[body["command"]], args_from_json(body.get("args")))
+        if kind == "SetChecks":
+            return domain.SetChecks(bool(body["value"]))
+        if kind == "SetScenario":
+            return domain.SetScenario(Scenario[body["value"]])
+        if kind == "SaveProperty":
+            return domain.SaveProperty(property_from_json(body["property"]))
+        if kind == "Recover":
+            return domain.Recover(bool(body.get("presence", False)))
+        test_actions = {
+            "SetNetwork": lambda: domain.SetNetwork(bool(body["online"])),
+            "SetBattery": lambda: domain.SetBattery(int(body["value"])),
+            "SimulateFall": domain.SimulateFall,
+            "BlockPath": domain.BlockPath,
+            "ResolveCause": domain.ResolveCause,
+            "SetTimeRatio": lambda: domain.SetTimeRatio(float(body["value"])),
+            "RequestStabilization": domain.RequestStabilization,
+            "RejectNext": domain.RejectNext,
+        }
+        if kind in test_actions:
+            if not allow_test_actions:
+                raise HTTPException(403, "Las acciones del simulador de pruebas están deshabilitadas.")
+            return test_actions[kind]()
+    except (KeyError, ValueError, TypeError) as exc:
+        raise HTTPException(422, f"Acción inválida: {exc!r}") from exc
+    raise HTTPException(422, f"Tipo de acción desconocido: {kind!r}")
+
+
+def create_app(db_path: str | None = None, robot: RobotAdapter | None = None,
+               run_loop: bool = True, allow_test_actions: bool | None = None) -> FastAPI:
+    db_path = db_path or os.environ.get("HABITAT_DB", os.path.join(os.path.dirname(__file__), "..", "data", "habitat.db"))
+    if allow_test_actions is None:
+        allow_test_actions = os.environ.get("HABITAT_SIM_ENDPOINTS", "1") != "0"
+    runtime = Runtime(Store(db_path), robot or SimulatedRobot(), allow_test_actions)
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_: FastAPI):
+        task = asyncio.create_task(runtime.run()) if run_loop else None
+        yield
+        if task:
+            task.cancel()
+        runtime.store.save(runtime.state)
+
+    app = FastAPI(title="Habitat Inspection API", version="0.1.0", lifespan=lifespan)
+    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+    app.state.runtime = runtime
+
+    @app.get("/api/health")
+    async def health():
+        return {"ok": True, "robotAdapter": runtime.robot.name, "testActions": runtime.allow_test_actions}
+
+    @app.get("/api/state")
+    async def get_state():
+        return runtime.snapshot()
+
+    @app.post("/api/actions")
+    async def post_action(body: dict[str, Any]):
+        return await runtime.dispatch(parse_action(body, runtime.allow_test_actions))
+
+    def _mission(mission_id: str):
+        m = next((m for m in runtime.state.missions if m.id == mission_id), None)
+        if m is None:
+            raise HTTPException(404, "Inspección inexistente.")
+        return m
+
+    @app.get("/api/missions/{mission_id}/report")
+    async def report(mission_id: str):
+        return domain.compute_report(_mission(mission_id))
+
+    @app.get("/api/missions/{mission_id}/log")
+    async def log(mission_id: str):
+        return domain.mission_log(runtime.state, _mission(mission_id))
+
+    @app.websocket("/ws/telemetry")
+    async def telemetry(ws: WebSocket):
+        await ws.accept()
+        try:
+            while True:
+                await ws.send_json(runtime.snapshot())
+                await asyncio.sleep(TICK_S)
+        except (WebSocketDisconnect, RuntimeError):
+            return
+
+    return app
+
+
+app = create_app()

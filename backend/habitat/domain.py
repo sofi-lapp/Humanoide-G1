@@ -527,6 +527,8 @@ def _tick(s, now_ms, robot, add_event, accept_order, reject, finish_mission, set
     s.next_step_ms = now_ms + 1000
 
     if live.status == MissionStatus.Returning:
+        if not robot.returned(s):
+            return
         if s.battery > 21:
             s.battery -= 1
         s.location = "P"

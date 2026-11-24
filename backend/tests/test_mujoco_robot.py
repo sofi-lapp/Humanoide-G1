@@ -88,6 +88,9 @@ class FakeSim:
     def incidente(self):
         return None
 
+    def llego_a_inicio(self):
+        return self.en_inicio
+
 
 def _running():
     from tests.test_robot_port import running_state
@@ -108,14 +111,19 @@ def test_advance_reports_coverage_and_obstacles_from_the_simulation():
     assert sim.clave == f"{live.id}/{live.property.route[live.index]}"
 
 
-def test_room_missing_from_the_scenario_is_skipped():
+def test_room_missing_from_the_scenario_is_never_reported_as_inspected():
     import copy
     from habitat import domain
+    from habitat.robot import Incident
     sim, s = FakeSim(), _running()
     live = copy.deepcopy(domain.active_mission(s))
     live.property.route[live.index] = "Altillo"
-    live.rooms["Altillo"] = live.rooms[live.property.rooms[0]]
-    assert _robot(sim).advance(s, live).coverage == 1.0
+    live.rooms["Altillo"] = copy.deepcopy(live.rooms[live.property.rooms[0]])
+    live.rooms["Altillo"].coverage = 0.0
+    robot = _robot(sim)
+    assert robot.advance(s, live).coverage == 0.0
+    assert robot.incident() == Incident.Blocked
+    assert robot.incident() is None  # se informa una sola vez por ambiente
 
 
 def test_battery_drains_one_percent_every_five_seconds():
@@ -141,6 +149,22 @@ def test_sync_translates_domain_state_to_robot_modes():
     s.robot = RobotState.Fallen
     robot.sync(s)
     assert sim.modos == ["inspeccionar", "quieto", "regresar", "quieto"]
+
+
+def test_robot_stops_when_the_link_is_lost():
+    sim, s = FakeSim(), _running()
+    s.link = False
+    _robot(sim).sync(s)
+    assert sim.modos == ["quieto"]
+
+
+def test_returned_means_the_simulated_robot_is_at_p():
+    sim = FakeSim()
+    sim.en_inicio = False
+    robot = _robot(sim)
+    assert not robot.returned(None)
+    sim.en_inicio = True
+    assert robot.returned(None)
 
 
 def test_recovered_robot_is_stood_up_again():

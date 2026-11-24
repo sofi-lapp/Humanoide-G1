@@ -82,3 +82,34 @@ def test_blocked_path_reported_by_robot_leaves_the_inspection_stuck():
     asyncio.run(runtime.tick())
     assert domain.active_mission(runtime.state).status == MissionStatus.Stuck
     assert not runtime.state.movement
+
+
+class SlowReturnRobot(SimulatedRobot):
+    """Robot que tarda en volver a P: el dominio no puede dar la inspección por terminada antes."""
+
+    def __init__(self):
+        self.home = False
+
+    def returned(self, state):
+        return self.home
+
+
+def test_inspection_completes_only_when_the_robot_is_back_at_p():
+    robot = SimulatedRobot()
+    t = now_ms()
+    s = demo_state(t)
+    s = domain.transition(s, domain.SetChecks(True), t)
+    s = domain.transition(s, SendCommand(Command.C01, CommandArgs(property=s.properties[0])), t)
+    while domain.active_mission(s) is None or domain.active_mission(s).status != MissionStatus.Returning:
+        t += 500
+        s = domain.transition(s, Tick(), t, robot)
+    slow = SlowReturnRobot()
+    for _ in range(6):
+        t += 500
+        s = domain.transition(s, Tick(), t, slow)
+    assert domain.active_mission(s).status == MissionStatus.Returning
+    slow.home = True
+    for _ in range(3):
+        t += 500
+        s = domain.transition(s, Tick(), t, slow)
+    assert s.missions[-1].status == MissionStatus.Completed and s.location == "P"

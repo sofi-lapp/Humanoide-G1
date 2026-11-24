@@ -3,7 +3,9 @@
 El dominio no cambia: sigue llamando a `advance` una vez por segundo. Lo que cambia es de dónde salen los datos:
   - cobertura: fracción de los puntos del ambiente (escenarios/<escenario>/ambientes.yaml) que el robot alcanzó;
   - obstáculos: muebles del ambiente que el LiDAR vio a RADIO_OBSTACULO o menos del robot;
-  - incidentes: caída (torso inclinado o bajo) y paso bloqueado (BLOQUEO_S sin acercarse al punto).
+  - incidentes: caída (torso inclinado o bajo) y paso bloqueado (BLOQUEO_S sin acercarse al punto, o un ambiente
+    que el escenario no tiene: nunca se informa como recorrido);
+  - seguridad: sin enlace el robot se queda quieto, y la inspección se cierra recién cuando el robot está en P.
 
 La física corre en un hilo propio a tiempo real (control a 50 Hz), porque la política de caminata no puede esperar
 al tick de 1 s del servidor. Reutiliza la caminata, el mapa y el planificador de launch_g1_nav.py (raíz del repo).
@@ -123,6 +125,7 @@ class Simulacion:
         self._prefijos: tuple[str, ...] = ()
         self._bloqueo = False
         self._pedido_reinicio = False
+        self._en_inicio = True
         self.caido = False
         self._reiniciar_fisica()
 
@@ -157,6 +160,10 @@ class Simulacion:
                 return Incident.Blocked
             return None
 
+    def llego_a_inicio(self) -> bool:
+        with self._lock:
+            return self._en_inicio
+
     def iniciar(self, visor: bool = False) -> None:
         threading.Thread(target=self._bucle, args=(visor,), daemon=True, name="g1-mujoco").start()
 
@@ -185,6 +192,8 @@ class Simulacion:
         if self._pedido_reinicio:
             self._reiniciar_fisica()
         pos, quat = nav.get_base_pose(self.data, self._addr)
+        with self._lock:
+            self._en_inicio = math.dist(pos[:2], INICIO) <= self._llegada
         if self._n % nav.RAYOS_CADA == 0:
             self._mirar(pos)
         meta = self._meta(pos)
@@ -303,6 +312,7 @@ class MuJoCoRobot:
         self.name = f"mujoco:{escenario}"
         self._ambientes = cargar_ambientes(escenario)
         self._sin_mapear: set[str] = set()
+        self._incidente: Optional[Incident] = None
         self._pasos = 0
         self._sim = sim or Simulacion(escenario)
         if sim is None:
@@ -316,10 +326,13 @@ class MuJoCoRobot:
         battery = state.battery - 1 if descarga else state.battery
         ambiente = self._ambientes.get(normalizar(nombre))
         if ambiente is None:
-            if nombre not in self._sin_mapear:
-                self._sin_mapear.add(nombre)
-                log.warning("El ambiente %r no existe en el escenario; se da por recorrido sin obstáculos.", nombre)
-            return Advance(coverage=1.0, object_ids=list(actual.ids), battery=battery)
+            # El robot no tiene cómo llegar a un ambiente que el escenario no tiene: nunca se informa como recorrido.
+            clave = f"{mission.id}/{nombre}"
+            if clave not in self._sin_mapear:
+                self._sin_mapear.add(clave)
+                self._incidente = Incident.Blocked
+                log.warning("El ambiente %r no existe en el escenario: se informa paso bloqueado.", nombre)
+            return Advance(coverage=actual.coverage, object_ids=list(actual.ids), battery=battery)
         cobertura, vistos = self._sim.inspeccionar(f"{mission.id}/{nombre}", ambiente)
         return Advance(coverage=cobertura, object_ids=list(dict.fromkeys([*actual.ids, *vistos])), battery=battery)
 
@@ -327,8 +340,8 @@ class MuJoCoRobot:
         if state.robot == RobotState.Ready and self._sim.caido:
             self._sim.reiniciar()
         live = domain.active_mission(state)
-        if state.robot in (RobotState.Stopped, RobotState.Fallen):
-            modo = "quieto"
+        if state.robot in (RobotState.Stopped, RobotState.Fallen) or not state.link:
+            modo = "quieto"  # sin enlace el movimiento no es verificable: el robot se detiene por seguridad
         elif live is None or live.status == MissionStatus.Returning:
             modo = "regresar"
         elif live.status == MissionStatus.Running and state.movement:
@@ -338,4 +351,10 @@ class MuJoCoRobot:
         self._sim.modo(modo)
 
     def incident(self) -> Optional[Incident]:
+        if self._incidente is not None:
+            incidente, self._incidente = self._incidente, None
+            return incidente
         return self._sim.incidente()
+
+    def returned(self, state: DomainState) -> bool:
+        return self._sim.llego_a_inicio() and not self._sim.caido

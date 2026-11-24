@@ -45,6 +45,10 @@ class RobotAdapter(Protocol):
         """Incidente físico detectado por el robot desde la última consulta, si hubo."""
         ...
 
+    def returned(self, state: DomainState) -> bool:
+        """True cuando el robot ya está en el punto seguro P (cierra una inspección que estaba regresando)."""
+        ...
+
 
 class SimulatedRobot:
     """Robot simulado y determinista: cuatro pasos por ambiente, conteos nominales por posición."""
@@ -73,3 +77,6 @@ class SimulatedRobot:
 
     def incident(self) -> Optional[Incident]:
         return None
+
+    def returned(self, state: DomainState) -> bool:
+        return True

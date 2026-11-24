@@ -113,3 +113,21 @@ def test_inspection_completes_only_when_the_robot_is_back_at_p():
         t += 500
         s = domain.transition(s, Tick(), t, slow)
     assert s.missions[-1].status == MissionStatus.Completed and s.location == "P"
+
+
+def test_blocked_while_returning_ends_incomplete_with_robot_stopped_out_of_p():
+    robot = SimulatedRobot()
+    t = now_ms()
+    s = demo_state(t)
+    s = domain.transition(s, domain.SetChecks(True), t)
+    s = domain.transition(s, SendCommand(Command.C01, CommandArgs(property=s.properties[0])), t)
+    while domain.active_mission(s) is None or domain.active_mission(s).status != MissionStatus.Returning:
+        t += 500
+        s = domain.transition(s, Tick(), t, robot)
+    s = domain.transition(s, domain.BlockPath(), t, SlowReturnRobot())
+    mission = s.missions[-1]
+    assert domain.active_mission(s) is None and mission.status == MissionStatus.Incomplete
+    assert s.robot == RobotState.Stopped and s.location != "P"
+    assert any(a.active and a.text.startswith("Regreso bloqueado") for a in s.alerts)
+    s = domain.transition(s, domain.Recover(presence=True), t)
+    assert s.robot == RobotState.Ready

@@ -313,6 +313,7 @@ class MuJoCoRobot:
         self._ambientes = cargar_ambientes(escenario)
         self._sin_mapear: set[str] = set()
         self._incidente: Optional[Incident] = None
+        self._estado_previo = RobotState.Ready
         self._pasos = 0
         self._sim = sim or Simulacion(escenario)
         if sim is None:
@@ -337,8 +338,10 @@ class MuJoCoRobot:
         return Advance(coverage=cobertura, object_ids=list(dict.fromkeys([*actual.ids, *vistos])), battery=battery)
 
     def sync(self, state: DomainState) -> None:
-        if state.robot == RobotState.Ready and self._sim.caido:
-            self._sim.reiniciar()
+        recuperado = state.robot == RobotState.Ready and self._estado_previo in (RobotState.Stopped, RobotState.Fallen)
+        if state.robot == RobotState.Ready and (self._sim.caido or recuperado):
+            self._sim.reiniciar()  # recuperación presencial: el operador deja el robot parado en P
+        self._estado_previo = state.robot
         live = domain.active_mission(state)
         if state.robot in (RobotState.Stopped, RobotState.Fallen) or not state.link:
             modo = "quieto"  # sin enlace el movimiento no es verificable: el robot se detiene por seguridad

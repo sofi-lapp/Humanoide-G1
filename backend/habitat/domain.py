@@ -258,6 +258,15 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
 
     def trigger_block() -> None:
         am = active_mission(s)
+        if am is not None and am.status == MissionStatus.Returning:
+            # Ya no hay ambiente que trabar ni comando que lo destrabe (solo C06): se cierra con lo recorrido y el
+            # robot queda detenido fuera de P hasta la recuperación presencial.
+            add_alert("Regreso bloqueado: el robot quedó fuera del punto seguro. Retirarlo presencialmente",
+                      AlertSeverity.Critical)
+            finish_mission(MissionStatus.Incomplete)
+            s.robot = RobotState.Stopped
+            s.location = "Fuera del punto seguro"
+            return
         if am is None or am.index >= len(am.property.route):
             return
         room = am.rooms.get(am.property.route[am.index])
@@ -417,7 +426,7 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
             s.movement = False
             s.checks = False
             for a in s.alerts:
-                if a.text.startswith("Caída"):
+                if a.text.startswith(("Caída", "Regreso bloqueado")):
                     a.active = False
             add_event("Recuperación presencial simulada: solo robot listo; iniciar una inspección nueva.")
 

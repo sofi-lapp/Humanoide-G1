@@ -176,3 +176,17 @@ def test_recovered_robot_is_stood_up_again():
     s.robot = RobotState.Ready
     _robot(sim).sync(s)
     assert sim.reinicios == 1 and sim.modos[-1] == "regresar"
+
+
+def test_presential_recovery_puts_a_stopped_robot_back_at_p():
+    from habitat.models import RobotState
+    from habitat.seed import demo_state
+    sim = FakeSim()
+    robot = _robot(sim)
+    s = demo_state()
+    s.robot = RobotState.Stopped
+    robot.sync(s)
+    s.robot = RobotState.Ready
+    robot.sync(s)
+    robot.sync(s)
+    assert sim.reinicios == 1

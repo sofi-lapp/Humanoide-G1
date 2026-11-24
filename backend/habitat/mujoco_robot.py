@@ -176,7 +176,10 @@ class Simulacion:
         try:
             if visor:
                 import mujoco.viewer
-                with mujoco.viewer.launch_passive(self.model, self.data) as v:
+                with mujoco.viewer.launch_passive(self.model, self.data, show_left_ui=False, show_right_ui=False) as v:
+                    with v.lock():  # vista de planta oblicua de todo el departamento
+                        v.cam.lookat[:] = (2.7, 0.3, 0.0)
+                        v.cam.distance, v.cam.elevation, v.cam.azimuth = 11.0, -62.0, 90.0
                     while v.is_running():
                         self._paso_a_tiempo(v.sync)
                 log.warning("Se cerró el visor de MuJoCo: la simulación del G1 se detuvo.")

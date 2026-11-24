@@ -29,7 +29,11 @@ fun HabitatApp(viewModel: HabitatViewModel) {
     val state by viewModel.uiState.collectAsState()
 
     if (!state.connected) {
-        ConnectScreen(onConnect = viewModel::onConnect)
+        ConnectScreen(
+            onConnect = viewModel::connect,
+            connecting = state.connecting,
+            error = state.connectError,
+        )
         return
     }
 

@@ -17,6 +17,9 @@
     <string name="connect_available">Robots disponibles</string>
     <string name="connect_card_sub">Conexión simulada · batería inicial 92%</string>
     <string name="connect_cta">Seleccionar y conectar</string>
+    <string name="connect_server_label">Servidor del backend</string>
+    <string name="connect_server_hint">En el emulador, la PC es 10.0.2.2. En un teléfono, la IP de la PC en la red local.</string>
+    <string name="connect_demo">Entrar en modo demo (sin servidor)</string>
     <string name="connect_cta_loading">Conectando…</string>
 
     <string name="properties_hero_title">Seleccione una propiedad para iniciar la inspección</string>

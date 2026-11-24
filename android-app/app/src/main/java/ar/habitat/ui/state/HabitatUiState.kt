@@ -2,18 +2,23 @@ package ar.habitat.ui.state
 
 import androidx.lifecycle.ViewModel
 import ar.habitat.data.MockData
+import ar.habitat.data.remote.RemoteApi
+import ar.habitat.data.remote.Snapshot
 import ar.habitat.domain.DomainAction
 import ar.habitat.domain.HabitatDomain
 import ar.habitat.model.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+import okhttp3.WebSocket
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -45,7 +50,14 @@ data class HabitatUiState(
     val missionViewId: String = "",
     val showSimulator: Boolean = false,
     val checkItems: List<Boolean> = List(MockData.prechecks.size) { false },
+    /** URL del backend; vacía en modo demo (dominio local simulado en el teléfono). */
+    val remoteUrl: String = "",
+    val connecting: Boolean = false,
+    val connectError: String = "",
 ) {
+    val isRemote: Boolean
+        get() = remoteUrl.isNotEmpty()
+
     val selectedProperty: Property?
         get() = domain.properties.find { it.id == selectedPropertyId } ?: domain.properties.firstOrNull()
 
@@ -168,48 +180,123 @@ class HabitatViewModel : ViewModel() {
     }
 
     override fun onCleared() {
+        closeRemote()
         scope.cancel()
         super.onCleared()
     }
 
+    // ---- Conexión con el backend ----
+    private var api: RemoteApi? = null
+    private var socket: WebSocket? = null
+    private var reconnectJob: Job? = null
+
+    /** Diferencia entre el reloj del servidor y el del teléfono: la antigüedad del dato se mide con el reloj del servidor. */
+    @Volatile
+    private var clockOffsetMs: Long = 0L
+
+    private fun serverNow(): Long = System.currentTimeMillis() + clockOffsetMs
+
     private fun tick() {
+        if (_uiState.value.isRemote) {
+            // Con backend, el estado lo decide el servidor. Aquí solo avanza el reloj: si dejan de llegar
+            // instantáneas, la antigüedad crece y la interfaz pasa a «datos antiguos» y «desconectado».
+            _uiState.update { it.copy(nowMs = serverNow()) }
+            return
+        }
         val now = System.currentTimeMillis()
+        _uiState.update { current -> withDomain(current, HabitatDomain.transition(current.domain, DomainAction.Tick, now), now) }
+    }
+
+    private fun withDomain(current: HabitatUiState, nextDomain: DomainState, now: Long): HabitatUiState {
+        val prevAlertCount = current.domain.alerts.size
+        val newAlert = if (nextDomain.alerts.size > prevAlertCount) nextDomain.alerts.lastOrNull() else null
+        val nextChecks = if (!nextDomain.checks && current.domain.checks) {
+            List(MockData.prechecks.size) { false }
+        } else {
+            current.checkItems
+        }
+        return current.copy(
+            domain = nextDomain,
+            nowMs = now,
+            popupAlert = newAlert ?: current.popupAlert,
+            checkItems = nextChecks,
+        )
+    }
+
+    private fun applySnapshot(snapshot: Snapshot) {
+        clockOffsetMs = snapshot.serverNowMs - System.currentTimeMillis()
         _uiState.update { current ->
-            val prevAlertCount = current.domain.alerts.size
-            val nextDomain = HabitatDomain.transition(current.domain, DomainAction.Tick, now)
-            val newAlert = if (nextDomain.alerts.size > prevAlertCount) nextDomain.alerts.lastOrNull() else null
-            val nextChecks = if (!nextDomain.checks && current.domain.checks) {
-                List(MockData.prechecks.size) { false }
-            } else {
-                current.checkItems
-            }
-            current.copy(
-                domain = nextDomain,
-                nowMs = now,
-                popupAlert = newAlert ?: current.popupAlert,
-                checkItems = nextChecks,
-            )
+            // Si el servidor reinició o cambió de historial, la lista de alertas puede achicarse: no hay popup.
+            withDomain(current, snapshot.state, snapshot.serverNowMs)
         }
     }
 
     fun dispatchDomain(action: DomainAction) {
-        val now = System.currentTimeMillis()
-        _uiState.update { current ->
-            val prevAlertCount = current.domain.alerts.size
-            val nextDomain = HabitatDomain.transition(current.domain, action, now)
-            val newAlert = if (nextDomain.alerts.size > prevAlertCount) nextDomain.alerts.lastOrNull() else null
-            val nextChecks = if (!nextDomain.checks && current.domain.checks) {
-                List(MockData.prechecks.size) { false }
-            } else {
-                current.checkItems
+        val remote = api
+        if (_uiState.value.isRemote && remote != null) {
+            scope.launch {
+                val snapshot = withContext(Dispatchers.IO) { runCatching { remote.send(action) }.getOrNull() }
+                if (snapshot != null) applySnapshot(snapshot)
             }
-            current.copy(
-                domain = nextDomain,
-                nowMs = now,
-                popupAlert = newAlert ?: current.popupAlert,
-                checkItems = nextChecks,
-            )
+            return
         }
+        val now = System.currentTimeMillis()
+        _uiState.update { current -> withDomain(current, HabitatDomain.transition(current.domain, action, now), now) }
+    }
+
+    /** `serverUrl` vacío o nulo = modo demo, sin backend. */
+    fun connect(serverUrl: String?) {
+        if (serverUrl.isNullOrBlank()) {
+            onConnect()
+            return
+        }
+        val remote = RemoteApi(serverUrl)
+        _uiState.update { it.copy(connecting = true, connectError = "") }
+        scope.launch {
+            val result = withContext(Dispatchers.IO) { runCatching { remote.fetchState() } }
+            val snapshot = result.getOrNull()
+            if (snapshot == null) {
+                val reason = result.exceptionOrNull()?.message.orEmpty()
+                _uiState.update {
+                    it.copy(connecting = false, connectError = "No se pudo conectar con ${remote.baseUrl}. $reason".trim())
+                }
+                return@launch
+            }
+            api = remote
+            applySnapshot(snapshot)
+            _uiState.update {
+                it.copy(
+                    connecting = false,
+                    connected = true,
+                    screen = Screen.Properties,
+                    remoteUrl = remote.baseUrl,
+                    selectedPropertyId = snapshot.state.properties.firstOrNull()?.id.orEmpty(),
+                )
+            }
+            openTelemetry(remote)
+        }
+    }
+
+    private fun openTelemetry(remote: RemoteApi) {
+        socket?.cancel()
+        socket = remote.openTelemetry(
+            onSnapshot = ::applySnapshot,
+            onClosed = {
+                // Reintenta mientras siga el modo remoto. Sin datos nuevos, la interfaz ya muestra la desconexión.
+                reconnectJob?.cancel()
+                reconnectJob = scope.launch {
+                    delay(2000L)
+                    if (api === remote && _uiState.value.isRemote) openTelemetry(remote)
+                }
+            },
+        )
+    }
+
+    private fun closeRemote() {
+        reconnectJob?.cancel()
+        socket?.cancel()
+        socket = null
+        api = null
     }
 
     fun onConnect() {
@@ -217,7 +304,18 @@ class HabitatViewModel : ViewModel() {
     }
 
     fun onDisconnectToScan() {
-        _uiState.update { it.copy(connected = false) }
+        val wasRemote = _uiState.value.isRemote
+        closeRemote()
+        _uiState.update {
+            it.copy(
+                connected = false,
+                remoteUrl = "",
+                connecting = false,
+                // Al salir de un backend, vuelve el estado de demostración local.
+                domain = if (wasRemote) MockData.createDemoState() else it.domain,
+                checkItems = if (wasRemote) List(MockData.prechecks.size) { false } else it.checkItems,
+            )
+        }
     }
 
     fun navigate(screen: Screen) {

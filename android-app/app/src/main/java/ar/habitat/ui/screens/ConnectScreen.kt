@@ -15,8 +15,10 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Sensors
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -47,11 +49,20 @@ enum class ConnectPhase {
 
 @Composable
 fun ConnectScreen(
-    onConnect: () -> Unit,
+    onConnect: (serverUrl: String?) -> Unit,
     initialPhase: ConnectPhase = ConnectPhase.Scanning,
+    connecting: Boolean = false,
+    error: String = "",
     modifier: Modifier = Modifier,
 ) {
     var phase by rememberSaveable { mutableStateOf(initialPhase) }
+    var serverUrl by rememberSaveable { mutableStateOf("http://10.0.2.2:8000") }
+    var demoMode by rememberSaveable { mutableStateOf(false) }
+
+    // Si el intento de conexión falló, vuelve a la selección para corregir la dirección.
+    LaunchedEffect(connecting) {
+        if (!connecting && error.isNotBlank() && phase == ConnectPhase.Entering) phase = ConnectPhase.Found
+    }
 
     LaunchedEffect(phase) {
         when (phase) {
@@ -61,7 +72,7 @@ fun ConnectScreen(
             }
             ConnectPhase.Entering -> {
                 delay(600L)
-                onConnect()
+                onConnect(if (demoMode) null else serverUrl)
             }
             ConnectPhase.Found -> Unit
         }
@@ -239,8 +250,30 @@ fun ConnectScreen(
                         color = SlateMuted,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = serverUrl,
+                        onValueChange = { serverUrl = it },
+                        label = { Text(stringResource(R.string.connect_server_label)) },
+                        singleLine = true,
+                        enabled = !isEntering,
+                        isError = error.isNotBlank(),
+                        supportingText = {
+                            Text(
+                                text = error.ifBlank { stringResource(R.string.connect_server_hint) },
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
                     Surface(
-                        onClick = { if (!isEntering) phase = ConnectPhase.Entering },
+                        onClick = {
+                            if (!isEntering) {
+                                demoMode = false
+                                phase = ConnectPhase.Entering
+                            }
+                        },
                         enabled = !isEntering,
                         shape = RoundedCornerShape(16.dp),
                         color = Color.White,
@@ -298,10 +331,23 @@ fun ConnectScreen(
                         } else {
                             stringResource(R.string.connect_cta)
                         },
-                        onClick = { phase = ConnectPhase.Entering },
+                        onClick = {
+                            demoMode = false
+                            phase = ConnectPhase.Entering
+                        },
                         enabled = !isEntering,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    TextButton(
+                        onClick = {
+                            demoMode = true
+                            phase = ConnectPhase.Entering
+                        },
+                        enabled = !isEntering,
+                        modifier = Modifier.align(Alignment.CenterHorizontally),
+                    ) {
+                        Text(stringResource(R.string.connect_demo), fontSize = 12.sp, color = SlateMuted)
+                    }
                 }
             }
         }
@@ -312,7 +358,7 @@ fun ConnectScreen(
 @Composable
 private fun ConnectScanningPreview() {
     HabitatTheme {
-        ConnectScreen(onConnect = {}, initialPhase = ConnectPhase.Scanning)
+        ConnectScreen(onConnect = { _ -> }, initialPhase = ConnectPhase.Scanning)
     }
 }
 
@@ -320,6 +366,6 @@ private fun ConnectScanningPreview() {
 @Composable
 private fun ConnectFoundPreview() {
     HabitatTheme {
-        ConnectScreen(onConnect = {}, initialPhase = ConnectPhase.Found)
+        ConnectScreen(onConnect = { _ -> }, initialPhase = ConnectPhase.Found)
     }
 }

@@ -146,9 +146,11 @@ def test_sync_translates_domain_state_to_robot_modes():
     robot.sync(s)
     domain.active_mission(s).status = MissionStatus.Returning
     robot.sync(s)
+    domain.active_mission(s).status = MissionStatus.Cancelled  # sin inspección activa
+    robot.sync(s)
     s.robot = RobotState.Fallen
     robot.sync(s)
-    assert sim.modos == ["inspeccionar", "quieto", "regresar", "quieto"]
+    assert sim.modos == ["inspeccionar", "quieto", "regresar", "quieto", "quieto"]
 
 
 def test_robot_stops_when_the_link_is_lost():
@@ -175,7 +177,7 @@ def test_recovered_robot_is_stood_up_again():
     s = demo_state()
     s.robot = RobotState.Ready
     _robot(sim).sync(s)
-    assert sim.reinicios == 1 and sim.modos[-1] == "regresar"
+    assert sim.reinicios == 1 and sim.modos[-1] == "quieto"
 
 
 def test_presential_recovery_puts_a_stopped_robot_back_at_p():
@@ -190,3 +192,32 @@ def test_presential_recovery_puts_a_stopped_robot_back_at_p():
     robot.sync(s)
     robot.sync(s)
     assert sim.reinicios == 1
+
+
+def test_physics_thread_failure_is_reported_as_a_robot_failure_not_hidden():
+    import threading
+    from habitat.mujoco_robot import Simulacion
+    from habitat.robot import Incident
+
+    sim = Simulacion.__new__(Simulacion)  # sin física: solo el bucle y el estado compartido
+    sim._lock, sim.caido, sim._bloqueo, sim._pedido_reinicio = threading.Lock(), False, False, False
+    sim._tiempo_real = False
+
+    def explota():
+        raise RuntimeError("física inestable")
+
+    sim.paso = explota
+    sim._bucle(False)  # no debe propagar ni morir en silencio
+    assert sim.incidente() == Incident.Fall
+
+
+def test_reached_tolerance_covers_where_the_walking_controller_stalls():
+    """nav_velocity_command deja de dar pasos con |cmd| < 0.1 (navigation_gait_phase): con kp_lin 0.5 y la rampa
+    entre goal_tolerance y slow_radius eso ocurre a ~arrival_radius. "Llegó" tiene que incluir ese punto."""
+    import yaml
+    from habitat.mujoco_robot import MARGEN_LLEGADA, RAIZ
+    cfg = yaml.safe_load(open(RAIZ / "policy" / "deploy.yaml"))["observations"]["navigation_velocity_commands"]["params"]
+    llegada = yaml.safe_load(open(RAIZ / "g1_nav_config.yaml"))["arrival_radius"]
+    d = llegada + MARGEN_LLEGADA
+    rampa = min(max((d - cfg["goal_tolerance"]) / (cfg["slow_radius"] - cfg["goal_tolerance"]), 0.0), 1.0)
+    assert cfg["kp_lin"] * d * rampa >= 0.1  # a esa distancia todavía camina: el robot llega a entrar en el margen

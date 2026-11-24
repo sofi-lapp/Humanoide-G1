@@ -40,6 +40,7 @@ RADIO_OBSTACULO = 0.8          # m: un mueble cuenta como obstáculo si el LiDAR
 ALTURAS_LIDAR = (0.15, 0.4)    # m: el corte bajo encuentra cajas y bolsas; ninguno de los dos ve alfombras
 BLOQUEO_S = 25.0               # s de simulación sin acercarse AVANCE_MINIMO al punto => paso bloqueado
 AVANCE_MINIMO = 0.25           # m
+MARGEN_LLEGADA = 0.15         # m sobre arrival_radius: el controlador se frena justo en ese radio (ver test)
 ALTURA_CAIDO = 0.45            # m: con el torso más bajo que esto el robot está en el piso
 DESCARGA_CADA = 5              # llamadas a advance (s): una inspección real dura minutos, no los ~16 s del simulado
 
@@ -101,6 +102,7 @@ class Simulacion:
         self.control_dt = cfg["step_dt"]
         nav_cfg = nav.load_yaml(nav.NAV_CONFIG_PATH)
         self._llegada, self._pausa = nav_cfg["arrival_radius"], nav_cfg["pause_duration"]
+        self._alcanzado = self._llegada + MARGEN_LLEGADA  # distancia a la que un punto (o P) cuenta como alcanzado
 
         self.model, self.data = construir_modelo(escenario)
         self._addr = nav.resolve_joint_addresses(self.model)
@@ -117,7 +119,7 @@ class Simulacion:
         self._tiempo_real = tiempo_real
 
         self._lock = threading.Lock()
-        self._modo = "regresar"
+        self._modo = "quieto"
         self._clave: Optional[str] = None
         self._pendientes: list[tuple[float, float]] = []
         self._total = 1
@@ -126,6 +128,7 @@ class Simulacion:
         self._bloqueo = False
         self._pedido_reinicio = False
         self._en_inicio = True
+        self._detenida = False  # el hilo de la física terminó: no hay robot hasta reiniciar el servidor
         self.caido = False
         self._reiniciar_fisica()
 
@@ -153,7 +156,7 @@ class Simulacion:
 
     def incidente(self) -> Optional[Incident]:
         with self._lock:
-            if self.caido:
+            if self.caido or self._detenida:
                 return Incident.Fall
             if self._bloqueo:
                 self._bloqueo = False
@@ -170,14 +173,22 @@ class Simulacion:
     # --- hilo de la simulación ---
 
     def _bucle(self, visor: bool) -> None:
-        if visor:
-            import mujoco.viewer
-            with mujoco.viewer.launch_passive(self.model, self.data) as v:
-                while v.is_running():
-                    self._paso_a_tiempo(v.sync)
-        else:
-            while True:
-                self._paso_a_tiempo(None)
+        try:
+            if visor:
+                import mujoco.viewer
+                with mujoco.viewer.launch_passive(self.model, self.data) as v:
+                    while v.is_running():
+                        self._paso_a_tiempo(v.sync)
+                log.warning("Se cerró el visor de MuJoCo: la simulación del G1 se detuvo.")
+            else:
+                while True:
+                    self._paso_a_tiempo(None)
+        except Exception:
+            log.exception("La simulación del G1 se detuvo por un error.")
+        finally:
+            # Sin física no hay robot: se informa como falla (el dominio aborta y alerta), nunca en silencio.
+            with self._lock:
+                self._detenida = True
 
     def _paso_a_tiempo(self, sincronizar_visor) -> None:
         inicio = time.perf_counter()
@@ -193,7 +204,7 @@ class Simulacion:
             self._reiniciar_fisica()
         pos, quat = nav.get_base_pose(self.data, self._addr)
         with self._lock:
-            self._en_inicio = math.dist(pos[:2], INICIO) <= self._llegada
+            self._en_inicio = math.dist(pos[:2], INICIO) <= self._alcanzado
         if self._n % nav.RAYOS_CADA == 0:
             self._mirar(pos)
         meta = self._meta(pos)
@@ -223,8 +234,8 @@ class Simulacion:
             if self.caido or self._modo == "quieto":
                 return None
             if self._modo == "regresar":
-                return None if math.dist(pos[:2], INICIO) <= self._llegada else INICIO
-            while self._pendientes and math.dist(pos[:2], self._pendientes[0]) <= self._llegada:
+                return None if math.dist(pos[:2], INICIO) <= self._alcanzado else INICIO
+            while self._pendientes and math.dist(pos[:2], self._pendientes[0]) <= self._alcanzado:
                 self._pendientes.pop(0)
             return self._pendientes[0] if self._pendientes else None
 
@@ -345,7 +356,9 @@ class MuJoCoRobot:
         live = domain.active_mission(state)
         if state.robot in (RobotState.Stopped, RobotState.Fallen) or not state.link:
             modo = "quieto"  # sin enlace el movimiento no es verificable: el robot se detiene por seguridad
-        elif live is None or live.status == MissionStatus.Returning:
+        elif live is None:
+            modo = "quieto"  # sin inspección activa el robot no se mueve por su cuenta (requiere acción nueva)
+        elif live.status == MissionStatus.Returning:
             modo = "regresar"
         elif live.status == MissionStatus.Running and state.movement:
             modo = "inspeccionar"

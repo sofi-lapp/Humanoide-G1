@@ -131,3 +131,30 @@ def test_blocked_while_returning_ends_incomplete_with_robot_stopped_out_of_p():
     assert any(a.active and a.text.startswith("Regreso bloqueado") for a in s.alerts)
     s = domain.transition(s, domain.Recover(presence=True), t)
     assert s.robot == RobotState.Ready
+
+
+def _returning_state(robot):
+    t = now_ms()
+    s = demo_state(t)
+    s = domain.transition(s, domain.SetChecks(True), t)
+    s = domain.transition(s, SendCommand(Command.C01, CommandArgs(property=s.properties[0])), t)
+    while domain.active_mission(s) is None or domain.active_mission(s).status != MissionStatus.Returning:
+        t += 500
+        s = domain.transition(s, Tick(), t, SimulatedRobot())
+    return s, t
+
+
+def test_reconnecting_during_return_reports_where_the_robot_really_is():
+    away = SlowReturnRobot()
+    s, t = _returning_state(away)
+    s = domain.transition(s, domain.SetNetwork(False), t, away)
+    s = domain.transition(s, domain.SetNetwork(True), t + 3000, away)
+    assert s.missions[-1].status == MissionStatus.Incomplete
+    assert s.location == "Fuera del punto seguro"
+
+    home = SlowReturnRobot()
+    home.home = True
+    s, t = _returning_state(home)
+    s = domain.transition(s, domain.SetNetwork(False), t, home)
+    s = domain.transition(s, domain.SetNetwork(True), t + 3000, home)
+    assert s.location == "P"

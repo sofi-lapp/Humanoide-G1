@@ -407,6 +407,7 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
             am = active_mission(s)
             if am is not None:
                 if am.status == MissionStatus.Returning:
+                    s.location = "P" if robot.returned(s) else "Fuera del punto seguro"
                     finish_mission(MissionStatus.Incomplete)
                 else:
                     am.status = MissionStatus.Paused

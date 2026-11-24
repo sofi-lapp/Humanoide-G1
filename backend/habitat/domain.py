@@ -424,6 +424,7 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
     elif isinstance(action, Recover):
         if action.presence and s.battery > 10 and active_mission(s) is None:
             s.robot = RobotState.Ready
+            s.location = "P"  # la persona en el lugar deja el robot en el punto seguro
             s.movement = False
             s.checks = False
             for a in s.alerts:

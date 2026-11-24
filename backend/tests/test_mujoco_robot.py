@@ -123,7 +123,10 @@ def test_room_missing_from_the_scenario_is_never_reported_as_inspected():
     robot = _robot(sim)
     assert robot.advance(s, live).coverage == 0.0
     assert robot.incident() == Incident.Blocked
-    assert robot.incident() is None  # se informa una sola vez por ambiente
+    assert robot.incident() is None
+    # tras resolver la causa y reanudar, el ambiente sigue sin existir: se vuelve a trabar (no queda "en curso")
+    robot.advance(s, live)
+    assert robot.incident() == Incident.Blocked
 
 
 def test_battery_drains_one_percent_every_five_seconds():

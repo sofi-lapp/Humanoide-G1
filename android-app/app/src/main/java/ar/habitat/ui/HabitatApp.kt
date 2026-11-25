@@ -143,6 +143,7 @@ fun HabitatApp(viewModel: HabitatViewModel) {
             PropertySheet(
                 property = state.editingProperty,
                 locked = state.locked,
+                roomOptions = state.roomOptions,
                 onClose = viewModel::closePropertySheet,
                 onSubmit = { name, address, roomsText, roomCount ->
                     viewModel.savePropertyFromSheet(

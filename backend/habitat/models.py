@@ -188,6 +188,8 @@ class DomainState:
     warning: str = ""
     sequence: int = 0
     next_step_ms: int = field(default_factory=lambda: now_ms() + 1000)
+    # Ambientes que existen en el plano cargado (los publica el adaptador de robot); None = sin plano, vale cualquiera.
+    available_rooms: Optional[list[str]] = None
 
 
 # ---------- serialización JSON (camelCase) ----------
@@ -274,4 +276,5 @@ def state_from_json(d: dict[str, Any]) -> DomainState:
         scenario=Scenario[d["scenario"]], scenario_fired=bool(d["scenarioFired"]),
         reject_next=bool(d["rejectNext"]), warning=d.get("warning", ""), sequence=int(d["sequence"]),
         next_step_ms=int(d["nextStepMs"]),
+        available_rooms=d.get("availableRooms"),
     )

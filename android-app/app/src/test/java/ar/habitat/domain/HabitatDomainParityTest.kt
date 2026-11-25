@@ -1,0 +1,87 @@
+package ar.habitat.domain
+
+import ar.habitat.data.MockData
+import ar.habitat.model.AlertSeverity
+import ar.habitat.model.Command
+import ar.habitat.model.CommandArgs
+import ar.habitat.model.DomainState
+import ar.habitat.model.MissionStatus
+import ar.habitat.model.Property
+import ar.habitat.model.RobotState
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * Las mismas reglas que `backend/habitat/domain.py` (tests en `backend/tests`). En modo demo este dominio decide;
+ * conectado al backend, decide qué botones habilitar. Si divergen, la app habilita lo que el servidor rechaza.
+ */
+class HabitatDomainParityTest {
+    private val t0 = 1_700_000_000_000L
+
+    private fun ready(available: List<String>?): DomainState {
+        val s = MockData.createDemoState(t0).copy(availableRooms = available)
+        return HabitatDomain.transition(s, DomainAction.SetChecks(true), t0)
+    }
+
+    private fun reasonFor(state: DomainState, rooms: List<String>) = HabitatDomain.disabledReason(
+        state, Command.C01, t0, CommandArgs(property = Property("p-x", "Prueba", "Calle de prueba 123", rooms)),
+    )
+
+    @Test fun `C01 rechaza ambientes que no existen en el plano cargado`() {
+        val msg = reasonFor(ready(listOf("Living", "Cocina", "Baño")), listOf("Living", "Balcón", "Lavadero"))
+        assertTrue(msg, msg.contains("Balcón") && msg.contains("Lavadero") && msg.contains("plano"))
+    }
+
+    @Test fun `los nombres se comparan sin tildes ni mayusculas`() {
+        assertEquals("", reasonFor(ready(listOf("Living", "Baño", "Dormitorio 2")), listOf("living", "BANO", "dormitorio  2")))
+    }
+
+    @Test fun `sin plano vale cualquier ambiente`() {
+        assertEquals("", reasonFor(ready(null), listOf("Balcón")))
+    }
+
+    private fun returning(): Pair<DomainState, Long> {
+        var t = t0
+        var s = ready(null)
+        s = HabitatDomain.transition(s, DomainAction.SendCommand(Command.C01, CommandArgs(property = s.properties.first())), t)
+        while (HabitatDomain.activeMission(s)?.status != MissionStatus.Returning) {
+            t += 500
+            s = HabitatDomain.transition(s, DomainAction.Tick, t)
+            check(t - t0 < 120_000) { "la inspección no llegó a regresar" }
+        }
+        return s to t
+    }
+
+    @Test fun `regreso bloqueado cierra incompleta con el robot detenido fuera de P`() {
+        val (returning, t) = returning()
+        val s = HabitatDomain.transition(returning, DomainAction.BlockPath, t)
+        assertEquals(null, HabitatDomain.activeMission(s))
+        assertEquals(MissionStatus.Incomplete, s.missions.last().status)
+        assertEquals(RobotState.Stopped, s.robot)
+        assertEquals("Fuera del punto seguro", s.location)
+        assertTrue(s.alerts.any { it.active && it.severity == AlertSeverity.Critical && it.text.startsWith("Regreso bloqueado") })
+
+        val recovered = HabitatDomain.transition(s, DomainAction.Recover(presence = true), t)
+        assertEquals(RobotState.Ready, recovered.robot)
+        assertEquals("P", recovered.location)
+        assertTrue(recovered.alerts.none { it.active && it.text.startsWith("Regreso bloqueado") })
+    }
+
+    @Test fun `la recuperacion presencial deja el robot en P`() {
+        var s = ready(null)
+        s = HabitatDomain.transition(s, DomainAction.SendCommand(Command.C01, CommandArgs(property = s.properties.first())), t0)
+        repeat(6) { s = HabitatDomain.transition(s, DomainAction.Tick, t0 + 500L * (it + 1)) }
+        s = HabitatDomain.transition(s, DomainAction.SimulateFall, t0 + 4_000)
+        s = HabitatDomain.transition(s, DomainAction.Recover(presence = true), t0 + 4_000)
+        assertEquals("P", s.location)
+    }
+
+    @Test fun `reconectar durante el regreso informa la ubicacion real`() {
+        val (returning, t) = returning()
+        var s = HabitatDomain.transition(returning, DomainAction.SetNetwork(false), t)
+        s = HabitatDomain.transition(s, DomainAction.SetNetwork(true), t + 3_000)
+        assertEquals(MissionStatus.Incomplete, s.missions.last().status)
+        assertEquals("P", s.location) // el robot simulado del teléfono vuelve a P al instante, como SimulatedRobot
+    }
+}

@@ -50,6 +50,8 @@ class Runtime:
         else:
             self.state = loaded
             self._recover_after_restart()
+        # El plano lo define el robot conectado, no lo guardado: si cambia el escenario, cambian los ambientes.
+        self.state.available_rooms = robot.available_rooms()
         self.store.save(self.state)
 
     def _recover_after_restart(self) -> None:

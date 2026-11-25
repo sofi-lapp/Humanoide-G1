@@ -49,6 +49,10 @@ class RobotAdapter(Protocol):
         """True cuando el robot ya está en el punto seguro P (cierra una inspección que estaba regresando)."""
         ...
 
+    def available_rooms(self) -> Optional[list[str]]:
+        """Ambientes del plano que el robot puede recorrer (nombres para mostrar); None si no tiene plano."""
+        ...
+
 
 class SimulatedRobot:
     """Robot simulado y determinista: cuatro pasos por ambiente, conteos nominales por posición."""
@@ -80,3 +84,6 @@ class SimulatedRobot:
 
     def returned(self, state: DomainState) -> bool:
         return True
+
+    def available_rooms(self) -> Optional[list[str]]:
+        return None

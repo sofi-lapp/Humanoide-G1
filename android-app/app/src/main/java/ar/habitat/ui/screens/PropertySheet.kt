@@ -38,6 +38,8 @@ fun PropertySheet(
     locked: Boolean,
     onClose: () -> Unit,
     onSubmit: (name: String, address: String, roomsText: String, roomCount: Int) -> String,
+    /** Ambientes elegibles: los del plano cargado si el backend los publica. */
+    roomOptions: List<String> = MockData.roomOptions,
 ) {
     val sheetKey = property?.id ?: "new"
     var name by rememberSaveable(sheetKey) { mutableStateOf(property?.name.orEmpty()) }
@@ -45,7 +47,7 @@ fun PropertySheet(
     var roomsText by rememberSaveable(sheetKey) {
         mutableStateOf(property?.rooms?.joinToString("\n") ?: "Living\nCocina\nDormitorio\nBaño")
     }
-    var roomCount by rememberSaveable(sheetKey) { mutableIntStateOf(property?.rooms?.size ?: 3) }
+    var roomCount by rememberSaveable(sheetKey) { mutableIntStateOf((property?.rooms?.size ?: 3).coerceAtMost(roomOptions.size)) }
     var error by rememberSaveable(sheetKey) { mutableStateOf("") }
 
     ModalBottomSheet(
@@ -69,12 +71,13 @@ fun PropertySheet(
             address = address,
             roomsText = roomsText,
             roomCount = roomCount,
+            roomOptions = roomOptions,
             error = error,
             locked = locked,
             onNameChange = { name = it },
             onAddressChange = { address = it },
             onRoomsTextChange = { roomsText = it },
-            onRoomCountChange = { roomCount = it.coerceIn(1, 10) },
+            onRoomCountChange = { roomCount = it.coerceIn(1, roomOptions.size) },
             onClose = onClose,
             onSave = { error = onSubmit(name, address, roomsText, roomCount) },
         )
@@ -88,6 +91,7 @@ private fun PropertySheetBody(
     address: String,
     roomsText: String,
     roomCount: Int,
+    roomOptions: List<String>,
     error: String,
     locked: Boolean,
     onNameChange: (String) -> Unit,
@@ -167,6 +171,16 @@ private fun PropertySheetBody(
             onValueChange = onAddressChange,
         )
 
+        // Prevención de errores: se ven los ambientes válidos antes de guardar, no al iniciar la inspección.
+        Text(
+            text = stringResource(
+                if (isEditing) R.string.sheet_rooms_available_edit else R.string.sheet_rooms_available_new,
+                roomOptions.joinToString(", "),
+            ),
+            fontSize = 12.sp,
+            color = SlateMuted,
+        )
+
         if (isEditing) {
             PropertyField(
                 label = stringResource(R.string.sheet_rooms_label),
@@ -209,7 +223,7 @@ private fun PropertySheetBody(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         val canDec = !locked && roomCount > 1
-                        val canInc = !locked && roomCount < 10
+                        val canInc = !locked && roomCount < roomOptions.size
                         Surface(
                             onClick = { onRoomCountChange(roomCount - 1) },
                             enabled = canDec,
@@ -333,6 +347,7 @@ private fun CreatePropertyPreview() {
                 address = "",
                 roomsText = "",
                 roomCount = 3,
+                roomOptions = MockData.roomOptions,
                 error = "",
                 locked = false,
                 onNameChange = {},
@@ -358,6 +373,7 @@ private fun EditPropertyPreview() {
                 address = prop.address,
                 roomsText = prop.rooms.joinToString("\n"),
                 roomCount = prop.rooms.size,
+                roomOptions = MockData.roomOptions,
                 error = "",
                 locked = false,
                 onNameChange = {},

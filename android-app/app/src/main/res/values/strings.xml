@@ -119,4 +119,6 @@
     <string name="cd_route_map">Representación esquemática del recorrido del robot</string>
     <string name="cd_dismiss_error">Descartar aviso</string>
     <string name="offline_cache_banner">Sin conexión con el robot. Ves las propiedades y el historial guardados en el teléfono; los comandos se habilitan cuando vuelva el enlace.</string>
+    <string name="sheet_rooms_available_new">Se usan en este orden los ambientes del plano: %1$s.</string>
+    <string name="sheet_rooms_available_edit">Ambientes del plano cargado: %1$s. Uno por línea; otros nombres no se podrán inspeccionar.</string>
 </resources>

@@ -32,8 +32,14 @@ data class Snapshot(
     val state: DomainState,
 )
 
+/** Respuesta de `/api/health`: alcanza para saber que del otro lado hay un backend de Habitat. */
+data class Health(val ok: Boolean, val robotAdapter: String = "", val testActions: Boolean = false)
+
 /** API REST del backend. Las funciones `suspend` de Retrofit no bloquean el hilo principal. */
 interface HabitatService {
+    @GET("api/health")
+    suspend fun health(): Health
+
     @GET("api/state")
     suspend fun state(): Snapshot
 

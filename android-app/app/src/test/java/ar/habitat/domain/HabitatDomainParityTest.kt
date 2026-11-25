@@ -37,6 +37,23 @@ class HabitatDomainParityTest {
         assertEquals("", reasonFor(ready(listOf("Living", "Baño", "Dormitorio 2")), listOf("living", "BANO", "dormitorio  2")))
     }
 
+    @Test fun `la detencion no espera a otra orden pendiente`() {
+        var s = ready(null)
+        s = HabitatDomain.transition(s, DomainAction.SendCommand(Command.C01, CommandArgs(property = s.properties.first())), t0)
+        repeat(6) { s = HabitatDomain.transition(s, DomainAction.Tick, t0 + 500L * (it + 1)) }
+        s = HabitatDomain.transition(s, DomainAction.SendCommand(Command.C02), t0 + 3_000)
+        assertEquals("", HabitatDomain.disabledReason(s, Command.C06, t0 + 3_000, CommandArgs(confirmed = true)))
+        assertTrue(HabitatDomain.disabledReason(s, Command.C05, t0 + 3_000, CommandArgs(confirmed = true)).isNotBlank())
+    }
+
+    @Test fun `una orden no habilitada se rechaza con el motivo, como el backend`() {
+        val s = ready(null)
+        assertTrue(HabitatDomain.rejectionReason(s, DomainAction.SendCommand(Command.C02), t0).contains("inspección"))
+        val invalida = Property("p-x", "X", "Calle 1", emptyList())
+        assertTrue(HabitatDomain.rejectionReason(s, DomainAction.SaveProperty(invalida), t0).isNotBlank())
+        assertEquals("", HabitatDomain.rejectionReason(s, DomainAction.SetChecks(true), t0))
+    }
+
     @Test fun `sin plano vale cualquier ambiente`() {
         assertEquals("", reasonFor(ready(null), listOf("Balcón")))
     }

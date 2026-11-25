@@ -44,6 +44,10 @@ class DemoHabitatRepository(
     }
 
     override suspend fun dispatch(action: DomainAction): Result<Unit> {
+        val current = _snapshots.value?.state
+        val reason = if (current == null) "" else HabitatDomain.rejectionReason(current, action, clock())
+        // Igual que el backend: lo que el dominio no ejecutaría vuelve como error, no como éxito silencioso.
+        if (reason.isNotBlank()) return Result.failure(IllegalStateException(reason))
         apply(action)
         return Result.success(Unit)
     }

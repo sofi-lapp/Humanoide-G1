@@ -274,10 +274,13 @@ class HabitatViewModel(
     private fun withDomain(current: HabitatUiState, nextDomain: DomainState, now: Long): HabitatUiState {
         val prevAlertCount = current.domain.alerts.size
         val newAlert = if (nextDomain.alerts.size > prevAlertCount) nextDomain.alerts.lastOrNull() else null
-        val nextChecks = if (!nextDomain.checks && current.domain.checks) {
-            List(MockData.prechecks.size) { false }
-        } else {
-            current.checkItems
+        // Las casillas son locales pero la verdad es `checks` del dominio: si el backend ya las tiene completas
+        // (reconexión, proceso nuevo), se ven tildadas; si las reinició, se destildan. Antes podían verse vacías
+        // con «Iniciar inspección» habilitado.
+        val nextChecks = when {
+            nextDomain.checks -> List(MockData.prechecks.size) { true }
+            current.domain.checks -> List(MockData.prechecks.size) { false }
+            else -> current.checkItems
         }
         return current.copy(
             domain = nextDomain,

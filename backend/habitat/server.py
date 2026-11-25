@@ -38,7 +38,8 @@ from .store import Store
 
 TICK_S = 0.5
 SAVE_EVERY_S = 5.0
-MAX_EVENTS = 2_000  # el registro horario crece con cada inspección: se conservan los más recientes
+MAX_EVENTS = 2_000
+CLIENT_TIMEOUT_MS = 10_000  # sin la app del operador por este tiempo, el enlace se da por perdido  # el registro horario crece con cada inspección: se conservan los más recientes
 
 log = logging.getLogger(__name__)
 
@@ -52,6 +53,10 @@ class Runtime:
         self.allow_test_actions = allow_test_actions
         self.lock = asyncio.Lock()
         self.dirty = False
+        # Watchdog del operador: el enlace no es solo el del robot, también el de la app que lo supervisa.
+        self.last_client_ms = now_ms()
+        self.ws_clients = 0
+        self.watchdog_tripped = False
         loaded = store.load()
         if loaded is None:
             self.state = demo_state()
@@ -87,8 +92,30 @@ class Runtime:
         return {"serverNowMs": now_ms(), "robotAdapter": self.robot.name, "testActions": self.allow_test_actions,
                 "state": to_json(self.state)}
 
+    def client_seen(self) -> None:
+        """La app del operador dio señales de vida. Si el watchdog había cortado el enlace, se reconecta (el dominio
+        reconcilia y deja la inspección en pausa: nada se mueve sin una orden nueva)."""
+        self.last_client_ms = now_ms()
+        if self.watchdog_tripped and not self.state.link:
+            self.state = domain.transition(self.state, domain.SetNetwork(True), now_ms(), self.robot)
+            self.robot.sync(self.state)
+            log.info("La app del operador volvió: enlace restablecido.")
+        self.watchdog_tripped = False
+
+    def _watchdog(self, now: int) -> None:
+        if (self.watchdog_tripped or self.ws_clients > 0 or not self.state.link
+                or domain.active_mission(self.state) is None or now - self.last_client_ms < CLIENT_TIMEOUT_MS):
+            return
+        # Nadie supervisa: se trata como enlace perdido (el robot se queda quieto y queda la alerta).
+        self.state = domain.transition(self.state, domain.SetNetwork(False), now, self.robot)
+        self.watchdog_tripped = True
+        log.warning("Sin la app del operador por %d s: enlace dado por perdido.", CLIENT_TIMEOUT_MS // 1000)
+
     async def dispatch(self, action: Any) -> dict[str, Any]:
         async with self.lock:
+            reason = domain.rejection_reason(self.state, action, now_ms())
+            if reason:
+                raise HTTPException(409, reason)
             self.state = domain.transition(self.state, action, now_ms(), self.robot)
             self.robot.sync(self.state)
             self.dirty = True
@@ -101,6 +128,7 @@ class Runtime:
             now = now_ms()
             self.state = domain.transition(self.state, domain.Tick(), now, self.robot)
             self.state = self._apply_incident(self.state, now)
+            self._watchdog(now)
             if len(self.state.events) > MAX_EVENTS:
                 self.state.events = self.state.events[-MAX_EVENTS:]
             self.dirty = True
@@ -201,6 +229,14 @@ def create_app(db_path: str | None = None, robot: RobotAdapter | None = None,
         app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
     app.state.runtime = runtime
 
+    @app.middleware("http")
+    async def operator_heartbeat(request, call_next):
+        # Señal de vida del operador: sus órdenes (y el WebSocket de telemetría, más abajo). Una lectura no cuenta:
+        # un curl, un monitoreo o el sondeo de descubrimiento mantendrían "vivo" a un operador que ya no está.
+        if request.method == "POST" and request.url.path == "/api/actions":
+            runtime.client_seen()
+        return await call_next(request)
+
     @app.get("/api/health")
     async def health():
         return {"ok": True, "robotAdapter": runtime.robot.name, "testActions": runtime.allow_test_actions}
@@ -230,12 +266,18 @@ def create_app(db_path: str | None = None, robot: RobotAdapter | None = None,
     @app.websocket("/ws/telemetry")
     async def telemetry(ws: WebSocket):
         await ws.accept()
+        runtime.ws_clients += 1
+        runtime.client_seen()
         try:
             while True:
                 await ws.send_json(runtime.snapshot())
+                runtime.client_seen()  # el envío no falló: la app sigue conectada
                 await asyncio.sleep(TICK_S)
         except (WebSocketDisconnect, RuntimeError):
             return
+        finally:
+            runtime.ws_clients -= 1
+            runtime.last_client_ms = now_ms()  # el plazo del watchdog corre desde que se fue
 
     return app
 

@@ -31,6 +31,13 @@ class DemoHabitatRepositoryTest {
         assertTrue(reopened.snapshots.value!!.state.properties.any { it.id == "p-nueva" })
     }
 
+    @Test fun `en demo una orden no habilitada tambien vuelve como error`() = runTest(UnconfinedTestDispatcher()) {
+        val repo = DemoHabitatRepository(FakeCache(), backgroundScope, clock = { 1_000L }, seed = { seed })
+        repo.start()
+        val result = repo.dispatch(DomainAction.SendCommand(ar.habitat.model.Command.C02))
+        assertTrue(result.isFailure)
+    }
+
     @Test fun `una inspeccion viva al cerrar la app vuelve abortada, igual que en el backend`() = runTest(UnconfinedTestDispatcher()) {
         val live = seed.missions.first().copy(id = "m-viva", status = MissionStatus.Running, endedAtMs = null)
         val cache = FakeCache(CachedHistory(seed.properties, seed.missions + live, seed.battery, seed.robot, savedAtMs = 500L))

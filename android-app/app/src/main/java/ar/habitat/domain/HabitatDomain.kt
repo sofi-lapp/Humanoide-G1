@@ -54,6 +54,19 @@ object HabitatDomain {
         return property.route.filter { normalizeRoom(it) !in known }
     }
 
+    /** Por qué el dominio ignoraría esta intención ("" si la acepta). Igual que `rejection_reason` del backend. */
+    fun rejectionReason(state: DomainState, action: DomainAction, nowMs: Long): String {
+        val busy = activeMission(state) != null || state.orders.any { it.status == OrderStatus.Pending }
+        return when (action) {
+            is DomainAction.SendCommand -> disabledReason(state, action.command, nowMs, action.args)
+            is DomainAction.SaveProperty ->
+                if (busy) "No se pueden editar propiedades durante una inspección o con una orden pendiente."
+                else validateProperty(action.property)
+            is DomainAction.SetScenario -> if (busy) "El escenario se elige antes de iniciar la inspección." else ""
+            else -> ""
+        }
+    }
+
     fun validateProperty(property: Property): String {
         val trimmedName = property.name.trim()
         if (property.id.isBlank() || trimmedName.length < 3 || trimmedName.length > 60) {
@@ -160,7 +173,8 @@ object HabitatDomain {
                 "Requiere enlace y telemetría reciente."
             }
         }
-        if (state.orders.any { it.command != Command.C07 && it.status == OrderStatus.Pending }) {
+        // La detención nunca espera a otra orden: es la salida ante un riesgo (misma regla que el backend).
+        if (command != Command.C06 && state.orders.any { it.command != Command.C07 && it.status == OrderStatus.Pending }) {
             return "Otra orden remota está pendiente de respuesta."
         }
         if (command in setOf(Command.C04, Command.C05, Command.C06) && !args.confirmed) {

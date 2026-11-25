@@ -146,11 +146,12 @@ fun InspectionScreen(
         val stopReason = HabitatDomain.disabledReason(
             domain, Command.C06, uiState.nowMs, CommandArgs(confirmed = true),
         )
-        // Fitts: la acción principal y la detención quedan fijas sobre la barra de navegación flotante
+        // Fitts: la acción principal y la detención quedan fijas justo encima de la NavigationBar
+        // (el Scaffold ya descuenta su alto vía innerPadding)
         val showQuickBar = active != null || domain.robot == RobotState.Fallen
-        val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-        val quickBarBottom = navInset + 88.dp
-        val listBottomPadding = if (showQuickBar) quickBarBottom + 72.dp else 112.dp
+        val quickBarBottom = 12.dp
+        // Con la barra rápida, la lista reserva su alto (~72dp) para que el último ítem quede visible
+        val listBottomPadding = if (showQuickBar) quickBarBottom + 72.dp + 12.dp else 24.dp
         val currentPointLabel = when {
             latest.status == MissionStatus.Returning -> stringResource(R.string.mission_returning_to_safe_point)
             shownIndex >= latest.property.route.size -> stringResource(R.string.mission_safe_point)

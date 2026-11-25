@@ -4,9 +4,29 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import ar.habitat.R
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ar.habitat.data.repository.DataSource
 import ar.habitat.ui.components.ActionErrorBanner
@@ -17,18 +37,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import ar.habitat.data.MockData
 import ar.habitat.domain.HabitatDomain
 import ar.habitat.model.Command
 import ar.habitat.model.CommandArgs
 import ar.habitat.model.Screen
-import ar.habitat.ui.components.BottomNav
 import ar.habitat.ui.components.ConfirmationDialog
 import ar.habitat.ui.components.IncidentPopupDialog
 import ar.habitat.ui.screens.*
 import ar.habitat.ui.state.HabitatViewModel
 import ar.habitat.ui.state.PropertySheetMode
+import ar.habitat.ui.theme.ErrorBadge
+import ar.habitat.ui.theme.MdOnSurfaceVariant
+import ar.habitat.ui.theme.MdPrimaryContainer
 import ar.habitat.ui.theme.MdSurface
+import ar.habitat.ui.theme.NavBarBg
+import ar.habitat.ui.theme.SuccessPillText
 
 @Composable
 fun HabitatApp(viewModel: HabitatViewModel) {
@@ -58,11 +83,24 @@ fun HabitatApp(viewModel: HabitatViewModel) {
             .fillMaxSize()
             .background(MdSurface),
     ) {
-        Box(
+        // Scaffold reserva el espacio de la barra inferior: las pantallas reciben innerPadding.
+        // Sin topBar, cada pantalla sigue manejando la barra de estado (TopBar); por eso no se
+        // pasan insets al contenido y la NavigationBar consume el inset de navegación.
+        Scaffold(
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (blurActive) Modifier.blur(2.dp) else Modifier),
-        ) {
+            containerColor = MdSurface,
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
+            bottomBar = {
+                HabitatNavigationBar(
+                    currentScreen = state.screen,
+                    alertCount = state.unacknowledgedCount,
+                    onNavigate = viewModel::navigate,
+                )
+            },
+        ) { innerPadding ->
+            val screenModifier = Modifier.padding(innerPadding)
             when (state.screen) {
                 Screen.Properties -> PropertiesScreen(
                     properties = state.domain.properties,
@@ -77,6 +115,7 @@ fun HabitatApp(viewModel: HabitatViewModel) {
                     onCreateProperty = viewModel::openCreatePropertySheet,
                     onEditProperty = viewModel::openEditPropertySheet,
                     onRepeatRobotScan = viewModel::onDisconnectToScan,
+                    modifier = screenModifier,
                 )
 
                 Screen.Plan -> {
@@ -103,6 +142,7 @@ fun HabitatApp(viewModel: HabitatViewModel) {
                                 viewModel.requestCommand(Command.C01, CommandArgs(property = selected))
                             }
                         },
+                        modifier = screenModifier,
                     )
                 }
 
@@ -116,27 +156,23 @@ fun HabitatApp(viewModel: HabitatViewModel) {
                     onRecoveryPresenceChange = viewModel::setRecoveryPresence,
                     onRecoverRobot = viewModel::recoverRobot,
                     onOpenReport = viewModel::openMissionReport,
+                    modifier = screenModifier,
                 )
 
                 Screen.Alerts -> AlertsScreen(
                     alerts = state.domain.alerts,
                     activeCausesCount = state.activeCausesCount,
                     onSelectAlert = { viewModel.openAlertDetail(it.id) },
+                    modifier = screenModifier,
                 )
 
                 Screen.History -> HistoryScreen(
                     missions = state.domain.missions,
                     completionRate = state.completionRate,
                     onOpenMission = { viewModel.openMissionReport(it.id) },
+                    modifier = screenModifier,
                 )
             }
-
-            BottomNav(
-                currentScreen = state.screen,
-                alertCount = state.unacknowledgedCount,
-                onNavigate = viewModel::navigate,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
         }
 
         if (state.propertySheetMode != PropertySheetMode.Closed) {
@@ -222,6 +258,73 @@ fun HabitatApp(viewModel: HabitatViewModel) {
                 onPresenceChange = viewModel::setDialogPresence,
                 onDismiss = viewModel::dismissDialog,
                 onConfirm = viewModel::confirmDialog,
+            )
+        }
+    }
+}
+
+private data class NavDestination(
+    val screen: Screen,
+    val labelRes: Int,
+    val icon: ImageVector,
+)
+
+private val navDestinations = listOf(
+    NavDestination(Screen.Properties, R.string.nav_properties, Icons.Outlined.Home),
+    NavDestination(Screen.Mission, R.string.nav_inspection, Icons.Outlined.Map),
+    NavDestination(Screen.Alerts, R.string.nav_alerts, Icons.Outlined.Notifications),
+    NavDestination(Screen.History, R.string.nav_history, Icons.Outlined.History),
+)
+
+// NavigationBar de M3: aporta semántica de pestaña, estado seleccionado, áreas táctiles de 48dp
+// y el inset de la barra de navegación del sistema.
+@Composable
+private fun HabitatNavigationBar(
+    currentScreen: Screen,
+    alertCount: Int,
+    onNavigate: (Screen) -> Unit,
+) {
+    val itemColors = NavigationBarItemDefaults.colors(
+        selectedIconColor = SuccessPillText,
+        selectedTextColor = SuccessPillText,
+        indicatorColor = MdPrimaryContainer,
+        unselectedIconColor = MdOnSurfaceVariant,
+        unselectedTextColor = MdOnSurfaceVariant,
+    )
+    NavigationBar(containerColor = NavBarBg) {
+        navDestinations.forEach { dest ->
+            // Planificación pertenece al flujo de Inspección
+            val selected = dest.screen == currentScreen ||
+                (dest.screen == Screen.Mission && currentScreen == Screen.Plan)
+            NavigationBarItem(
+                selected = selected,
+                onClick = { onNavigate(dest.screen) },
+                icon = {
+                    BadgedBox(
+                        badge = {
+                            if (dest.screen == Screen.Alerts && alertCount > 0) {
+                                Badge(containerColor = ErrorBadge, contentColor = Color.White) {
+                                    Text(alertCount.toString())
+                                }
+                            }
+                        },
+                    ) {
+                        // Decorativo: la etiqueta visible ya nombra el destino
+                        Icon(imageVector = dest.icon, contentDescription = null)
+                    }
+                },
+                label = {
+                    Text(
+                        text = stringResource(dest.labelRes),
+                        // 11sp y sin tracking (como antes) para que "Propiedades" entre en 4 pestañas
+                        fontSize = 11.sp,
+                        letterSpacing = 0.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                colors = itemColors,
             )
         }
     }

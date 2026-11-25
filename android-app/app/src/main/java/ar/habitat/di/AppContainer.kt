@@ -5,6 +5,10 @@ import ar.habitat.data.local.DataStoreSettings
 import ar.habitat.data.local.HabitatDatabase
 import ar.habitat.data.local.RoomHabitatCache
 import ar.habitat.data.remote.HabitatNetwork
+import ar.habitat.data.remote.CombinedRobotDiscovery
+import ar.habitat.data.remote.NsdRobotDiscovery
+import ar.habitat.data.remote.ProbeRobotDiscovery
+import ar.habitat.data.remote.RobotDiscovery
 import ar.habitat.data.repository.DemoHabitatRepository
 import ar.habitat.data.repository.HabitatRepository
 import ar.habitat.data.repository.RemoteHabitatRepository
@@ -13,6 +17,7 @@ import ar.habitat.data.repository.SettingsStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.map
 
 /**
  * Inyección de dependencias manual: un único lugar crea las piezas con estado (red, bases, preferencias) y las
@@ -24,6 +29,10 @@ class AppContainer(context: Context) : RepositoryFactory {
     private val remoteDb by lazy { HabitatDatabase.open(context, "habitat-remote-cache.db") }
 
     val settings: SettingsStore = DataStoreSettings(context.applicationContext)
+    val discovery: RobotDiscovery = CombinedRobotDiscovery(
+        NsdRobotDiscovery(context),
+        ProbeRobotDiscovery(network, settings.serverUrl.map { saved -> listOf(saved, ProbeRobotDiscovery.EMULATOR_URL) }),
+    )
 
     override fun demo(): HabitatRepository =
         DemoHabitatRepository(RoomHabitatCache(demoDb.dao(), "demo"), newScope())

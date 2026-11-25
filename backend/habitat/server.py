@@ -13,6 +13,7 @@ Variables de entorno (ver README.md):
   HABITAT_DB             ruta del SQLite (por defecto backend/data/habitat.db)
   HABITAT_SIM_ENDPOINTS  1 habilita las acciones del «Simulador de pruebas» (apagadas por defecto)
   HABITAT_CORS_ORIGINS   orígenes web permitidos, separados por coma (por defecto ninguno: la app Android no lo necesita)
+  HABITAT_ANNOUNCE       0 deja de anunciar el backend en la red local (mDNS `_habitat._tcp`); HABITAT_PORT = puerto anunciado
   HABITAT_ROBOT          mujoco para usar el G1 del simulador (con HABITAT_ESCENARIO y HABITAT_VISOR=1)
 """
 from __future__ import annotations
@@ -181,7 +182,15 @@ def create_app(db_path: str | None = None, robot: RobotAdapter | None = None,
     @contextlib.asynccontextmanager
     async def lifespan(_: FastAPI):
         task = asyncio.create_task(runtime.run()) if run_loop else None
+        announcer = None
+        if os.environ.get("HABITAT_ANNOUNCE", "1") != "0":
+            from .announce import Announcer
+            announcer = Announcer(int(os.environ.get("HABITAT_PORT", "8000")), runtime.robot.name)
+            # zeroconf es bloqueante: se registra fuera del event loop
+            await asyncio.to_thread(announcer.start)
         yield
+        if announcer:
+            await asyncio.to_thread(announcer.stop)
         if task:
             task.cancel()
         runtime.store.save(runtime.state)

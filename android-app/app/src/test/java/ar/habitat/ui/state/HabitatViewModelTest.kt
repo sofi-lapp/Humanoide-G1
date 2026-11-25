@@ -3,6 +3,8 @@ package ar.habitat.ui.state
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.viewModelScope
 import ar.habitat.data.MockData
+import ar.habitat.data.remote.DiscoveredRobot
+import ar.habitat.data.remote.RobotDiscovery
 import ar.habitat.data.repository.DataSource
 import ar.habitat.data.repository.HabitatRepository
 import ar.habitat.data.repository.RepoSnapshot
@@ -44,8 +46,27 @@ class HabitatViewModelTest {
     private val settings = FakeSettings()
     private val factory = FakeFactory()
 
+    private val discovery = FakeDiscovery()
+
     private fun TestScope.vm(handle: SavedStateHandle = SavedStateHandle()) =
-        HabitatViewModel(handle, factory, settings, uiClockMs = 0).also { runCurrent() }
+        HabitatViewModel(handle, factory, settings, discovery, uiClockMs = 0).also { runCurrent() }
+
+    @Test fun `muestra los robots que encuentra en la red y conecta al elegido`() = runTest(dispatcher) {
+        val vm = vm()
+        discovery.robots.value = listOf(DiscoveredRobot("Habitat · notebook", "http://192.168.0.15:8000", "mujoco:depto_2_ambientes"))
+        runCurrent()
+        assertEquals(1, vm.uiState.value.discoveredRobots.size)
+        vm.connect(vm.uiState.value.discoveredRobots.first().url); runCurrent()
+        assertEquals("http://192.168.0.15:8000", factory.lastRemoteUrl)
+        assertTrue(vm.uiState.value.connected)
+    }
+
+    @Test fun `si en unos segundos no aparece ningun robot lo dice`() = runTest(dispatcher) {
+        val vm = vm()
+        assertTrue(vm.uiState.value.discovering)
+        advanceTimeBy(HabitatViewModel.DISCOVERY_TIMEOUT_MS + 1); runCurrent()
+        assertTrue(!vm.uiState.value.discovering && vm.uiState.value.discoveredRobots.isEmpty())
+    }
 
     @Test fun `una orden que no llega se muestra al operador con su nombre`() = runTest(dispatcher) {
         val vm = vm()
@@ -78,7 +99,7 @@ class HabitatViewModelTest {
 
     @Test fun `el reloj no publica estados nuevos si nada visible cambio`() = runTest(dispatcher) {
         val base = 1_000L // el estado falso tiene lastUpdateMs = 1000: dato recién llegado
-        val vm = HabitatViewModel(SavedStateHandle(), factory, settings, uiClockMs = 500, clock = { base + testScheduler.currentTime })
+        val vm = HabitatViewModel(SavedStateHandle(), factory, settings, discovery, uiClockMs = 500, clock = { base + testScheduler.currentTime })
         vm.connect("http://robot:8000"); runCurrent()
         val emitted = mutableListOf<HabitatUiState>()
         val job = launch { vm.uiState.collect { emitted += it } }
@@ -182,4 +203,9 @@ class FakeSettings : SettingsStore {
     val url = MutableStateFlow("")
     override val serverUrl = url
     override suspend fun saveServerUrl(url: String) { this.url.value = url }
+}
+
+class FakeDiscovery : RobotDiscovery {
+    val robots = MutableStateFlow<List<DiscoveredRobot>>(emptyList())
+    override fun discover() = robots
 }

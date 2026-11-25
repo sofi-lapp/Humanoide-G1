@@ -22,7 +22,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ar.habitat.R
 import ar.habitat.data.MockData
 import ar.habitat.domain.DomainAction
@@ -109,16 +108,14 @@ fun InspectionScreen(
                     Spacer(modifier = Modifier.height(20.dp))
                     Text(
                         text = stringResource(R.string.mission_empty_title),
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.headlineSmall,
                         color = HabitatTheme.colors.onSurface,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = stringResource(R.string.mission_empty_body),
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = HabitatTheme.colors.textSubtle,
                         textAlign = TextAlign.Center,
                     )
@@ -155,7 +152,7 @@ fun InspectionScreen(
         val currentPointLabel = when {
             latest.status == MissionStatus.Returning -> stringResource(R.string.mission_returning_to_safe_point)
             shownIndex >= latest.property.route.size -> stringResource(R.string.mission_safe_point)
-            else -> "${shownIndex + 1}. ${latest.property.route[shownIndex]}"
+            else -> stringResource(R.string.mission_point_label, shownIndex + 1, latest.property.route[shownIndex])
         }
 
         Box(modifier = Modifier.fillMaxSize()) {
@@ -196,9 +193,7 @@ fun InspectionScreen(
                                 ) {
                                     Text(
                                         text = stringResource(R.string.mission_last_order).uppercase(),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.1.sp,
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                         color = HabitatTheme.colors.textMuted,
                                     )
                                     StatusPill(text = order.status.label, tone = tone)
@@ -206,8 +201,7 @@ fun InspectionScreen(
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = order.command.label,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    style = MaterialTheme.typography.titleSmall,
                                     color = HabitatTheme.colors.onSurface,
                                 )
                                 val detail = order.reason.ifBlank { order.effect }
@@ -215,8 +209,7 @@ fun InspectionScreen(
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text(
                                         text = detail,
-                                        fontSize = 11.sp,
-                                        lineHeight = 16.sp,
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = HabitatTheme.colors.textSubtle,
                                     )
                                 }
@@ -252,7 +245,7 @@ fun InspectionScreen(
                     )
                 }
 
-                // Dark "Instrucción actual" bar (App.tsx:1243-1263)
+                // Dark "Instrucción actual" bar
                 item(key = "current_instruction") {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
@@ -282,46 +275,45 @@ fun InspectionScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = stringResource(R.string.mission_current_instruction).uppercase(),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.0.sp,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = HabitatTheme.colors.onHero.copy(alpha = 0.55f),
                                 )
                                 Text(
                                     text = if (domain.movement) {
-                                        "Avanzar hacia ${domain.location}"
+                                        stringResource(R.string.mission_instruction_moving, domain.location)
                                     } else {
-                                        "Inspección ${latest.status.label}"
+                                        stringResource(R.string.mission_instruction_status, latest.status.label)
                                     },
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
                                     color = HabitatTheme.colors.onHero,
-                                    maxLines = 1,
+                                    maxLines = 2, // una línea cortaba «Inspección completada»
                                     overflow = TextOverflow.Ellipsis,
                                 )
                             }
+                            // Ancho acotado: sin esto la antigüedad del dato le quitaba lugar a la instrucción y al rótulo
                             Text(
                                 text = uiState.latencyLabel,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = HabitatTheme.colors.accentLight,
-                                maxLines = 1,
+                                textAlign = TextAlign.End,
+                                maxLines = 2,
+                                modifier = Modifier.widthIn(max = 112.dp),
                             )
                         }
                     }
                 }
 
-                // 3 MetricCards (App.tsx:1264-1297)
+                // 3 MetricCards
                 item(key = "metrics_row") {
                     TelemetryMetricsRow(uiState = uiState)
                 }
 
-                // 6-field telemetry grid (App.tsx:1298-1320)
+                // 6-field telemetry grid
                 item(key = "telemetry_grid") {
                     TelemetryGrid(uiState = uiState)
                 }
 
-                // Collapsible "Simulador de pruebas" (App.tsx:1321-1406). Solo si el backend acepta acciones de prueba:
+                // Collapsible "Simulador de pruebas". Solo si el backend acepta acciones de prueba:
                 // ofrecer botones que siempre responden 403 sería una trampa para el operador.
                 if (uiState.testActionsEnabled) {
                     item(key = "simulator") {
@@ -333,7 +325,7 @@ fun InspectionScreen(
                     }
                 }
 
-                // Recovery card when fallen or stopped (App.tsx:1407-1428)
+                // Recovery card when fallen or stopped
                 if (domain.robot == RobotState.Fallen || domain.robot == RobotState.Stopped) {
                     item(key = "recovery_card") {
                         RecoveryCard(
@@ -345,7 +337,7 @@ fun InspectionScreen(
                     }
                 }
 
-                // Evidence card opening MissionReport sheet (App.tsx:1429-1442)
+                // Evidence card opening MissionReport sheet
                 item(key = "evidence_card") {
                     Surface(
                         onClick = { onOpenReport(latest.id) },
@@ -361,16 +353,13 @@ fun InspectionScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = stringResource(R.string.mission_evidence_label).uppercase(),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.1.sp,
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = HabitatTheme.colors.textMuted,
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = stringResource(R.string.mission_evidence_cta),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    style = MaterialTheme.typography.titleSmall,
                                     color = HabitatTheme.colors.onSurface,
                                 )
                             }

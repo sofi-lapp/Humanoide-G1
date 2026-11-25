@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from .models import (
-    AlertItem, AlertSeverity, Command, DomainOrder, DomainState, InspectionEvent, Mission,
+    AlertItem, AlertKind, AlertSeverity, Command, DomainOrder, DomainState, InspectionEvent, Mission,
     MissionStatus, OrderStatus, Property, RobotState, RoomResult, Scenario, now_ms,
 )
 
@@ -42,9 +42,12 @@ def demo_state(now: int | None = None) -> DomainState:
                     reason="Enlace interrumpido durante la inspección", effect="sin ejecución restaurada", mission_id="m-3"),
     ]
     alerts = [
-        AlertItem("a-1", "Obstáculo alto detectado en cocina", AlertSeverity.Warning, True, False, ago(165), ago(160), "m-1"),
-        AlertItem("a-2", "Exceso de obstáculos en cocina", AlertSeverity.Warning, True, False, ago(1581), ago(1575), "m-2"),
-        AlertItem("a-3", "Pérdida de enlace durante inspección", AlertSeverity.Critical, True, False, ago(3017), ago(3010), "m-3"),
+        AlertItem("a-1", "Obstáculo alto detectado en cocina", AlertSeverity.Warning, True, False, ago(165), ago(160), "m-1",
+                  AlertKind.OBSTACLES),
+        AlertItem("a-2", "Exceso de obstáculos en cocina", AlertSeverity.Warning, True, False, ago(1581), ago(1575), "m-2",
+                  AlertKind.OBSTACLES),
+        AlertItem("a-3", "Pérdida de enlace durante inspección", AlertSeverity.Critical, True, False, ago(3017), ago(3010), "m-3",
+                  AlertKind.LINK_LOST),
     ]
     events = [
         InspectionEvent("e-1", ago(180), "Inspección iniciada en Depto. Aráoz", "m-1"),

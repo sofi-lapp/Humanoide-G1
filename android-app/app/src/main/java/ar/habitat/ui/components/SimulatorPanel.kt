@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,13 +20,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ar.habitat.R
 import ar.habitat.domain.DomainAction
 import ar.habitat.ui.state.HabitatUiState
 import ar.habitat.ui.theme.*
 
-// "Simulador de pruebas" plegable (App.tsx:1321-1406)
+// "Simulador de pruebas" plegable
 @Composable
 fun SimulatorPanel(
     uiState: HabitatUiState,
@@ -59,8 +59,7 @@ fun SimulatorPanel(
                     )
                     Text(
                         text = stringResource(R.string.mission_simulator_toggle),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
                         color = HabitatTheme.colors.textHelp,
                     )
                 }
@@ -93,8 +92,7 @@ fun SimulatorPanel(
                     ) {
                         Text(
                             text = stringResource(R.string.mission_simulator_notice),
-                            fontSize = 11.sp,
-                            lineHeight = 16.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             color = HabitatTheme.colors.textHelp,
                             modifier = Modifier.padding(12.dp),
                         )
@@ -102,11 +100,11 @@ fun SimulatorPanel(
                     val hasActive = uiState.activeMission != null
                     val online = domain.link
                     SimButtonRow(
-                        left = SimAction("Simular caída", hasActive, true) {
+                        left = SimAction(stringResource(R.string.sim_fall), hasActive, true) {
                             onDispatch(DomainAction.SimulateFall)
                         },
                         right = SimAction(
-                            if (domain.rejectNext) "Rechazo preparado" else "Rechazar próxima orden",
+                            stringResource(if (domain.rejectNext) R.string.sim_reject_armed else R.string.sim_reject_next),
                             !domain.rejectNext,
                         ) {
                             onDispatch(DomainAction.RejectNext)
@@ -114,50 +112,50 @@ fun SimulatorPanel(
                     )
                     SimButtonRow(
                         left = SimAction(
-                            if (online) "Cortar enlace" else "Reconectar",
+                            stringResource(if (online) R.string.sim_cut_link else R.string.sim_reconnect),
                             true,
                             borderColor = HabitatTheme.colors.outline,
                         ) {
                             onDispatch(DomainAction.SetNetwork(!online))
                         },
-                        right = SimAction("Batería 20%", online) {
+                        right = SimAction(stringResource(R.string.sim_battery, 20), online) {
                             onDispatch(DomainAction.SetBattery(20))
                         },
                     )
                     SimButtonRow(
-                        left = SimAction("Batería 10%", online) {
+                        left = SimAction(stringResource(R.string.sim_battery, 10), online) {
                             onDispatch(DomainAction.SetBattery(10))
                         },
-                        right = SimAction("Batería 0%", online) {
+                        right = SimAction(stringResource(R.string.sim_battery, 0), online) {
                             onDispatch(DomainAction.SetBattery(0))
                         },
                     )
                     SimButtonRow(
-                        left = SimAction("Batería 100%", online) {
+                        left = SimAction(stringResource(R.string.sim_battery, 100), online) {
                             onDispatch(DomainAction.SetBattery(100))
                         },
-                        right = SimAction("Bloquear paso", hasActive && online) {
+                        right = SimAction(stringResource(R.string.sim_block_path), hasActive && online) {
                             onDispatch(DomainAction.BlockPath)
                         },
                     )
                     SimButtonRow(
-                        left = SimAction("Demora 2,1×", hasActive && online) {
+                        left = SimAction(stringResource(R.string.sim_delay), hasActive && online) {
                             onDispatch(DomainAction.SetTimeRatio(2.1f))
                         },
-                        right = SimAction("Estabilización", hasActive && online) {
+                        right = SimAction(stringResource(R.string.sim_stabilization), hasActive && online) {
                             onDispatch(DomainAction.RequestStabilization)
                         },
                     )
                     SimButtonRow(
-                        left = SimAction("Resolver causa", hasActive && online) {
+                        left = SimAction(stringResource(R.string.sim_resolve_cause), hasActive && online) {
                             onDispatch(DomainAction.ResolveCause)
                         },
                         right = null,
                     )
                     uiState.activeRoom?.let { room ->
                         Text(
-                            text = "Tramo: ${"%.1f".format(room.timeRatio)}× · ${room.stabilizationRequests} pedidos de estabilización",
-                            fontSize = 11.sp,
+                            text = stringResource(R.string.sim_leg_status, room.timeRatio, room.stabilizationRequests),
+                            style = MaterialTheme.typography.bodySmall,
                             color = HabitatTheme.colors.textMuted,
                         )
                     }
@@ -209,8 +207,7 @@ private fun SimChipButton(action: SimAction, modifier: Modifier = Modifier) {
         ) {
             Text(
                 text = action.label,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
+                style = MaterialTheme.typography.labelSmall,
                 color = fg.copy(alpha = if (action.enabled) 1f else 0.4f),
                 textAlign = TextAlign.Center,
                 maxLines = 2,

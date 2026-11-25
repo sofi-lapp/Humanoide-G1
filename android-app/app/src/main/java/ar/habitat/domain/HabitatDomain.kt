@@ -25,6 +25,10 @@ sealed interface DomainAction {
 
 object HabitatDomain {
     private val esLocale = Locale("es", "AR")
+    private val BATTERY_KINDS = setOf(AlertKind.BATTERY_LOW, AlertKind.BATTERY_CRITICAL)
+
+    // Alertas cuya causa no se resuelve en el lugar (batería, enlace): «Resolver causa» no las apaga.
+    private val CAUSE_OUTSIDE_SITE = BATTERY_KINDS + AlertKind.LINK_LOST
 
     fun activeMission(state: DomainState): Mission? =
         state.missions.find { !it.status.isTerminal }
@@ -96,7 +100,7 @@ object HabitatDomain {
     }
 
     fun roomVerdict(room: RoomResult): String = when {
-        room.ids.toSet().size >= 6 -> "desfavorable"
+        room.ids.toSet().size >= UNFAVORABLE_OBSTACLES -> "desfavorable"
         room.blocked -> "intervención por paso bloqueado"
         room.coverage == 0f -> "no evaluado"
         room.coverage < 1f -> "evaluación parcial"
@@ -118,12 +122,12 @@ object HabitatDomain {
             ((items.sumOf { it.coverage.toDouble() } / items.size) * 100.0).roundToInt()
         }
         val verdict = when {
-            items.any { it.uniqueIds.size >= 6 } -> "desfavorable"
+            items.any { it.uniqueIds.size >= UNFAVORABLE_OBSTACLES } -> "desfavorable"
             items.any { it.blocked } -> "requiere intervención"
             items.any { it.coverage < 1f } -> "sin dictamen global: evaluación pendiente"
             else -> "dentro del umbral simulado"
         }
-        val favorable = items.all { it.uniqueIds.size < 6 && !it.blocked }
+        val favorable = items.all { it.uniqueIds.size < UNFAVORABLE_OBSTACLES && !it.blocked }
         return MissionReportResult(
             rooms = items,
             progress = progress,
@@ -131,6 +135,21 @@ object HabitatDomain {
             verdict = verdict,
             favorable = favorable,
         )
+    }
+
+    /**
+     * Obstáculos que muestra la tarjeta «Objetos en el ambiente». La regla es por ambiente (peor ambiente, nunca la
+     * suma): mientras el robot recorre, el ambiente actual; en el regreso o con la inspección terminada, el peor.
+     */
+    fun roomObstacles(mission: Mission?): RoomObstacles {
+        if (mission == null) return RoomObstacles(null, 0)
+        val current = mission.property.route.getOrNull(mission.index)
+        val inspecting = !mission.status.isTerminal && mission.status != MissionStatus.Returning
+        if (inspecting && current != null) {
+            return RoomObstacles(current, mission.rooms[current]?.ids?.distinct()?.size ?: 0)
+        }
+        val worst = mission.rooms.maxByOrNull { it.value.ids.distinct().size } ?: return RoomObstacles(null, 0)
+        return RoomObstacles(worst.key, worst.value.ids.distinct().size)
     }
 
     fun missionLog(state: DomainState, mission: Mission): List<LogLine> {
@@ -159,7 +178,7 @@ object HabitatDomain {
         val active = activeMission(state)
         if (command == Command.C07) {
             val alert = state.alerts.find { it.id == args.alertId }
-                ?: return "Seleccione una alerta existente."
+                ?: return "Seleccioná una alerta existente."
             if (alert.acknowledged) return "Alerta ya reconocida; la causa puede seguir activa."
             if (alert.severity == AlertSeverity.Critical && !args.presence) {
                 return "Requiere comprobación presencial simulada explícita."
@@ -168,7 +187,7 @@ object HabitatDomain {
         }
         if (!state.link || freshness(state, nowMs) != TelemetryFreshness.Recent) {
             return if (command == Command.C06) {
-                "Sin garantía de detención: sin enlace reciente. Acudir al lugar y utilizar medios físicos."
+                "Sin garantía de detención: sin enlace reciente. Acudí al lugar y usá medios físicos."
             } else {
                 "Requiere enlace y telemetría reciente."
             }
@@ -186,8 +205,8 @@ object HabitatDomain {
                 return "Robot no listo o falla crítica activa."
             }
             if (state.battery <= 10) return "Batería crítica: debe superar 10 %."
-            if (!state.checks) return "Complete las comprobaciones previas explícitas."
-            val property = args.property ?: return "Seleccione una vivienda válida."
+            if (!state.checks) return "Completá las comprobaciones previas explícitas."
+            val property = args.property ?: return "Seleccioná una vivienda válida."
             val invalid = validateProperty(property)
             if (invalid.isNotBlank()) return invalid
             val missing = missingRooms(state, property)
@@ -212,11 +231,11 @@ object HabitatDomain {
             }
             if (state.battery <= 10) return "Batería crítica: debe superar 10 %."
             val hasBlockingAlert = state.alerts.any {
-                it.active && it.missionId == active.id && !it.text.startsWith("Batería baja")
+                it.active && it.missionId == active.id && it.kind != AlertKind.BATTERY_LOW
             }
             val hasBlockedRoom = active.rooms.values.any { it.blocked || it.timeRatio > 2f }
             if (hasBlockingAlert || hasBlockedRoom) {
-                return "Resuelva la causa; reconocer no basta."
+                return "Resolvé la causa; reconocer no basta."
             }
             return ""
         }
@@ -382,7 +401,7 @@ object HabitatDomain {
             s = s.copy(events = s.events + InspectionEvent(eventId, nowMs, text, missionId))
         }
 
-        fun addAlert(text: String, severity: AlertSeverity) {
+        fun addAlert(text: String, severity: AlertSeverity, kind: AlertKind) {
             val missionId = activeMission(s)?.id
             if (s.alerts.any { it.active && it.text == text && it.missionId == missionId }) return
             val alertId = nextId("a")
@@ -395,6 +414,7 @@ object HabitatDomain {
                     active = true,
                     occurredAtMs = nowMs,
                     missionId = missionId,
+                    kind = kind,
                 ),
             )
             addEvent(text, missionId)
@@ -425,13 +445,14 @@ object HabitatDomain {
                 addAlert(
                     text = if (clamped <= 10) "Batería crítica (≤10 %)" else "Batería baja (≤20 %): regreso disponible",
                     severity = if (clamped <= 10) AlertSeverity.Critical else AlertSeverity.Warning,
+                    kind = if (clamped <= 10) AlertKind.BATTERY_CRITICAL else AlertKind.BATTERY_LOW,
                 )
             }
             if (clamped == 0) finishMission(MissionStatus.Aborted)
             if (clamped > 20) {
-                s = s.copy(alerts = s.alerts.map { if (it.text.startsWith("Batería")) it.copy(active = false) else it })
+                s = s.copy(alerts = s.alerts.map { if (it.kind in BATTERY_KINDS) it.copy(active = false) else it })
             } else if (clamped > 10) {
-                s = s.copy(alerts = s.alerts.map { if (it.text.startsWith("Batería crítica")) it.copy(active = false) else it })
+                s = s.copy(alerts = s.alerts.map { if (it.kind == AlertKind.BATTERY_CRITICAL) it.copy(active = false) else it })
             }
         }
 
@@ -440,7 +461,11 @@ object HabitatDomain {
             if (active.status == MissionStatus.Returning) {
                 // Ya no hay ambiente que trabar ni comando que lo destrabe: se cierra con lo recorrido y el robot
                 // queda detenido fuera de P hasta la recuperación presencial (misma regla que el backend).
-                addAlert("Regreso bloqueado: el robot quedó fuera del punto seguro. Retirarlo presencialmente", AlertSeverity.Critical)
+                addAlert(
+                    "Regreso bloqueado: el robot quedó fuera del punto seguro. Retiralo presencialmente",
+                    AlertSeverity.Critical,
+                    AlertKind.RETURN_BLOCKED,
+                )
                 finishMission(MissionStatus.Incomplete)
                 s = s.copy(robot = RobotState.Stopped, location = "Fuera del punto seguro")
                 return
@@ -454,7 +479,7 @@ object HabitatDomain {
                 )
             }
             s = s.copy(movement = false)
-            addAlert("Paso bloqueado: requiere intervención independiente del conteo", AlertSeverity.Warning)
+            addAlert("Paso bloqueado: requiere intervención independiente del conteo", AlertSeverity.Warning, AlertKind.BLOCKED_PATH)
         }
 
         fun acceptOrder(orderId: String): DomainOrder? {
@@ -589,7 +614,7 @@ object HabitatDomain {
                         reconciled = false,
                         orders = s.orders.map { if (it.status == OrderStatus.Pending) it.copy(interrupted = true) else it },
                     )
-                    addAlert("Enlace interrumpido: movimiento físico no verificable", AlertSeverity.Warning)
+                    addAlert("Enlace interrumpido: movimiento físico no verificable", AlertSeverity.Warning, AlertKind.LINK_LOST)
                 } else if (action.online && !wasOnline) {
                     s = s.copy(
                         orders = s.orders.map { order ->
@@ -603,7 +628,7 @@ object HabitatDomain {
                         movement = false,
                         lastUpdateMs = nowMs,
                         reconciled = true,
-                        alerts = s.alerts.map { if (it.text.startsWith("Enlace")) it.copy(active = false) else it },
+                        alerts = s.alerts.map { if (it.kind == AlertKind.LINK_LOST) it.copy(active = false) else it },
                     )
                     val active = activeMission(s)
                     if (active != null) {
@@ -624,6 +649,7 @@ object HabitatDomain {
                 addAlert(
                     "Caída del robot: inspección abortada. Requiere comprobación presencial simulada",
                     AlertSeverity.Critical,
+                    AlertKind.FALL,
                 )
                 finishMission(MissionStatus.Aborted)
                 s = s.copy(robot = RobotState.Fallen)
@@ -637,7 +663,7 @@ object HabitatDomain {
                         movement = false,
                         checks = false,
                         alerts = s.alerts.map {
-                            if (it.text.startsWith("Caída") || it.text.startsWith("Regreso bloqueado")) it.copy(active = false) else it
+                            if (it.kind == AlertKind.FALL || it.kind == AlertKind.RETURN_BLOCKED) it.copy(active = false) else it
                         },
                     )
                     addEvent("Recuperación presencial simulada: solo robot listo; iniciar una inspección nueva.")
@@ -663,6 +689,7 @@ object HabitatDomain {
                         addAlert(
                             "El tramo tarda más del doble de lo previsto: el robot quedó trabado",
                             AlertSeverity.Warning,
+                            AlertKind.DELAY,
                         )
                     }
                 }
@@ -683,7 +710,7 @@ object HabitatDomain {
                     addEvent("Pedido de estabilización del tramo")
                     if (count >= 2) {
                         s = s.copy(movement = false)
-                        addAlert("Segundo pedido de estabilización: pausa obligatoria", AlertSeverity.Warning)
+                        addAlert("Segundo pedido de estabilización: pausa obligatoria", AlertSeverity.Warning, AlertKind.STABILIZATION)
                     }
                 }
             }
@@ -702,8 +729,7 @@ object HabitatDomain {
                         alerts = s.alerts.map { al ->
                             if (
                                 al.missionId == active.id &&
-                                !al.text.startsWith("Batería") &&
-                                !al.text.startsWith("Enlace") &&
+                                al.kind !in CAUSE_OUTSIDE_SITE &&
                                 al.severity != AlertSeverity.Critical
                             ) {
                                 al.copy(active = false)
@@ -880,6 +906,7 @@ object HabitatDomain {
                             addAlert(
                                 "Enlace interrumpido: movimiento físico no verificable",
                                 AlertSeverity.Warning,
+                                AlertKind.LINK_LOST,
                             )
                         }
                         else -> Unit

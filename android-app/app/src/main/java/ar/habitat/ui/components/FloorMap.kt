@@ -436,7 +436,7 @@ fun FloorMap(
                     border = BorderStroke(1.dp, m.onBadge.copy(alpha = 0.10f)),
                 ) {
                     Text(
-                        text = "ESQUEMA · SIMULADO",
+                        text = stringResource(R.string.map_badge_schematic),
                         color = m.onBadge.copy(alpha = 0.72f),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -461,7 +461,7 @@ fun FloorMap(
                                 .background(badgeFg.copy(alpha = badgePulse)),
                         )
                         Text(
-                            text = if (riskMode) "INCIDENTE" else "RECORRIDO PREVISTO",
+                            text = stringResource(if (riskMode) R.string.map_badge_incident else R.string.map_badge_route),
                             color = badgeFg,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
@@ -486,7 +486,7 @@ fun FloorMap(
                     border = BorderStroke(1.dp, m.onBadge.copy(alpha = 0.10f)),
                 ) {
                     Text(
-                        text = "${rooms.size} ambientes · Sin escala",
+                        text = stringResource(R.string.map_rooms_no_scale, rooms.size),
                         color = m.onBadge.copy(alpha = 0.72f),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
@@ -510,7 +510,7 @@ fun FloorMap(
                             modifier = Modifier.size(11.dp),
                         )
                         Text(
-                            text = "Representación esquemática",
+                            text = stringResource(R.string.map_schematic),
                             color = m.onBadge.copy(alpha = 0.72f),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,

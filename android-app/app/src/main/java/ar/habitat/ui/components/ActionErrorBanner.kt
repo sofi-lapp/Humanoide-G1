@@ -14,6 +14,7 @@ import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.GppMaybe
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,7 +27,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ar.habitat.R
 import ar.habitat.ui.theme.HabitatTheme
 
@@ -45,7 +45,7 @@ fun ActionErrorBanner(message: String, onDismiss: () -> Unit, modifier: Modifier
         Row(modifier = Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.GppMaybe, contentDescription = null, tint = HabitatTheme.colors.onErrorBanner, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(10.dp))
-            Text(message, color = HabitatTheme.colors.onErrorBanner, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text(message, color = HabitatTheme.colors.onErrorBanner, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium), modifier = Modifier.weight(1f))
             IconButton(onClick = onDismiss) { // 48 dp de área táctil
                 Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cd_dismiss_error), tint = HabitatTheme.colors.onErrorBanner)
             }
@@ -65,7 +65,7 @@ fun OfflineCacheBanner(modifier: Modifier = Modifier) {
         Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = HabitatTheme.colors.onWarningBanner, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(10.dp))
-            Text(stringResource(R.string.offline_cache_banner), color = HabitatTheme.colors.onWarningBanner, fontSize = 14.sp)
+            Text(stringResource(R.string.offline_cache_banner), color = HabitatTheme.colors.onWarningBanner, style = MaterialTheme.typography.bodyLarge)
         }
     }
 }

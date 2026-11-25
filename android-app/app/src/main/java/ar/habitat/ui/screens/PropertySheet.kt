@@ -27,7 +27,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ar.habitat.R
 import ar.habitat.data.MockData
 import ar.habitat.model.Property
@@ -121,10 +120,7 @@ private fun PropertySheetBody(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.sheet_local_config).uppercase(),
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.65.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = HabitatTheme.colors.textSubtle,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
@@ -132,10 +128,7 @@ private fun PropertySheetBody(
                     text = stringResource(
                         if (isEditing) R.string.sheet_edit_property else R.string.sheet_create_property,
                     ),
-                    fontSize = 24.sp,
-                    lineHeight = 29.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.8).sp,
+                    style = MaterialTheme.typography.headlineMedium,
                     color = HabitatTheme.colors.onSurface,
                 )
             }
@@ -180,7 +173,7 @@ private fun PropertySheetBody(
                 if (isEditing) R.string.sheet_rooms_available_edit else R.string.sheet_rooms_available_new,
                 roomOptions.joinToString(", "),
             ),
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             color = HabitatTheme.colors.textMuted,
         )
 
@@ -204,14 +197,13 @@ private fun PropertySheetBody(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.sheet_room_count_label),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                         color = HabitatTheme.colors.textLabel,
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = stringResource(R.string.sheet_room_count_hint),
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         color = HabitatTheme.colors.textMuted,
                     )
                 }
@@ -229,22 +221,21 @@ private fun PropertySheetBody(
                         val canInc = !locked && roomCount < roomOptions.size
                         CounterButton(
                             icon = Icons.Outlined.Remove,
-                            contentDescription = "Quitar ambiente",
+                            contentDescription = stringResource(R.string.cd_remove_room),
                             enabled = canDec,
                             color = HabitatTheme.colors.dividerSoft,
                             onClick = { onRoomCountChange(roomCount - 1) },
                         )
                         Text(
                             text = roomCount.toString(),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.titleSmall,
                             color = HabitatTheme.colors.onSurface,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.width(22.dp),
                         )
                         CounterButton(
                             icon = Icons.Outlined.Add,
-                            contentDescription = "Agregar ambiente",
+                            contentDescription = stringResource(R.string.cd_add_room),
                             enabled = canInc,
                             color = HabitatTheme.colors.accent,
                             onClick = { onRoomCountChange(roomCount + 1) },
@@ -270,9 +261,7 @@ private fun PropertySheetBody(
             ) {
                 Text(
                     text = error,
-                    fontSize = 12.sp,
-                    lineHeight = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
                     color = HabitatTheme.colors.onErrorContainer,
                     modifier = Modifier.padding(12.dp),
                 )
@@ -293,20 +282,20 @@ private fun PropertyField(
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
             text = label,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
             color = HabitatTheme.colors.textLabel,
         )
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
+            textStyle = FieldTextStyle,
             enabled = enabled,
             singleLine = singleLine,
             minLines = if (singleLine) 1 else 5,
             shape = RoundedCornerShape(12.dp),
             placeholder = {
                 if (placeholder.isNotBlank()) {
-                    Text(text = placeholder, fontSize = 14.sp, color = HabitatTheme.colors.placeholder)
+                    Text(text = placeholder, style = MaterialTheme.typography.bodyLarge, color = HabitatTheme.colors.placeholder)
                 }
             },
             colors = OutlinedTextFieldDefaults.colors(

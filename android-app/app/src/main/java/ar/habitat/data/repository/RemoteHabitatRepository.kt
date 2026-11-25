@@ -88,7 +88,7 @@ class RemoteHabitatRepository(
         // REST y WebSocket pueden llegar desordenados: nunca se pisa un estado más nuevo con uno viejo.
         if (previous?.source == DataSource.Live && snapshot.serverNowMs < previous.serverNowMs) return
         _snapshots.value = RepoSnapshot(
-            snapshot.state, snapshot.serverNowMs, DataSource.Live, snapshot.robotAdapter, snapshot.testActions, snapshot.operator,
+            snapshot.state, snapshot.serverNowMs, DataSource.Live, snapshot.testActions, snapshot.operator,
         )
         history.save(snapshot.state)
     }

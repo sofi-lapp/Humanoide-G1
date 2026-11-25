@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -12,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ar.habitat.R
 import ar.habitat.model.Command
 import ar.habitat.model.MissionStatus
@@ -34,10 +34,7 @@ fun OperatorControls(
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
             text = stringResource(R.string.mission_operator_commands).uppercase(),
-            fontSize = 11.sp,
-            lineHeight = 14.sp,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 1.32.sp,
+            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
             color = HabitatTheme.colors.textMuted,
         )
         Spacer(modifier = Modifier.height(8.dp))
@@ -94,9 +91,7 @@ fun OperatorControls(
             icon = Icons.Outlined.GppMaybe,
         )
         DisabledHint(
-            text = stopReason.ifBlank {
-                "Comando de software simulado: no reemplaza una parada de emergencia física."
-            },
+            text = stopReason.ifBlank { stringResource(R.string.mission_stop_disclaimer) },
         )
     }
 }
@@ -105,8 +100,7 @@ fun OperatorControls(
 private fun DisabledHint(text: String) {
     Text(
         text = text,
-        fontSize = 11.sp,
-        lineHeight = 14.sp,
+        style = MaterialTheme.typography.bodySmall,
         color = HabitatTheme.colors.textMuted,
         modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp),
     )

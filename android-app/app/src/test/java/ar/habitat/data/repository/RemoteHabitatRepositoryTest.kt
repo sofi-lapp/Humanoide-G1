@@ -8,13 +8,14 @@ import ar.habitat.model.Command
 import ar.habitat.model.CommandArgs
 import ar.habitat.model.MissionStatus
 import ar.habitat.model.RobotState
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runCurrent
-import kotlinx.coroutines.yield
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.yield
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
@@ -23,6 +24,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class RemoteHabitatRepositoryTest {
     private val server = MockWebServer()
     private val snapshotJson = javaClass.classLoader!!.getResource("snapshot.json")!!.readText()
@@ -89,7 +91,6 @@ class RemoteHabitatRepositoryTest {
         val state = repo.snapshots.value!!.state
         assertEquals(5, state.properties.size)
         assertEquals(MissionStatus.Completed, state.missions.first().status)
-        assertEquals("mujoco:depto_4_ambientes", repo.snapshots.value!!.robotAdapter)
         assertEquals("Martina", repo.snapshots.value!!.operator)
     }
 

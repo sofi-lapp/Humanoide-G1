@@ -8,21 +8,24 @@ import androidx.compose.material.icons.outlined.BatteryChargingFull
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material.icons.outlined.WifiOff
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ar.habitat.R
 import ar.habitat.model.TelemetryFreshness
 import ar.habitat.ui.state.HabitatFormatters
 import ar.habitat.ui.state.HabitatUiState
 import ar.habitat.ui.theme.*
 import kotlin.math.roundToInt
 
-// 3 MetricCards: batería, enlace y objetos (App.tsx:1264-1297)
+// 3 MetricCards: batería, enlace y objetos del ambiente
 @Composable
 fun TelemetryMetricsRow(uiState: HabitatUiState, modifier: Modifier = Modifier) {
     val domain = uiState.domain
@@ -33,54 +36,70 @@ fun TelemetryMetricsRow(uiState: HabitatUiState, modifier: Modifier = Modifier) 
     }
     val (linkText, linkTone) = when {
         !domain.link || uiState.freshness == TelemetryFreshness.Disconnected ->
-            "Sin señal" to MetricTone.Error
+            R.string.metric_link_none to MetricTone.Error
         uiState.freshness == TelemetryFreshness.Stale ->
-            "Antiguo" to MetricTone.Warning
-        else -> "Reciente" to MetricTone.Normal
+            R.string.metric_link_stale to MetricTone.Warning
+        else -> R.string.metric_link_recent to MetricTone.Normal
     }
-    val obstaclesTone = if (uiState.totalObstacles >= 6) MetricTone.Warning else MetricTone.Normal
+    // La regla es por ambiente (6+ obstáculos únicos en UNO lo vuelve desfavorable), nunca la suma de la inspección.
+    val obstacles = uiState.roomObstacles
+    val obstaclesTone = if (obstacles.unfavorable) MetricTone.Warning else MetricTone.Normal
 
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         MetricCard(
             icon = Icons.Outlined.BatteryChargingFull,
-            label = "Batería",
-            value = "${domain.battery}%",
+            label = stringResource(R.string.metric_battery),
+            value = stringResource(R.string.percent_value, domain.battery),
             tone = batteryTone,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
         )
         MetricCard(
             icon = if (domain.link) Icons.Outlined.Wifi else Icons.Outlined.WifiOff,
-            label = "Enlace",
-            value = linkText,
+            label = stringResource(R.string.metric_link),
+            value = stringResource(linkText),
             tone = linkTone,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
         )
         MetricCard(
             icon = Icons.Outlined.WarningAmber,
-            label = "Objetos",
-            value = uiState.totalObstacles.toString(),
+            label = stringResource(R.string.metric_room_objects),
+            value = obstacles.count.toString(),
             tone = obstaclesTone,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).fillMaxHeight(),
         )
     }
 }
 
-// Grilla de 6 campos de telemetría (App.tsx:1298-1320)
+// Grilla de 6 campos de telemetría
 @Composable
 fun TelemetryGrid(uiState: HabitatUiState, modifier: Modifier = Modifier) {
     val domain = uiState.domain
     val ageSec = (uiState.telemetryAgeMs / 1000.0).roundToInt()
     val activeRoom = uiState.activeRoom
+    val none = stringResource(R.string.value_none)
+    val movement = stringResource(if (domain.movement) R.string.telemetry_moving else R.string.telemetry_stopped)
+    val lastUpdate = stringResource(
+        R.string.telemetry_last_update_value, HabitatFormatters.formatTime(domain.lastUpdateMs), ageSec,
+    )
+    val location = if (domain.location.isBlank() || domain.location == "P") {
+        stringResource(R.string.telemetry_safe_point)
+    } else {
+        domain.location
+    }
+    val legTime = activeRoom?.let { stringResource(R.string.telemetry_leg_time_value, it.timeRatio) } ?: none
+    val stabilizations = activeRoom?.let {
+        stringResource(R.string.telemetry_stabilizations_value, it.stabilizationRequests)
+    } ?: none
     val rows = listOf(
-        ("Estado del robot" to domain.robot.label) to
-            ("Movimiento" to if (domain.movement) "En avance" else "Detenido"),
-        ("Última actualización" to "${HabitatFormatters.formatTime(domain.lastUpdateMs)} · hace $ageSec s") to
-            ("Ubicación" to if (domain.location.isBlank() || domain.location == "P") "Punto seguro (P)" else domain.location),
-        ("Tiempo del tramo" to if (activeRoom != null) "${"%.1f".format(activeRoom.timeRatio)}× lo previsto" else "—") to
-            ("Estabilizaciones" to if (activeRoom != null) "${activeRoom.stabilizationRequests} en el tramo" else "—"),
+        (stringResource(R.string.telemetry_robot_state) to domain.robot.label) to
+            (stringResource(R.string.telemetry_movement) to movement),
+        (stringResource(R.string.telemetry_last_update) to lastUpdate) to
+            (stringResource(R.string.telemetry_location) to location),
+        (stringResource(R.string.telemetry_leg_time) to legTime) to
+            (stringResource(R.string.telemetry_stabilizations) to stabilizations),
     )
     Surface(
         shape = RoundedCornerShape(16.dp),
@@ -111,18 +130,14 @@ private fun TelemetryCell(label: String, value: String, modifier: Modifier = Mod
     Column(modifier = modifier) {
         Text(
             text = label.uppercase(),
-            fontSize = 12.sp,
-            lineHeight = 15.sp,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
             letterSpacing = 0.6.sp,
             color = HabitatTheme.colors.textMuted,
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = value,
-            fontSize = 14.sp,
-            lineHeight = 18.sp,
-            fontWeight = FontWeight.ExtraBold,
+            style = MaterialTheme.typography.titleSmall,
             color = HabitatTheme.colors.onSurface,
         )
     }

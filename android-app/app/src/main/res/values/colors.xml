@@ -2,4 +2,6 @@
 <resources>
     <!-- Igual a LightHabitatColors.surface -->
     <color name="habitat_window_background">#FFF7F9FB</color>
+    <!-- Ícono del lanzador: fondo ink (#101820) de la paleta, igual en claro y oscuro -->
+    <color name="ic_launcher_background">#101820</color>
 </resources>

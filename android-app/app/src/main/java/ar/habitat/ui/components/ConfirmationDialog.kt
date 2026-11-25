@@ -7,6 +7,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,7 +19,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ar.habitat.R
@@ -64,17 +64,14 @@ fun ConfirmationDialog(
                         .padding(24.dp),
                 ) {
                     Text(
-                        text = "Confirmar ${command.label}",
-                        fontSize = 20.sp,
-                        lineHeight = 25.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        text = stringResource(R.string.dialog_confirm_title, command.label),
+                        style = MaterialTheme.typography.headlineSmall,
                         color = HabitatTheme.colors.onSurface,
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = description,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
+                        style = MaterialTheme.typography.bodyLarge,
                         color = HabitatTheme.colors.textSubtle,
                     )
                     if (command == Command.C01 && property != null) {
@@ -89,13 +86,18 @@ fun ConfirmationDialog(
                                     .padding(16.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                SummaryRow("Propiedad", property.name)
-                                SummaryRow("Recorrido", "P → ${property.route.joinToString(" → ")} → P")
-                                SummaryRow("Escenario de prueba", scenario.label)
-                                SummaryRow("Batería", "$battery%")
+                                SummaryRow(stringResource(R.string.dialog_summary_property), property.name)
                                 SummaryRow(
-                                    "Enlace",
-                                    if (freshness == TelemetryFreshness.Recent) "Reciente" else "No verificado",
+                                    stringResource(R.string.dialog_summary_route),
+                                    stringResource(R.string.dialog_summary_route_value, property.route.joinToString(" → ")),
+                                )
+                                SummaryRow(stringResource(R.string.dialog_summary_scenario), scenario.label)
+                                SummaryRow(stringResource(R.string.metric_battery), stringResource(R.string.percent_value, battery))
+                                SummaryRow(
+                                    stringResource(R.string.metric_link),
+                                    stringResource(
+                                        if (freshness == TelemetryFreshness.Recent) R.string.metric_link_recent else R.string.dialog_link_unverified,
+                                    ),
                                 )
                             }
                         }
@@ -120,8 +122,7 @@ fun ConfirmationDialog(
                                 )
                                 Text(
                                     text = stringResource(R.string.dialog_c07_presence),
-                                    fontSize = 12.sp,
-                                    lineHeight = 16.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = HabitatTheme.colors.onSurface,
                                 )
                             }
@@ -157,17 +158,14 @@ private fun SummaryRow(label: String, value: String) {
     ) {
         Text(
             text = label,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
+            style = MaterialTheme.typography.bodySmall,
             color = HabitatTheme.colors.textMuted,
             modifier = Modifier.weight(1f),
         )
         Spacer(modifier = Modifier.width(12.dp))
         Text(
             text = value,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            fontWeight = FontWeight.ExtraBold,
+            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
             color = HabitatTheme.colors.onSurface,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1.3f),

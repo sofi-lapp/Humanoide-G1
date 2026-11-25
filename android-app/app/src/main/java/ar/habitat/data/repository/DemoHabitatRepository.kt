@@ -63,7 +63,7 @@ class DemoHabitatRepository(
     }
 
     private suspend fun publish(state: DomainState, now: Long) {
-        _snapshots.value = RepoSnapshot(state, now, DataSource.Live, robotAdapter = "demo", operator = operator.ifBlank { null })
+        _snapshots.value = RepoSnapshot(state, now, DataSource.Live, operator = operator.ifBlank { null })
         history.save(state)
     }
 

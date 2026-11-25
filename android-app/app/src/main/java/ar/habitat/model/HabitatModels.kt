@@ -49,6 +49,20 @@ enum class AlertSeverity(val label: String) {
     Critical("crítica"),
 }
 
+/** Qué causó la alerta (espejo de `AlertKind` del backend). Las reglas comparan esto, nunca el texto mostrado. */
+enum class AlertKind {
+    BATTERY_LOW,
+    BATTERY_CRITICAL,
+    FALL,
+    BLOCKED_PATH,
+    RETURN_BLOCKED,
+    LINK_LOST,
+    OBSTACLES,
+    STABILIZATION,
+    DELAY,
+    OTHER,
+}
+
 enum class RobotState(val label: String) {
     Ready("listo"),
     Busy("ocupado"),
@@ -140,6 +154,8 @@ data class AlertItem(
     val occurredAtMs: Long,
     val acknowledgedAtMs: Long? = null,
     val missionId: String? = null,
+    /** Los estados anteriores a `kind` no lo traen: Moshi usa este valor por defecto. */
+    val kind: AlertKind = AlertKind.OTHER,
 )
 
 data class InspectionEvent(
@@ -156,6 +172,14 @@ data class RoomReportItem(
     val blocked: Boolean,
     val verdict: String,
 )
+
+/** Obstáculos únicos de un ambiente (null: no hay inspección). */
+data class RoomObstacles(val room: String?, val count: Int) {
+    val unfavorable: Boolean get() = count >= UNFAVORABLE_OBSTACLES
+}
+
+/** Con 6 o más obstáculos únicos en UN ambiente, ese ambiente es desfavorable (espejo de `domain.py`). */
+const val UNFAVORABLE_OBSTACLES = 6
 
 data class MissionReportResult(
     val rooms: List<RoomReportItem>,

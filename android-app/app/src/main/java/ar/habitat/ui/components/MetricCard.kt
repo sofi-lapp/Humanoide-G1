@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -11,10 +12,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ar.habitat.ui.theme.*
 
 enum class MetricTone {
@@ -49,34 +48,30 @@ fun MetricCard(
         border = BorderStroke(1.dp, borderColor),
         shadowElevation = 1.dp,
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        // El rótulo puede ocupar varias líneas («Objetos en el ambiente»): el valor queda abajo, alineado entre tarjetas.
+        Column(modifier = Modifier.fillMaxHeight().padding(12.dp), verticalArrangement = Arrangement.SpaceBetween) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
+                verticalAlignment = Alignment.Top,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = HabitatTheme.colors.textMuted,
-                    modifier = Modifier.size(13.dp),
+                    modifier = Modifier.padding(top = 1.dp).size(13.dp),
                 )
                 Text(
                     text = label.uppercase(),
-                    fontSize = 10.sp,
-                    lineHeight = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     color = HabitatTheme.colors.textMuted,
-                    maxLines = 1,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = value,
-                fontSize = 16.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.titleMedium,
                 color = valueColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,

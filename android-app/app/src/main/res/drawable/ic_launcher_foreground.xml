@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cabeza de robot con visor (colores de la paleta: primaryContainer, accentLight, primary oscuro e ink).
+     Lienzo de 108dp; todo queda dentro de la zona segura de 66dp para que ninguna máscara lo recorte. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Antena -->
+    <path
+        android:fillColor="#8BA8B6"
+        android:pathData="M52.5,30h3v7h-3z" />
+    <path
+        android:fillColor="#9CCBE4"
+        android:pathData="M54,25.5m-3.5,0a3.5,3.5 0,1 1,7 0a3.5,3.5 0,1 1,-7 0" />
+    <!-- Orejas -->
+    <path
+        android:fillColor="#8BA8B6"
+        android:pathData="M31,46h5v14h-5a2,2 0,0 1,-2 -2v-10a2,2 0,0 1,2 -2z" />
+    <path
+        android:fillColor="#8BA8B6"
+        android:pathData="M72,46h5a2,2 0,0 1,2 2v10a2,2 0,0 1,-2 2h-5z" />
+    <!-- Cabeza -->
+    <path
+        android:fillColor="#CFE6F1"
+        android:pathData="M45,36h18a9,9 0,0 1,9 9v18a9,9 0,0 1,-9 9h-18a9,9 0,0 1,-9 -9v-18a9,9 0,0 1,9 -9z" />
+    <!-- Visor -->
+    <path
+        android:fillColor="#101820"
+        android:pathData="M47,45h14a6,6 0,0 1,6 6v2a6,6 0,0 1,-6 6h-14a6,6 0,0 1,-6 -6v-2a6,6 0,0 1,6 -6z" />
+    <!-- Ojos -->
+    <path
+        android:fillColor="#9CCBE4"
+        android:pathData="M48.5,52m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" />
+    <path
+        android:fillColor="#9CCBE4"
+        android:pathData="M59.5,52m-3,0a3,3 0,1 1,6 0a3,3 0,1 1,-6 0" />
+    <!-- Boca -->
+    <path
+        android:fillColor="#456F84"
+        android:pathData="M49,64h10a1.5,1.5 0,0 1,0 3h-10a1.5,1.5 0,0 1,0 -3z" />
+    <!-- Cuello y hombros -->
+    <path
+        android:fillColor="#8BA8B6"
+        android:pathData="M49,72h10v4h-10z" />
+    <path
+        android:fillColor="#456F84"
+        android:pathData="M44,78h20a5,5 0,0 1,5 5v0h-30v0a5,5 0,0 1,5 -5z" />
+</vector>

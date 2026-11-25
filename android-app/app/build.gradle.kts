@@ -27,7 +27,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+    kotlinOptions {
+        jvmTarget = "17"
+        // Strong skipping: un composable se saltea si sus parámetros son las mismas instancias, aunque el tipo tenga
+        // List/Map (los modelos del dominio son data classes inmutables y copy() reutiliza lo que no cambió).
+        freeCompilerArgs += listOf("-P", "plugin:androidx.compose.compiler.plugins.kotlin:experimentalStrongSkipping=true")
+    }
 }
 
 dependencies {

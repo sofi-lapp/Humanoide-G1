@@ -104,15 +104,25 @@ data class HabitatUiState(
     val telemetryAgeMs: Long
         get() = (nowMs - domain.lastUpdateMs).coerceAtLeast(0L)
 
-    /** Antes era una "latencia simulada" inventada con el reloj; ahora es la antigüedad real del último dato. */
+    /**
+     * Antigüedad real del último dato (antes era una "latencia simulada" inventada). En segundos: en milisegundos
+     * cambiaba en cada tick del reloj y obligaba a recomponer toda la pantalla dos veces por segundo.
+     */
     val latencyLabel: String
-        get() = when {
-            dataSource == DataSource.Cache -> "Sin conexión · datos guardados"
-            !domain.link || freshness == TelemetryFreshness.Disconnected -> "Sin señal"
-            freshness == TelemetryFreshness.Stale -> "Antigüedad de datos: ${telemetryAgeMs} ms"
-            isRemote -> "Último dato hace ${telemetryAgeMs} ms"
-            else -> "Modo demo · sin red"
+        get() {
+            val age = if (telemetryAgeMs < 1_000L) "menos de 1 s" else "${telemetryAgeMs / 1_000L} s"
+            return when {
+                dataSource == DataSource.Cache -> "Sin conexión · datos guardados"
+                !domain.link || freshness == TelemetryFreshness.Disconnected -> "Sin señal"
+                freshness == TelemetryFreshness.Stale -> "Antigüedad de datos: $age"
+                isRemote -> "Último dato hace $age"
+                else -> "Modo demo · sin red"
+            }
         }
+
+    /** Todo lo que la interfaz muestra y depende del reloj. Si no cambia, avanzar el reloj no publica un estado nuevo. */
+    internal val clockView: List<Any>
+        get() = listOf(freshness, latencyLabel, nextAction, telemetryAgeMs / 1_000L)
 
     val activeRoom: RoomResult?
         get() = activeMission?.let { m -> m.rooms[m.property.route.getOrNull(m.index)] }
@@ -192,11 +202,13 @@ class HabitatViewModel(
     private val settings: SettingsStore,
     /** Cada cuánto avanza el reloj de la interfaz; 0 lo apaga (los tests manejan el tiempo a mano). */
     private val uiClockMs: Long = 500L,
+    private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
     // Lo mínimo para reconstruir la sesión si Android mata el proceso: modo, pantalla y selección.
     private val _uiState = MutableStateFlow(
         HabitatUiState(
+            nowMs = clock(),
             screen = saved[KEY_SCREEN] ?: Screen.Properties,
             selectedPropertyId = saved[KEY_PROPERTY] ?: "",
             missionViewId = saved[KEY_MISSION_VIEW] ?: "",
@@ -212,10 +224,15 @@ class HabitatViewModel(
 
     init {
         if (uiClockMs > 0) viewModelScope.launch {
-            // Solo avanza el reloj de la interfaz: si dejan de llegar estados, la antigüedad crece sola.
+            // Solo avanza el reloj de la interfaz: si dejan de llegar estados, la antigüedad crece sola. Se publica un
+            // estado nuevo únicamente si cambia algo visible (frescura, etiqueta, "Qué hacer ahora").
             while (isActive) {
                 delay(uiClockMs)
-                _uiState.update { it.copy(nowMs = System.currentTimeMillis() + clockOffsetMs) }
+                val now = clock() + clockOffsetMs
+                _uiState.update { current ->
+                    val next = current.copy(nowMs = now)
+                    if (next.clockView == current.clockView) current else next
+                }
             }
         }
         viewModelScope.launch { settings.serverUrl.collect { url -> _uiState.update { it.copy(savedServerUrl = url) } } }
@@ -248,10 +265,10 @@ class HabitatViewModel(
     }
 
     private fun applySnapshot(snapshot: RepoSnapshot) {
-        clockOffsetMs = if (snapshot.source == DataSource.Live) snapshot.serverNowMs - System.currentTimeMillis() else 0L
+        clockOffsetMs = if (snapshot.source == DataSource.Live) snapshot.serverNowMs - clock() else 0L
         _uiState.update { current ->
             // Si el servidor reinició o cambió de historial, la lista de alertas puede achicarse: no hay popup.
-            withDomain(current, snapshot.state, current.nowMs.coerceAtLeast(snapshot.serverNowMs))
+            withDomain(current, snapshot.state, clock() + clockOffsetMs)
                 .copy(dataSource = snapshot.source, testActionsEnabled = snapshot.testActions)
         }
     }

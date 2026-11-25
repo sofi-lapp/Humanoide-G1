@@ -71,6 +71,10 @@ data class HabitatUiState(
     val isRemote: Boolean
         get() = remoteUrl.isNotEmpty()
 
+    /** Ambientes que se pueden elegir: los del plano cargado si el backend los publica; si no, la lista genérica. */
+    val roomOptions: List<String>
+        get() = domain.availableRooms ?: MockData.roomOptions
+
     val selectedProperty: Property?
         get() = domain.properties.find { it.id == selectedPropertyId } ?: domain.properties.firstOrNull()
 
@@ -361,7 +365,8 @@ class HabitatViewModel(
         val names = if (existing != null) {
             roomsText.lines().map { it.trim() }
         } else {
-            List(roomCount) { index -> MockData.roomOptions.getOrElse(index) { "Ambiente ${index + 1}" } }
+            val options = _uiState.value.roomOptions
+            List(roomCount.coerceAtMost(options.size)) { index -> options[index] }
         }
         val sameRooms = existing != null && names == existing.rooms
         val property = Property(

@@ -20,7 +20,6 @@ import math
 import sys
 import threading
 import time
-import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Optional
@@ -28,6 +27,7 @@ from typing import Optional
 import yaml
 
 from . import domain
+from .domain import normalize_room as normalizar
 from .models import DomainState, Mission, MissionStatus, RobotState
 from .robot import Advance, Incident
 
@@ -47,21 +47,16 @@ DESCARGA_CADA = 5              # llamadas a advance (s): una inspección real du
 
 @dataclass(frozen=True)
 class Ambiente:
+    nombre: str  # como se muestra en la app ("Baño")
     prefijos: tuple[str, ...]
     puntos: tuple[tuple[float, float], ...]
-
-
-def normalizar(nombre: str) -> str:
-    """Nombre del ambiente como clave: sin tildes, en minúsculas y con espacios simples ("  Baño " -> "bano")."""
-    sin_tildes = "".join(c for c in unicodedata.normalize("NFKD", nombre) if not unicodedata.combining(c))
-    return " ".join(sin_tildes.lower().split())
 
 
 def cargar_ambientes(escenario: str) -> dict[str, Ambiente]:
     with open(RAIZ / "escenarios" / escenario / "ambientes.yaml", encoding="utf-8") as f:
         crudo = yaml.safe_load(f)
     return {
-        normalizar(nombre): Ambiente(tuple(a["prefijos"]), tuple((float(x), float(y)) for x, y in a["puntos"]))
+        normalizar(nombre): Ambiente(a["nombre"], tuple(a["prefijos"]), tuple((float(x), float(y)) for x, y in a["puntos"]))
         for nombre, a in crudo.items()
     }
 
@@ -368,6 +363,9 @@ class MuJoCoRobot:
         else:
             modo = "quieto"  # pausada, trabada o esperando que se confirme la orden
         self._sim.modo(modo)
+
+    def available_rooms(self) -> Optional[list[str]]:
+        return [a.nombre for a in self._ambientes.values()]
 
     def incident(self) -> Optional[Incident]:
         if self._incidente is not None:

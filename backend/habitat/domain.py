@@ -7,6 +7,7 @@ y envía intenciones; este módulo decide.
 from __future__ import annotations
 
 import copy
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
@@ -36,6 +37,20 @@ def freshness(state: DomainState, now_ms: int) -> str:
     if age >= STALE_AFTER_S:
         return "Stale"
     return "Recent"
+
+
+def normalize_room(name: str) -> str:
+    """Nombre de ambiente comparable: sin tildes, en minúsculas y con espacios simples ("  Baño " -> "bano")."""
+    sin_tildes = "".join(c for c in unicodedata.normalize("NFKD", name) if not unicodedata.combining(c))
+    return " ".join(sin_tildes.lower().split())
+
+
+def missing_rooms(state: DomainState, p: Property) -> list[str]:
+    """Ambientes del recorrido que no existen en el plano cargado (vacío si no hay plano)."""
+    if state.available_rooms is None:
+        return []
+    known = {normalize_room(r) for r in state.available_rooms}
+    return [r for r in p.route if normalize_room(r) not in known]
 
 
 def validate_property(p: Property) -> str:
@@ -140,7 +155,14 @@ def disabled_reason(state: DomainState, command: Command, now_ms: int, args: Opt
             return "Complete las comprobaciones previas explícitas."
         if args.property is None:
             return "Seleccione una vivienda válida."
-        return validate_property(args.property)
+        invalid = validate_property(args.property)
+        if invalid:
+            return invalid
+        missing = missing_rooms(state, args.property)
+        if missing:
+            # Se avisa antes de mover el robot: a un ambiente que no existe no hay cómo llegar.
+            return f"No existen en el plano cargado: {', '.join(missing)}. Editá la propiedad con ambientes del plano."
+        return ""
 
     if command == Command.C06:
         return "" if (active is not None or state.robot == RobotState.Fallen) else "No hay inspección ni robot caído para detener."

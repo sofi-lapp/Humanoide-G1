@@ -1,6 +1,7 @@
 package ar.habitat.domain
 
 import ar.habitat.model.*
+import java.text.Normalizer
 import java.util.Locale
 import kotlin.math.ceil
 import kotlin.math.roundToInt
@@ -35,6 +36,22 @@ object HabitatDomain {
             ageSec >= 3.0 -> TelemetryFreshness.Stale
             else -> TelemetryFreshness.Recent
         }
+    }
+
+    /** Nombre comparable: sin tildes, en minúsculas y con espacios simples. Igual que `normalize_room` del backend. */
+    fun normalizeRoom(name: String): String =
+        Normalizer.normalize(name, Normalizer.Form.NFKD)
+            .replace(Regex("\\p{M}+"), "")
+            .lowercase(esLocale)
+            .trim()
+            .split(Regex("\\s+"))
+            .joinToString(" ")
+
+    /** Ambientes del recorrido que no existen en el plano cargado (vacío si no hay plano). */
+    fun missingRooms(state: DomainState, property: Property): List<String> {
+        val available = state.availableRooms ?: return emptyList()
+        val known = available.mapTo(HashSet(), ::normalizeRoom)
+        return property.route.filter { normalizeRoom(it) !in known }
     }
 
     fun validateProperty(property: Property): String {
@@ -157,7 +174,14 @@ object HabitatDomain {
             if (state.battery <= 10) return "Batería crítica: debe superar 10 %."
             if (!state.checks) return "Complete las comprobaciones previas explícitas."
             val property = args.property ?: return "Seleccione una vivienda válida."
-            return validateProperty(property)
+            val invalid = validateProperty(property)
+            if (invalid.isNotBlank()) return invalid
+            val missing = missingRooms(state, property)
+            // Se avisa antes de mover el robot: a un ambiente que no existe no hay cómo llegar.
+            if (missing.isNotEmpty()) {
+                return "No existen en el plano cargado: ${missing.joinToString(", ")}. Editá la propiedad con ambientes del plano."
+            }
+            return ""
         }
         if (command == Command.C06) {
             return if (active != null || state.robot == RobotState.Fallen) "" else {
@@ -399,6 +423,14 @@ object HabitatDomain {
 
         fun triggerBlock() {
             val active = activeMission(s) ?: return
+            if (active.status == MissionStatus.Returning) {
+                // Ya no hay ambiente que trabar ni comando que lo destrabe: se cierra con lo recorrido y el robot
+                // queda detenido fuera de P hasta la recuperación presencial (misma regla que el backend).
+                addAlert("Regreso bloqueado: el robot quedó fuera del punto seguro. Retirarlo presencialmente", AlertSeverity.Critical)
+                finishMission(MissionStatus.Incomplete)
+                s = s.copy(robot = RobotState.Stopped, location = "Fuera del punto seguro")
+                return
+            }
             val roomName = active.property.route.getOrNull(active.index) ?: return
             val room = active.rooms[roomName] ?: return
             updateActiveMission { mission ->
@@ -562,6 +594,7 @@ object HabitatDomain {
                     val active = activeMission(s)
                     if (active != null) {
                         if (active.status == MissionStatus.Returning) {
+                            s = s.copy(location = "P") // el robot simulado del teléfono vuelve a P al instante
                             finishMission(MissionStatus.Incomplete)
                         } else {
                             updateActiveMission { it.copy(status = MissionStatus.Paused) }
@@ -586,9 +619,12 @@ object HabitatDomain {
                 if (action.presence && s.battery > 10 && activeMission(s) == null) {
                     s = s.copy(
                         robot = RobotState.Ready,
+                        location = "P", // la persona en el lugar deja el robot en el punto seguro
                         movement = false,
                         checks = false,
-                        alerts = s.alerts.map { if (it.text.startsWith("Caída")) it.copy(active = false) else it },
+                        alerts = s.alerts.map {
+                            if (it.text.startsWith("Caída") || it.text.startsWith("Regreso bloqueado")) it.copy(active = false) else it
+                        },
                     )
                     addEvent("Recuperación presencial simulada: solo robot listo; iniciar una inspección nueva.")
                 }

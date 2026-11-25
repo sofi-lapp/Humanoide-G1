@@ -202,4 +202,6 @@ data class DomainState(
     val warning: String = "",
     val sequence: Int = 0,
     val nextStepMs: Long = System.currentTimeMillis() + 1000L,
+    /** Ambientes del plano cargado (los publica el backend según el robot); null = sin plano, vale cualquiera. */
+    val availableRooms: List<String>? = null,
 )

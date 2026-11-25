@@ -1,13 +1,13 @@
 # Puntos de recorrido de cada ambiente para el adaptador MuJoCo (backend/habitat/mujoco_robot.py).
 # Coordenadas en metros, marco del mundo; el robot arranca en el punto seguro P = (0, 0), en el pasillo.
-# La clave es el nombre del ambiente como lo escribe la app, en minúsculas y sin tildes.
+# La clave es el nombre del ambiente en minúsculas y sin tildes; `nombre` es como se muestra en la app.
 # `prefijos`: qué muebles del escenario.xml pertenecen al ambiente (por el comienzo del nombre del body);
 # solo esos cuentan como obstáculos del ambiente cuando el LiDAR los ve cerca del camino.
 # La cobertura de un ambiente es la fracción de sus puntos que el robot alcanzó.
-living:       {prefijos: [living],  puntos: [[1.6, 0.9], [3.9, 0.8]]}
-comedor:      {prefijos: [comedor], puntos: [[0.2, 1.5]]}
-cocina:       {prefijos: [cocina],  puntos: [[1.5, -1.6], [2.2, -2.0]]}
-dormitorio:   {prefijos: [dorm1],   puntos: [[5.5, 1.0], [6.5, 1.0]]}
-dormitorio 2: {prefijos: [dorm2],   puntos: [[7.6, -1.1]]}
-bano:         {prefijos: [bano],    puntos: [[5.2, -1.4]]}
-pasillo:      {prefijos: [pasillo], puntos: [[3.0, 0.0], [6.5, -0.1]]}
+living:       {nombre: Living, prefijos: [living],  puntos: [[1.6, 0.9], [3.9, 0.8]]}
+comedor:      {nombre: Comedor, prefijos: [comedor], puntos: [[0.2, 1.5]]}
+cocina:       {nombre: Cocina, prefijos: [cocina],  puntos: [[1.5, -1.6], [2.2, -2.0]]}
+dormitorio:   {nombre: Dormitorio, prefijos: [dorm1],   puntos: [[5.5, 1.0], [6.5, 1.0]]}
+dormitorio 2: {nombre: Dormitorio 2, prefijos: [dorm2],   puntos: [[7.6, -1.1]]}
+bano:         {nombre: Baño, prefijos: [bano],    puntos: [[5.2, -1.4]]}
+pasillo:      {nombre: Pasillo, prefijos: [pasillo], puntos: [[3.0, 0.0], [6.5, -0.1]]}

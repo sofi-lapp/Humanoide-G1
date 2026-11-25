@@ -224,3 +224,15 @@ def test_reached_tolerance_covers_where_the_walking_controller_stalls():
     d = llegada + MARGEN_LLEGADA
     rampa = min(max((d - cfg["goal_tolerance"]) / (cfg["slow_radius"] - cfg["goal_tolerance"]), 0.0), 1.0)
     assert cfg["kp_lin"] * d * rampa >= 0.1  # a esa distancia todavía camina: el robot llega a entrar en el margen
+
+
+@pytest.mark.parametrize("escenario", ESCENARIOS)
+def test_scenario_publishes_display_names_of_its_rooms(escenario):
+    nombres = _robot_for(escenario).available_rooms()
+    assert "Baño" in nombres and "Living" in nombres
+    assert all(n == n.strip() and n[0].isupper() for n in nombres)
+
+
+def _robot_for(escenario):
+    from habitat.mujoco_robot import MuJoCoRobot
+    return MuJoCoRobot(escenario, sim=FakeSim())

@@ -29,7 +29,7 @@ fun RecoveryCard(
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = ErrorSoftBg,
+        color = HabitatTheme.colors.errorSoft,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -42,12 +42,12 @@ fun RecoveryCard(
                 Checkbox(
                     checked = presenceChecked,
                     onCheckedChange = onPresenceChange,
-                    colors = CheckboxDefaults.colors(checkedColor = MdPrimary),
+                    colors = CheckboxDefaults.colors(checkedColor = HabitatTheme.colors.primary),
                 )
                 Text(
                     text = stringResource(R.string.mission_presence_check),
                     fontSize = 12.sp,
-                    color = MdOnSurface,
+                    color = HabitatTheme.colors.onSurface,
                 )
             }
             Spacer(modifier = Modifier.height(10.dp))

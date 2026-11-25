@@ -28,9 +28,9 @@ fun ChoiceField(
     onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    containerColor: Color = Color.White,
-    borderColor: Color = Color(0xFFABC2D1),
-    textColor: Color = DarkInk,
+    containerColor: Color = HabitatTheme.colors.surfaceContainerLowest,
+    borderColor: Color = HabitatTheme.colors.fieldBorder,
+    textColor: Color = HabitatTheme.colors.ink,
     cornerRadiusDp: Int = 12,
     minHeightDp: Int = 44,
 ) {
@@ -65,7 +65,7 @@ fun ChoiceField(
                 Icon(
                     imageVector = Icons.Outlined.ExpandMore,
                     contentDescription = "Mostrar opciones",
-                    tint = SlateMuted,
+                    tint = HabitatTheme.colors.textMuted,
                     modifier = Modifier.size(18.dp),
                 )
             }
@@ -73,7 +73,7 @@ fun ChoiceField(
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
-            modifier = Modifier.background(Color.White),
+            modifier = Modifier.background(HabitatTheme.colors.surfaceContainerLowest),
         ) {
             options.forEachIndexed { index, option ->
                 DropdownMenuItem(
@@ -82,7 +82,7 @@ fun ChoiceField(
                             text = option,
                             fontSize = 13.sp,
                             fontWeight = if (option == value) FontWeight.Bold else FontWeight.Normal,
-                            color = DarkInk,
+                            color = HabitatTheme.colors.ink,
                         )
                     },
                     onClick = {

@@ -46,7 +46,7 @@ fun HistoryScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MdSurface),
+            .background(HabitatTheme.colors.surface),
     ) {
         TopBar(
             title = stringResource(R.string.history_title),
@@ -67,18 +67,18 @@ fun HistoryScreen(
                         label = stringResource(R.string.history_inspections),
                         value = missions.size.toString(),
                         subtitle = stringResource(R.string.history_saved_local),
-                        containerColor = DarkInk,
-                        labelColor = Color.White.copy(alpha = 0.55f),
-                        valueColor = Color.White,
+                        containerColor = HabitatTheme.colors.heroSurface,
+                        labelColor = HabitatTheme.colors.onHero.copy(alpha = 0.55f),
+                        valueColor = HabitatTheme.colors.onHero,
                         modifier = Modifier.weight(1f),
                     )
                     HistoryStatCard(
                         label = stringResource(R.string.history_completed),
                         value = "$completionRate%",
                         subtitle = stringResource(R.string.history_completion_rate),
-                        containerColor = SteelCardBg,
-                        labelColor = MdOnSurface.copy(alpha = 0.65f),
-                        valueColor = MdOnSurface,
+                        containerColor = HabitatTheme.colors.accentStrong,
+                        labelColor = HabitatTheme.colors.onAccentStrong,
+                        valueColor = HabitatTheme.colors.onAccentStrong,
                         modifier = Modifier.weight(1f),
                     )
                 }
@@ -90,14 +90,14 @@ fun HistoryScreen(
                         text = stringResource(R.string.history_recent_title),
                         fontSize = 14.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MdOnSurface,
+                        color = HabitatTheme.colors.onSurface,
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = stringResource(R.string.history_recent_sub),
                         fontSize = 11.sp,
                         lineHeight = 16.sp,
-                        color = SlateMuted,
+                        color = HabitatTheme.colors.textMuted,
                     )
                 }
             }
@@ -113,7 +113,7 @@ fun HistoryScreen(
                         Icon(
                             imageVector = Icons.Outlined.Schedule,
                             contentDescription = null,
-                            tint = SteelAccent,
+                            tint = HabitatTheme.colors.accent,
                             modifier = Modifier.size(34.dp),
                         )
                         Spacer(modifier = Modifier.height(12.dp))
@@ -121,7 +121,7 @@ fun HistoryScreen(
                             text = stringResource(R.string.history_empty),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MdOnSurface,
+                            color = HabitatTheme.colors.onSurface,
                         )
                     }
                 }
@@ -188,8 +188,8 @@ private fun HistoryMissionCard(
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, MdOutlineVariant),
+        color = HabitatTheme.colors.surfaceContainerLowest,
+        border = BorderStroke(1.dp, HabitatTheme.colors.outlineVariant),
         shadowElevation = 1.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -207,13 +207,13 @@ private fun HistoryMissionCard(
                     modifier = Modifier
                         .size(40.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (completed) IconBoxSoft else WarningCardBg),
+                        .background(if (completed) HabitatTheme.colors.iconContainerSoft else HabitatTheme.colors.warningCard),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = if (completed) Icons.Outlined.CheckCircle else Icons.Outlined.WarningAmber,
                         contentDescription = mission.status.label,
-                        tint = if (completed) Color(0xFF315B70) else WarningAccent,
+                        tint = if (completed) HabitatTheme.colors.iconAccent else HabitatTheme.colors.warningAccent,
                         modifier = Modifier.size(20.dp),
                     )
                 }
@@ -222,7 +222,7 @@ private fun HistoryMissionCard(
                         text = mission.property.name,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MdOnSurface,
+                        color = HabitatTheme.colors.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -230,21 +230,21 @@ private fun HistoryMissionCard(
                     Text(
                         text = HabitatFormatters.formatDateTime(mission.startedAtMs),
                         fontSize = 11.sp,
-                        color = SlateMuted,
+                        color = HabitatTheme.colors.textMuted,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "${mission.status.label} · $progress%",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = SlateMuted,
+                        color = HabitatTheme.colors.textMuted,
                     )
                 }
             }
             Icon(
                 imageVector = Icons.Outlined.ChevronRight,
                 contentDescription = "Abrir informe",
-                tint = Color(0xFF899399),
+                tint = HabitatTheme.colors.chevron,
                 modifier = Modifier
                     .padding(top = 4.dp)
                     .size(18.dp),

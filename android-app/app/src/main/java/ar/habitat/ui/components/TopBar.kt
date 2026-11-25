@@ -36,7 +36,7 @@ fun TopBar(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        color = MdSurface.copy(alpha = 0.96f),
+        color = HabitatTheme.colors.surface.copy(alpha = 0.96f),
         shadowElevation = 2.dp,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -46,7 +46,7 @@ fun TopBar(
                     .fillMaxWidth()
                     .statusBarsPadding()
                     .height(2.dp)
-                    .background(MdPrimary),
+                    .background(HabitatTheme.colors.primary),
             )
             Row(
                 modifier = Modifier
@@ -72,7 +72,7 @@ fun TopBar(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = Color.White,
+                                color = HabitatTheme.colors.surfaceContainerLowest,
                                 shadowElevation = 1.dp,
                                 modifier = Modifier.size(40.dp),
                             ) {
@@ -80,7 +80,7 @@ fun TopBar(
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                                         contentDescription = stringResource(R.string.cd_back),
-                                        tint = DarkInk,
+                                        tint = HabitatTheme.colors.ink,
                                         modifier = Modifier.size(19.dp),
                                     )
                                 }
@@ -92,7 +92,7 @@ fun TopBar(
                             Text(
                                 text = eyebrow.uppercase(),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = SlateMuted,
+                                color = HabitatTheme.colors.textMuted,
                                 letterSpacing = 1.76.sp,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -102,7 +102,7 @@ fun TopBar(
                         Text(
                             text = title,
                             style = MaterialTheme.typography.titleLarge,
-                            color = MdOnSurface,
+                            color = HabitatTheme.colors.onSurface,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

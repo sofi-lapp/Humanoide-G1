@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import ar.habitat.R
+import ar.habitat.ui.theme.HabitatTheme
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ar.habitat.data.repository.DataSource
 import ar.habitat.ui.components.ActionErrorBanner
@@ -48,12 +49,6 @@ import ar.habitat.ui.components.IncidentPopupDialog
 import ar.habitat.ui.screens.*
 import ar.habitat.ui.state.HabitatViewModel
 import ar.habitat.ui.state.PropertySheetMode
-import ar.habitat.ui.theme.ErrorBadge
-import ar.habitat.ui.theme.MdOnSurfaceVariant
-import ar.habitat.ui.theme.MdPrimaryContainer
-import ar.habitat.ui.theme.MdSurface
-import ar.habitat.ui.theme.NavBarBg
-import ar.habitat.ui.theme.SuccessPillText
 
 @Composable
 fun HabitatApp(viewModel: HabitatViewModel) {
@@ -81,7 +76,7 @@ fun HabitatApp(viewModel: HabitatViewModel) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(MdSurface),
+            .background(HabitatTheme.colors.surface),
     ) {
         // Scaffold reserva el espacio de la barra inferior: las pantallas reciben innerPadding.
         // Sin topBar, cada pantalla sigue manejando la barra de estado (TopBar); por eso no se
@@ -90,7 +85,7 @@ fun HabitatApp(viewModel: HabitatViewModel) {
             modifier = Modifier
                 .fillMaxSize()
                 .then(if (blurActive) Modifier.blur(2.dp) else Modifier),
-            containerColor = MdSurface,
+            containerColor = HabitatTheme.colors.surface,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             bottomBar = {
                 HabitatNavigationBar(
@@ -285,13 +280,13 @@ private fun HabitatNavigationBar(
     onNavigate: (Screen) -> Unit,
 ) {
     val itemColors = NavigationBarItemDefaults.colors(
-        selectedIconColor = SuccessPillText,
-        selectedTextColor = SuccessPillText,
-        indicatorColor = MdPrimaryContainer,
-        unselectedIconColor = MdOnSurfaceVariant,
-        unselectedTextColor = MdOnSurfaceVariant,
+        selectedIconColor = HabitatTheme.colors.onSuccessContainer,
+        selectedTextColor = HabitatTheme.colors.onSuccessContainer,
+        indicatorColor = HabitatTheme.colors.primaryContainer,
+        unselectedIconColor = HabitatTheme.colors.onSurfaceVariant,
+        unselectedTextColor = HabitatTheme.colors.onSurfaceVariant,
     )
-    NavigationBar(containerColor = NavBarBg) {
+    NavigationBar(containerColor = HabitatTheme.colors.navigationBar) {
         navDestinations.forEach { dest ->
             // Planificación pertenece al flujo de Inspección
             val selected = dest.screen == currentScreen ||
@@ -303,7 +298,7 @@ private fun HabitatNavigationBar(
                     BadgedBox(
                         badge = {
                             if (dest.screen == Screen.Alerts && alertCount > 0) {
-                                Badge(containerColor = ErrorBadge, contentColor = Color.White) {
+                                Badge(containerColor = HabitatTheme.colors.errorBadge, contentColor = HabitatTheme.colors.onErrorBadge) {
                                     Text(alertCount.toString())
                                 }
                             }

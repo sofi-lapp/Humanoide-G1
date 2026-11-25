@@ -44,14 +44,14 @@ fun ReportSheet(
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MdSurface,
+        containerColor = HabitatTheme.colors.surface,
         dragHandle = {
             Box(
                 modifier = Modifier
                     .padding(top = 14.dp, bottom = 10.dp)
                     .size(width = 44.dp, height = 6.dp)
                     .clip(CircleShape)
-                    .background(HandleGray),
+                    .background(HabitatTheme.colors.dragHandle),
             )
         },
     ) {
@@ -90,27 +90,27 @@ private fun ReportSheetBody(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.65.sp,
-                    color = SlateSubtle,
+                    color = HabitatTheme.colors.textSubtle,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = propertyName,
                     fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = MdOnSurface,
+                    color = HabitatTheme.colors.onSurface,
                 )
             }
             Surface(
                 onClick = onClose,
                 shape = CircleShape,
-                color = Color(0xFFE9EDEA),
+                color = HabitatTheme.colors.iconContainerMuted,
                 modifier = Modifier.size(36.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
                         contentDescription = stringResource(R.string.cd_close),
-                        tint = MdOnSurface,
+                        tint = HabitatTheme.colors.onSurface,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -122,7 +122,7 @@ private fun ReportSheetBody(
         // Verdict header card (App.tsx:534-549)
         Surface(
             shape = RoundedCornerShape(28.dp),
-            color = if (report.favorable) DarkInk else WarningAccent,
+            color = if (report.favorable) HabitatTheme.colors.heroSurface else HabitatTheme.colors.warningStrong,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
@@ -130,13 +130,13 @@ private fun ReportSheetBody(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(Color.White.copy(alpha = 0.15f)),
+                        .background(HabitatTheme.colors.onHero.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = if (report.favorable) Icons.Outlined.CheckCircle else Icons.Outlined.WarningAmber,
                         contentDescription = report.verdict,
-                        tint = Color.White,
+                        tint = HabitatTheme.colors.onHero,
                         modifier = Modifier.size(26.dp),
                     )
                 }
@@ -146,7 +146,7 @@ private fun ReportSheetBody(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.76.sp,
-                    color = Color.White.copy(alpha = 0.65f),
+                    color = HabitatTheme.colors.onHero.copy(alpha = 0.65f),
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
@@ -155,13 +155,13 @@ private fun ReportSheetBody(
                     lineHeight = 30.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.9).sp,
-                    color = Color.White,
+                    color = HabitatTheme.colors.onHero,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
                     text = "Cobertura evaluada ${report.progress}% · ${report.totalObstacles} obstáculos únicos",
                     fontSize = 14.sp,
-                    color = Color.White.copy(alpha = 0.72f),
+                    color = HabitatTheme.colors.onHero.copy(alpha = 0.72f),
                 )
             }
         }
@@ -171,8 +171,8 @@ private fun ReportSheetBody(
             report.rooms.forEach { room ->
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, MdOutlineVariant),
+                    color = HabitatTheme.colors.surfaceContainerLowest,
+                    border = BorderStroke(1.dp, HabitatTheme.colors.outlineVariant),
                     shadowElevation = 1.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
@@ -186,20 +186,20 @@ private fun ReportSheetBody(
                                 text = room.name,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = MdOnSurface,
+                                color = HabitatTheme.colors.onSurface,
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = room.verdict,
                                 fontSize = 11.sp,
-                                color = SlateMuted,
+                                color = HabitatTheme.colors.textMuted,
                             )
                         }
                         Text(
                             text = "${(room.coverage * 100f).roundToInt()}% · ${room.uniqueIds.size}",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold,
-                            color = MdPrimary,
+                            color = HabitatTheme.colors.primary,
                         )
                     }
                 }
@@ -211,13 +211,13 @@ private fun ReportSheetBody(
             text = stringResource(R.string.report_log_title),
             fontSize = 14.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = MdOnSurface,
+            color = HabitatTheme.colors.onSurface,
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = stringResource(R.string.report_log_sub),
             fontSize = 12.sp,
-            color = SlateMuted,
+            color = HabitatTheme.colors.textMuted,
         )
         Spacer(modifier = Modifier.height(12.dp))
 
@@ -225,14 +225,14 @@ private fun ReportSheetBody(
             Text(
                 text = stringResource(R.string.report_log_empty),
                 fontSize = 12.sp,
-                color = SlateMuted,
+                color = HabitatTheme.colors.textMuted,
             )
         } else {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 log.forEach { entry ->
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color.White,
+                        color = HabitatTheme.colors.surfaceContainerLowest,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -243,13 +243,13 @@ private fun ReportSheetBody(
                                 text = HabitatFormatters.formatTime(entry.atMs),
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MdPrimary,
+                                color = HabitatTheme.colors.primary,
                             )
                             Text(
                                 text = entry.text,
                                 fontSize = 12.sp,
                                 lineHeight = 18.sp,
-                                color = MdOnSurface,
+                                color = HabitatTheme.colors.onSurface,
                                 modifier = Modifier.weight(1f),
                             )
                         }
@@ -266,7 +266,7 @@ private fun ReportFavorablePreview() {
     val demo = MockData.createDemoState()
     val mission = demo.missions.first()
     HabitatTheme {
-        Surface(color = MdSurface) {
+        Surface(color = HabitatTheme.colors.surface) {
             ReportSheetBody(
                 propertyName = mission.property.name,
                 report = HabitatDomain.computeReport(mission),
@@ -283,7 +283,7 @@ private fun ReportUnfavorablePreview() {
     val demo = MockData.createDemoState()
     val mission = demo.missions[1]
     HabitatTheme {
-        Surface(color = MdSurface) {
+        Surface(color = HabitatTheme.colors.surface) {
             ReportSheetBody(
                 propertyName = mission.property.name,
                 report = HabitatDomain.computeReport(mission),

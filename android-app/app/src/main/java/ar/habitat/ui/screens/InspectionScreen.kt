@@ -61,7 +61,7 @@ fun InspectionScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MdSurface),
+            .background(HabitatTheme.colors.surface),
     ) {
         TopBar(
             title = stringResource(R.string.mission_title),
@@ -73,9 +73,9 @@ fun InspectionScreen(
                         options = reversedMissions.map { it.property.name },
                         onSelect = { idx -> onSelectViewedMission(reversedMissions[idx].id) },
                         enabled = active == null,
-                        containerColor = Color.White,
-                        borderColor = CardBorder,
-                        textColor = MdPrimary,
+                        containerColor = HabitatTheme.colors.surfaceContainerLowest,
+                        borderColor = HabitatTheme.colors.cardBorder,
+                        textColor = HabitatTheme.colors.primary,
                         cornerRadiusDp = 50,
                         minHeightDp = 48,
                         modifier = Modifier.width(150.dp),
@@ -96,13 +96,13 @@ fun InspectionScreen(
                         modifier = Modifier
                             .size(80.dp)
                             .clip(RoundedCornerShape(26.dp))
-                            .background(Color(0xFFE8EEEB)),
+                            .background(HabitatTheme.colors.iconContainerAlt),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Map,
                             contentDescription = null,
-                            tint = MdOnSurface,
+                            tint = HabitatTheme.colors.onSurface,
                             modifier = Modifier.size(34.dp),
                         )
                     }
@@ -111,7 +111,7 @@ fun InspectionScreen(
                         text = stringResource(R.string.mission_empty_title),
                         fontSize = 20.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MdOnSurface,
+                        color = HabitatTheme.colors.onSurface,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -119,7 +119,7 @@ fun InspectionScreen(
                         text = stringResource(R.string.mission_empty_body),
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
-                        color = SlateSubtle,
+                        color = HabitatTheme.colors.textSubtle,
                         textAlign = TextAlign.Center,
                     )
                     Spacer(modifier = Modifier.height(24.dp))
@@ -184,8 +184,8 @@ fun InspectionScreen(
                         }
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = Color.White,
-                            border = BorderStroke(1.dp, CardBorder),
+                            color = HabitatTheme.colors.surfaceContainerLowest,
+                            border = BorderStroke(1.dp, HabitatTheme.colors.cardBorder),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
@@ -199,7 +199,7 @@ fun InspectionScreen(
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         letterSpacing = 1.1.sp,
-                                        color = SlateMuted,
+                                        color = HabitatTheme.colors.textMuted,
                                     )
                                     StatusPill(text = order.status.label, tone = tone)
                                 }
@@ -208,7 +208,7 @@ fun InspectionScreen(
                                     text = order.command.label,
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = MdOnSurface,
+                                    color = HabitatTheme.colors.onSurface,
                                 )
                                 val detail = order.reason.ifBlank { order.effect }
                                 if (detail.isNotBlank()) {
@@ -217,7 +217,7 @@ fun InspectionScreen(
                                         text = detail,
                                         fontSize = 11.sp,
                                         lineHeight = 16.sp,
-                                        color = SlateSubtle,
+                                        color = HabitatTheme.colors.textSubtle,
                                     )
                                 }
                             }
@@ -256,7 +256,7 @@ fun InspectionScreen(
                 item(key = "current_instruction") {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = DarkInk,
+                        color = HabitatTheme.colors.heroSurface,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -268,14 +268,14 @@ fun InspectionScreen(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(Color.White.copy(alpha = 0.10f))
+                                    .background(HabitatTheme.colors.onHero.copy(alpha = 0.10f))
                                     .alpha(if (domain.movement) moveAlpha else 1f),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.SmartToy,
                                     contentDescription = null,
-                                    tint = Color.White,
+                                    tint = HabitatTheme.colors.onHero,
                                     modifier = Modifier.size(19.dp),
                                 )
                             }
@@ -285,7 +285,7 @@ fun InspectionScreen(
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.0.sp,
-                                    color = Color.White.copy(alpha = 0.55f),
+                                    color = HabitatTheme.colors.onHero.copy(alpha = 0.55f),
                                 )
                                 Text(
                                     text = if (domain.movement) {
@@ -295,7 +295,7 @@ fun InspectionScreen(
                                     },
                                     fontSize = 12.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
+                                    color = HabitatTheme.colors.onHero,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -304,7 +304,7 @@ fun InspectionScreen(
                                 text = uiState.latencyLabel,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = SteelLight,
+                                color = HabitatTheme.colors.accentLight,
                                 maxLines = 1,
                             )
                         }
@@ -350,7 +350,7 @@ fun InspectionScreen(
                     Surface(
                         onClick = { onOpenReport(latest.id) },
                         shape = RoundedCornerShape(16.dp),
-                        color = IconBoxSoft,
+                        color = HabitatTheme.colors.iconContainerSoft,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -364,20 +364,20 @@ fun InspectionScreen(
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 1.1.sp,
-                                    color = SlateMuted,
+                                    color = HabitatTheme.colors.textMuted,
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = stringResource(R.string.mission_evidence_cta),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = MdOnSurface,
+                                    color = HabitatTheme.colors.onSurface,
                                 )
                             }
                             Icon(
                                 imageVector = Icons.Outlined.ChevronRight,
                                 contentDescription = null,
-                                tint = MdOnSurface,
+                                tint = HabitatTheme.colors.onSurface,
                                 modifier = Modifier.size(18.dp),
                             )
                         }

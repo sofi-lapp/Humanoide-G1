@@ -1,5 +1,6 @@
 package ar.habitat.ui.components
 
+import android.content.res.Configuration
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -106,6 +107,9 @@ fun FloorMap(
     )
 
     val shape = RoundedCornerShape(28.dp)
+    // Los lambdas del Canvas no son @Composable: los colores se leen del tema antes de dibujar
+    val m = HabitatTheme.colors.map
+    val errorStripe = HabitatTheme.colors.errorStripe
 
     // El Canvas no es accesible: TalkBack lee un resumen del recorrido, la posición y el estado
     val robotText = if (
@@ -137,8 +141,8 @@ fun FloorMap(
             .aspectRatio(1.12f)
             .clearAndSetSemantics { contentDescription = mapDescription },
         shape = shape,
-        color = Color(0xFF1A252B),
-        border = BorderStroke(1.dp, Color(0xFF9BA6AC)),
+        color = m.frame,
+        border = BorderStroke(1.dp, m.frameBorder),
         shadowElevation = 6.dp,
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -153,7 +157,7 @@ fun FloorMap(
                 // Top ambient sheen (.holo-map::before)
                 drawRect(
                     brush = Brush.verticalGradient(
-                        0f to SteelAccent.copy(alpha = 0.06f),
+                        0f to m.accent.copy(alpha = 0.06f),
                         0.30f to Color.Transparent,
                     ),
                 )
@@ -161,7 +165,7 @@ fun FloorMap(
                 withTransform({ scale(scaleX, scaleY, Offset.Zero) }) {
                     // Building drop shadow
                     drawOval(
-                        color = Color(0xFF030608).copy(alpha = 0.40f),
+                        color = m.shadow.copy(alpha = 0.40f),
                         topLeft = Offset(7f, 73f),
                         size = Size(98f, 16f),
                     )
@@ -171,9 +175,9 @@ fun FloorMap(
                     drawPath(
                         path = floorPath,
                         brush = Brush.linearGradient(
-                            0f to Color(0xFFE8DDD0),
-                            0.5f to Color(0xFFCBBDAE),
-                            1f to Color(0xFFA99888),
+                            0f to m.floorLight,
+                            0.5f to m.floorMid,
+                            1f to m.floorDark,
                             start = Offset(8f, 17f),
                             end = Offset(104f, 79f),
                         ),
@@ -182,92 +186,92 @@ fun FloorMap(
                     clipPath(floorPath) {
                         var gx = 5f
                         while (gx < 112f) {
-                            drawLine(Color.White.copy(alpha = 0.14f), Offset(gx, 15f), Offset(gx, 82f), strokeWidth = 0.28f)
+                            drawLine(m.grid.copy(alpha = 0.14f), Offset(gx, 15f), Offset(gx, 82f), strokeWidth = 0.28f)
                             gx += 5f
                         }
                         var gy = 15f
                         while (gy < 85f) {
-                            drawLine(Color.White.copy(alpha = 0.14f), Offset(5f, gy), Offset(108f, gy), strokeWidth = 0.28f)
+                            drawLine(m.grid.copy(alpha = 0.14f), Offset(5f, gy), Offset(108f, gy), strokeWidth = 0.28f)
                             gy += 5f
                         }
                     }
 
                     // 3D floor thickness
-                    drawPoly(Color(0xFF7B6E63), 8f to 48f, 59f to 79f, 59f to 85f, 8f to 54f)
-                    drawPoly(Color(0xFF665D56), 59f to 79f, 104f to 44f, 104f to 50f, 59f to 85f)
+                    drawPoly(m.baseLeft, 8f to 48f, 59f to 79f, 59f to 85f, 8f to 54f)
+                    drawPoly(m.baseRight, 59f to 79f, 104f to 44f, 104f to 50f, 59f to 85f)
 
                     // Room finishes
-                    drawPoly(Color(0xFFDFD3C5), 10f to 48f, 52f to 19f, 52f to 46f, 31f to 58f)
-                    drawPoly(Color(0xFFD8E0E2), 54f to 19f, 75f to 31f, 57f to 45f, 54f to 46f)
+                    drawPoly(m.roomWarm, 10f to 48f, 52f to 19f, 52f to 46f, 31f to 58f)
+                    drawPoly(m.roomCool, 54f to 19f, 75f to 31f, 57f to 45f, 54f to 46f)
                     val roomGlowPath = polyPath(77f to 32f, 102f to 45f, 82f to 60f, 59f to 46f)
                     drawPath(
                         path = roomGlowPath,
                         brush = Brush.verticalGradient(
                             colors = if (riskMode) {
-                                listOf(Color(0xFFFFD2CB), Color(0xFFD9978D))
+                                listOf(m.riskStart, m.riskEnd)
                             } else {
-                                listOf(Color(0xFFD7E7EC), Color(0xFFAFC5CE))
+                                listOf(m.roomStart, m.roomEnd)
                             },
                             startY = 32f,
                             endY = 60f,
                         ),
                     )
-                    drawPoly(Color(0xFFC8D7DA), 32f to 60f, 54f to 47f, 81f to 61f, 59f to 77f)
+                    drawPoly(m.hall, 32f to 60f, 54f to 47f, 81f to 61f, 59f to 77f)
 
                     // Raised exterior walls
                     val leftWall = polyPath(8f to 48f, 53f to 17f, 53f to 9f, 8f to 40f)
                     drawPath(
                         path = leftWall,
                         brush = Brush.verticalGradient(
-                            colors = listOf(Color.White, Color(0xFFCFD5D8)),
+                            colors = listOf(m.wallFace, m.wallShade),
                             startY = 9f,
                             endY = 48f,
                         ),
                     )
-                    drawPoly(Color(0xFFD8DDE0), 53f to 17f, 104f to 44f, 104f to 36f, 53f to 9f)
-                    drawPoly(Color.White, 8f to 40f, 53f to 9f, 55f to 10f, 10f to 41f)
-                    drawPoly(Color(0xFFF7F8F8), 53f to 9f, 104f to 36f, 102f to 37f, 53f to 12f)
-                    drawPoly(Color(0xFF87939A), 8f to 48f, 8f to 54f, 59f to 85f, 59f to 79f)
-                    drawPoly(Color(0xFF66747B), 59f to 79f, 59f to 85f, 104f to 50f, 104f to 44f)
+                    drawPoly(m.wallBack, 53f to 17f, 104f to 44f, 104f to 36f, 53f to 9f)
+                    drawPoly(m.wallFace, 8f to 40f, 53f to 9f, 55f to 10f, 10f to 41f)
+                    drawPoly(m.wallTop, 53f to 9f, 104f to 36f, 102f to 37f, 53f to 12f)
+                    drawPoly(m.wallEdgeLeft, 8f to 48f, 8f to 54f, 59f to 85f, 59f to 79f)
+                    drawPoly(m.wallEdgeRight, 59f to 79f, 59f to 85f, 104f to 50f, 104f to 44f)
 
                     // Interior walls with doorway gaps
-                    drawPoly(Color(0xFF95A2A8), 53f to 17f, 53f to 32f, 55f to 33f, 55f to 18f)
-                    drawPoly(Color(0xFF95A2A8), 53f to 39f, 53f to 47f, 55f to 48f, 55f to 40f)
-                    drawPoly(Color(0xFFF8F9F9), 53f to 17f, 55f to 18f, 77f to 30f, 75f to 31f)
-                    drawPoly(Color.White, 77f to 30f, 67f to 38f, 69f to 39f, 79f to 31f)
-                    drawPoly(Color.White, 62f to 42f, 57f to 46f, 59f to 47f, 64f to 43f)
-                    drawPoly(Color.White, 31f to 59f, 44f to 51f, 46f to 52f, 33f to 60f)
-                    drawPoly(Color.White, 51f to 48f, 58f to 44f, 60f to 45f, 53f to 49f)
-                    drawPoly(Color(0xFF8C989E), 31f to 59f, 33f to 60f, 33f to 67f, 31f to 66f)
+                    drawPoly(m.wallInner, 53f to 17f, 53f to 32f, 55f to 33f, 55f to 18f)
+                    drawPoly(m.wallInner, 53f to 39f, 53f to 47f, 55f to 48f, 55f to 40f)
+                    drawPoly(m.wallTopSoft, 53f to 17f, 55f to 18f, 77f to 30f, 75f to 31f)
+                    drawPoly(m.wallFace, 77f to 30f, 67f to 38f, 69f to 39f, 79f to 31f)
+                    drawPoly(m.wallFace, 62f to 42f, 57f to 46f, 59f to 47f, 64f to 43f)
+                    drawPoly(m.wallFace, 31f to 59f, 44f to 51f, 46f to 52f, 33f to 60f)
+                    drawPoly(m.wallFace, 51f to 48f, 58f to 44f, 60f to 45f, 53f to 49f)
+                    drawPoly(m.wallPost, 31f to 59f, 33f to 60f, 33f to 67f, 31f to 66f)
 
                     // Bedroom: bed and night table
-                    drawPoly(Color(0xFFF5F2ED), 16f to 45f, 29f to 36f, 40f to 42f, 27f to 51f)
-                    drawPoly(Color(0xFFA8B1B5), 16f to 45f, 27f to 51f, 27f to 55f, 16f to 49f)
-                    drawPoly(Color(0xFF7F8C92), 27f to 51f, 40f to 42f, 40f to 46f, 27f to 55f)
-                    drawPoly(Color(0xFFCBD5D9), 18f to 43f, 24f to 39f, 29f to 42f, 23f to 46f)
-                    drawPoly(Color(0xFF765E4B), 30f to 36f, 34f to 33f, 38f to 35f, 34f to 38f)
+                    drawPoly(m.bedTop, 16f to 45f, 29f to 36f, 40f to 42f, 27f to 51f)
+                    drawPoly(m.bedSide, 16f to 45f, 27f to 51f, 27f to 55f, 16f to 49f)
+                    drawPoly(m.bedFront, 27f to 51f, 40f to 42f, 40f to 46f, 27f to 55f)
+                    drawPoly(m.pillow, 18f to 43f, 24f to 39f, 29f to 42f, 23f to 46f)
+                    drawPoly(m.wood, 30f to 36f, 34f to 33f, 38f to 35f, 34f to 38f)
 
                     // Living / dining: rug, sofa and table
-                    drawPoly(Color(0xFFB5C5CB).copy(alpha = 0.55f), 36f to 64f, 52f to 54f, 66f to 62f, 50f to 72f)
-                    drawPoly(Color(0xFF647984), 37f to 62f, 47f to 56f, 55f to 60f, 45f to 66f)
-                    drawPoly(Color(0xFF3E535E), 37f to 62f, 45f to 66f, 45f to 70f, 37f to 66f)
-                    drawPoly(Color(0xFFA47F60), 55f to 62f, 61f to 58f, 66f to 61f, 60f to 65f)
-                    drawPoly(Color(0xFF5A4638), 57f to 65f, 58.5f to 64f, 58.5f to 68f, 57f to 69f)
-                    drawPoly(Color(0xFF5A4638), 63f to 61.5f, 64.5f to 60.5f, 64.5f to 64.5f, 63f to 65.5f)
+                    drawPoly(m.rug.copy(alpha = 0.55f), 36f to 64f, 52f to 54f, 66f to 62f, 50f to 72f)
+                    drawPoly(m.sofaTop, 37f to 62f, 47f to 56f, 55f to 60f, 45f to 66f)
+                    drawPoly(m.sofaSide, 37f to 62f, 45f to 66f, 45f to 70f, 37f to 66f)
+                    drawPoly(m.tableTop, 55f to 62f, 61f to 58f, 66f to 61f, 60f to 65f)
+                    drawPoly(m.tableLeg, 57f to 65f, 58.5f to 64f, 58.5f to 68f, 57f to 69f)
+                    drawPoly(m.tableLeg, 63f to 61.5f, 64.5f to 60.5f, 64.5f to 64.5f, 63f to 65.5f)
 
                     // Kitchen counters & burners
-                    drawPoly(Color(0xFFE9ECEC), 79f to 38f, 92f to 45f, 87f to 49f, 74f to 42f)
-                    drawPoly(Color(0xFF8D999F), 74f to 42f, 87f to 49f, 87f to 53f, 74f to 46f)
-                    drawPoly(Color(0xFF66757C), 87f to 49f, 92f to 45f, 92f to 49f, 87f to 53f)
-                    drawCircle(Color(0xFF38474E), radius = 1.3f, center = Offset(83f, 44f))
-                    drawCircle(Color(0xFF38474E), radius = 1.3f, center = Offset(87f, 46f))
-                    drawPoly(Color(0xFFBBC5C9), 94f to 45f, 99f to 48f, 95f to 51f, 90f to 48f)
+                    drawPoly(m.counterTop, 79f to 38f, 92f to 45f, 87f to 49f, 74f to 42f)
+                    drawPoly(m.counterSide, 74f to 42f, 87f to 49f, 87f to 53f, 74f to 46f)
+                    drawPoly(m.counterFront, 87f to 49f, 92f to 45f, 92f to 49f, 87f to 53f)
+                    drawCircle(m.burner, radius = 1.3f, center = Offset(83f, 44f))
+                    drawCircle(m.burner, radius = 1.3f, center = Offset(87f, 46f))
+                    drawPoly(m.sink, 94f to 45f, 99f to 48f, 95f to 51f, 90f to 48f)
 
                     // Bathroom fixtures
-                    drawPoly(Color(0xFFE9F0F2), 59f to 52f, 67f to 47f, 73f to 50f, 65f to 55f)
-                    drawPoly(Color(0xFF8EA0A8), 65f to 55f, 73f to 50f, 73f to 54f, 65f to 59f)
-                    drawOval(Color(0xFFF5F7F7), topLeft = Offset(73.2f, 53.2f), size = Size(5.6f, 3.6f))
-                    drawPoly(Color(0xFFA5B2B8), 73f to 55f, 79f to 52f, 79f to 55f, 76f to 57f)
+                    drawPoly(m.bathTop, 59f to 52f, 67f to 47f, 73f to 50f, 65f to 55f)
+                    drawPoly(m.bathSide, 65f to 55f, 73f to 50f, 73f to 54f, 65f to 59f)
+                    drawOval(m.basin, topLeft = Offset(73.2f, 53.2f), size = Size(5.6f, 3.6f))
+                    drawPoly(m.bathFront, 73f to 55f, 79f to 52f, 79f to 55f, 76f to 57f)
 
                     // Dashed route path
                     if (points.isNotEmpty()) {
@@ -278,7 +282,7 @@ fun FloorMap(
                         }
                         drawPath(
                             path = routePath,
-                            color = (if (riskMode) ErrorStripe else Color(0xFF527F95)).copy(alpha = 0.9f),
+                            color = (if (riskMode) errorStripe else m.route).copy(alpha = 0.9f),
                             style = Stroke(
                                 width = 2.1f,
                                 cap = StrokeCap.Round,
@@ -289,12 +293,12 @@ fun FloorMap(
                     }
 
                     // Safe point circle P
-                    drawCircle(color = MdPrimaryContainer, radius = 4f, center = SAFE_POINT)
+                    drawCircle(color = m.safePoint, radius = 4f, center = SAFE_POINT)
 
                     // Robot shadow oval
                     val shadowCenter = Offset(robotPos.x, robotPos.y + if (status == MapStatus.Idle) 2f else 1f)
                     drawOval(
-                        color = DarkInk.copy(alpha = 0.32f),
+                        color = m.ink.copy(alpha = 0.32f),
                         topLeft = Offset(shadowCenter.x - 4.2f, shadowCenter.y - 1.6f),
                         size = Size(8.4f, 3.2f),
                     )
@@ -306,7 +310,7 @@ fun FloorMap(
                 drawRect(
                     brush = Brush.verticalGradient(
                         0f to Color.Transparent,
-                        0.5f to SteelAccent.copy(alpha = 0.10f),
+                        0.5f to m.accent.copy(alpha = 0.10f),
                         1f to Color.Transparent,
                         startY = bandTop,
                         endY = bandTop + bandHeight,
@@ -334,19 +338,19 @@ fun FloorMap(
                             .clip(CircleShape)
                             .background(
                                 when {
-                                    done -> DarkInk
-                                    isActive -> SteelAccent
-                                    else -> Color.White
+                                    done -> m.ink
+                                    isActive -> m.accent
+                                    else -> m.markerFill
                                 },
                             )
-                            .border(1.5.dp, DarkInk, CircleShape),
+                            .border(1.5.dp, m.ink, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = if (done) "✓" else "${index + 1}",
                             fontSize = if (done) 11.sp else 10.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = if (done) SteelAccent else DarkInk,
+                            color = if (done) m.accent else m.ink,
                         )
                     }
                     Spacer(modifier = Modifier.height(1.dp))
@@ -355,7 +359,7 @@ fun FloorMap(
                         fontSize = 9.sp,
                         lineHeight = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = DarkInk,
+                        color = m.ink,
                         textAlign = TextAlign.Center,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -374,7 +378,7 @@ fun FloorMap(
                     text = "P",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = DarkInk,
+                    color = m.ink,
                 )
             }
 
@@ -405,12 +409,12 @@ fun FloorMap(
                         )
                         .size(26.dp)
                         .clip(CircleShape)
-                        .background(ErrorBadge),
+                        .background(HabitatTheme.colors.errorBadge),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
                         text = "!",
-                        color = Color.White,
+                        color = HabitatTheme.colors.onErrorBadge,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Black,
                     )
@@ -428,12 +432,12 @@ fun FloorMap(
             ) {
                 Surface(
                     shape = CircleShape,
-                    color = DeepNight.copy(alpha = 0.80f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+                    color = m.badge.copy(alpha = 0.80f),
+                    border = BorderStroke(1.dp, m.onBadge.copy(alpha = 0.10f)),
                 ) {
                     Text(
                         text = "ESQUEMA · SIMULADO",
-                        color = Color.White.copy(alpha = 0.72f),
+                        color = m.onBadge.copy(alpha = 0.72f),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 1.2.sp,
@@ -442,14 +446,14 @@ fun FloorMap(
                 }
                 Surface(
                     shape = CircleShape,
-                    color = if (riskMode) ErrorCoral else SteelLight,
+                    color = if (riskMode) HabitatTheme.colors.errorCoral else m.accentLight,
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        val badgeFg = if (riskMode) Color.White else DarkInk
+                        val badgeFg = if (riskMode) m.onBadgeStrong else m.ink
                         Box(
                             modifier = Modifier
                                 .size(6.dp)
@@ -478,12 +482,12 @@ fun FloorMap(
             ) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = DeepNightBottom.copy(alpha = 0.85f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+                    color = m.badgeBottom.copy(alpha = 0.85f),
+                    border = BorderStroke(1.dp, m.onBadge.copy(alpha = 0.10f)),
                 ) {
                     Text(
                         text = "${rooms.size} ambientes · Sin escala",
-                        color = Color.White.copy(alpha = 0.72f),
+                        color = m.onBadge.copy(alpha = 0.72f),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -491,8 +495,8 @@ fun FloorMap(
                 }
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = DeepNightBottom.copy(alpha = 0.85f),
-                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.10f)),
+                    color = m.badgeBottom.copy(alpha = 0.85f),
+                    border = BorderStroke(1.dp, m.onBadge.copy(alpha = 0.10f)),
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -502,12 +506,12 @@ fun FloorMap(
                         Icon(
                             imageVector = Icons.Outlined.SmartToy,
                             contentDescription = null,
-                            tint = SteelAccent,
+                            tint = m.accent,
                             modifier = Modifier.size(11.dp),
                         )
                         Text(
                             text = "Representación esquemática",
-                            color = Color.White.copy(alpha = 0.72f),
+                            color = m.onBadge.copy(alpha = 0.72f),
                             fontSize = 10.sp,
                             fontWeight = FontWeight.Bold,
                         )
@@ -555,5 +559,21 @@ private fun FloorMapFallPreview() {
             riskMode = true,
             modifier = Modifier.padding(16.dp),
         )
+    }
+}
+
+@Preview(name = "Plano normal · oscuro", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun FloorMapDarkPreview() {
+    HabitatTheme {
+        Surface(color = HabitatTheme.colors.surface) {
+            FloorMap(
+                rooms = listOf("Living", "Cocina", "Dormitorio", "Baño"),
+                activeIndex = 1,
+                status = MapStatus.Running,
+                riskMode = false,
+                modifier = Modifier.padding(16.dp),
+            )
+        }
     }
 }

@@ -38,8 +38,8 @@ fun SimulatorPanel(
         Surface(
             onClick = onToggle,
             shape = RoundedCornerShape(16.dp),
-            color = Color(0xFFF4F6F7),
-            border = BorderStroke(1.dp, Color(0xFF9AA5AB)),
+            color = HabitatTheme.colors.simulatorSurface,
+            border = BorderStroke(1.dp, HabitatTheme.colors.simulatorBorder),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
@@ -54,20 +54,20 @@ fun SimulatorPanel(
                     Icon(
                         imageVector = Icons.Outlined.Tune,
                         contentDescription = null,
-                        tint = ScenarioHelpText,
+                        tint = HabitatTheme.colors.textHelp,
                         modifier = Modifier.size(16.dp),
                     )
                     Text(
                         text = stringResource(R.string.mission_simulator_toggle),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = ScenarioHelpText,
+                        color = HabitatTheme.colors.textHelp,
                     )
                 }
                 Icon(
                     imageVector = Icons.Outlined.ExpandMore,
                     contentDescription = null,
-                    tint = ScenarioHelpText,
+                    tint = HabitatTheme.colors.textHelp,
                     modifier = Modifier
                         .size(18.dp)
                         .rotate(if (uiState.showSimulator) 180f else 0f),
@@ -79,8 +79,8 @@ fun SimulatorPanel(
             Spacer(modifier = Modifier.height(10.dp))
             Surface(
                 shape = RoundedCornerShape(22.dp),
-                color = Color(0xFFF4F6F7),
-                border = BorderStroke(1.dp, Color(0xFF9AA5AB)),
+                color = HabitatTheme.colors.simulatorSurface,
+                border = BorderStroke(1.dp, HabitatTheme.colors.simulatorBorder),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
@@ -89,13 +89,13 @@ fun SimulatorPanel(
                 ) {
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = Color.White,
+                        color = HabitatTheme.colors.surfaceContainerLowest,
                     ) {
                         Text(
                             text = stringResource(R.string.mission_simulator_notice),
                             fontSize = 11.sp,
                             lineHeight = 16.sp,
-                            color = ScenarioHelpText,
+                            color = HabitatTheme.colors.textHelp,
                             modifier = Modifier.padding(12.dp),
                         )
                     }
@@ -116,7 +116,7 @@ fun SimulatorPanel(
                         left = SimAction(
                             if (online) "Cortar enlace" else "Reconectar",
                             true,
-                            borderColor = MdOutline,
+                            borderColor = HabitatTheme.colors.outline,
                         ) {
                             onDispatch(DomainAction.SetNetwork(!online))
                         },
@@ -158,7 +158,7 @@ fun SimulatorPanel(
                         Text(
                             text = "Tramo: ${"%.1f".format(room.timeRatio)}× · ${room.stabilizationRequests} pedidos de estabilización",
                             fontSize = 11.sp,
-                            color = SlateMuted,
+                            color = HabitatTheme.colors.textMuted,
                         )
                     }
                 }
@@ -171,7 +171,8 @@ private data class SimAction(
     val label: String,
     val enabled: Boolean,
     val danger: Boolean = false,
-    val borderColor: Color = CardBorder,
+    // null = borde de tarjeta del tema (la data class no puede leer el tema)
+    val borderColor: Color? = null,
     val onClick: () -> Unit,
 )
 
@@ -192,13 +193,13 @@ private fun SimButtonRow(left: SimAction, right: SimAction?) {
 
 @Composable
 private fun SimChipButton(action: SimAction, modifier: Modifier = Modifier) {
-    val border = if (action.danger) ErrorDanger else action.borderColor
-    val fg = if (action.danger) ErrorDangerDark else MdOnSurface
+    val border = if (action.danger) HabitatTheme.colors.error else action.borderColor ?: HabitatTheme.colors.cardBorder
+    val fg = if (action.danger) HabitatTheme.colors.onErrorContainer else HabitatTheme.colors.onSurface
     Surface(
         onClick = action.onClick,
         enabled = action.enabled,
         shape = RoundedCornerShape(12.dp),
-        color = Color.White.copy(alpha = if (action.enabled) 1f else 0.55f),
+        color = HabitatTheme.colors.surfaceContainerLowest.copy(alpha = if (action.enabled) 1f else 0.55f),
         border = BorderStroke(1.dp, border.copy(alpha = if (action.enabled) 1f else 0.4f)),
         modifier = modifier.defaultMinSize(minHeight = 44.dp),
     ) {

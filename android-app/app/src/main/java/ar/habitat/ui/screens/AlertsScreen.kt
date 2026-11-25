@@ -1,5 +1,6 @@
 package ar.habitat.ui.screens
 
+import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,7 +51,7 @@ fun AlertsScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MdSurface),
+            .background(HabitatTheme.colors.surface),
     ) {
         TopBar(
             title = stringResource(R.string.alerts_title),
@@ -76,8 +77,8 @@ fun AlertsScreen(
                 item(key = "attention_banner") {
                     Surface(
                         shape = RoundedCornerShape(24.dp),
-                        color = ErrorSoftBg,
-                        border = BorderStroke(1.dp, ErrorSoftBorder),
+                        color = HabitatTheme.colors.errorSoft,
+                        border = BorderStroke(1.dp, HabitatTheme.colors.errorSoftBorder),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
@@ -89,13 +90,13 @@ fun AlertsScreen(
                                 modifier = Modifier
                                     .size(44.dp)
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(ErrorBadge),
+                                    .background(HabitatTheme.colors.errorBadge),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.GppMaybe,
                                     contentDescription = stringResource(R.string.alerts_attention_title),
-                                    tint = Color.White,
+                                    tint = HabitatTheme.colors.onErrorBadge,
                                     modifier = Modifier.size(21.dp),
                                 )
                             }
@@ -104,14 +105,14 @@ fun AlertsScreen(
                                     text = stringResource(R.string.alerts_attention_title),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Color(0xFF832D26),
+                                    color = HabitatTheme.colors.onErrorSoft,
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = stringResource(R.string.alerts_attention_body),
                                     fontSize = 12.sp,
                                     lineHeight = 18.sp,
-                                    color = Color(0xFF7D5A56),
+                                    color = HabitatTheme.colors.onErrorSoftVariant,
                                 )
                             }
                         }
@@ -132,20 +133,20 @@ fun AlertsScreen(
                             text = stringResource(R.string.alerts_history_title),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MdOnSurface,
+                            color = HabitatTheme.colors.onSurface,
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = stringResource(R.string.alerts_history_sub),
                             fontSize = 11.sp,
-                            color = SlateMuted,
+                            color = HabitatTheme.colors.textMuted,
                         )
                     }
                     Text(
                         text = "${alerts.size} eventos",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = Color(0xFF6D8798),
+                        color = HabitatTheme.colors.iconMuted,
                     )
                 }
             }
@@ -161,7 +162,7 @@ fun AlertsScreen(
                         Icon(
                             imageVector = Icons.Outlined.CheckCircle,
                             contentDescription = null,
-                            tint = SteelAccent,
+                            tint = HabitatTheme.colors.accent,
                             modifier = Modifier.size(34.dp),
                         )
                         Spacer(modifier = Modifier.height(12.dp))
@@ -169,7 +170,7 @@ fun AlertsScreen(
                             text = stringResource(R.string.alerts_empty),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MdOnSurface,
+                            color = HabitatTheme.colors.onSurface,
                         )
                     }
                 }
@@ -188,8 +189,8 @@ private fun AlertCard(alert: AlertItem, onClick: () -> Unit) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, MdOutlineVariant),
+        color = HabitatTheme.colors.surfaceContainerLowest,
+        border = BorderStroke(1.dp, HabitatTheme.colors.outlineVariant),
         shadowElevation = 1.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
@@ -202,13 +203,13 @@ private fun AlertCard(alert: AlertItem, onClick: () -> Unit) {
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (isCritical) ErrorIconBg else WarningCardBg),
+                    .background(if (isCritical) HabitatTheme.colors.errorIconContainer else HabitatTheme.colors.warningCard),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = if (isCritical) Icons.Outlined.GppMaybe else Icons.Outlined.WarningAmber,
                     contentDescription = alert.severity.label,
-                    tint = if (isCritical) ErrorIconText else WarningAccent,
+                    tint = if (isCritical) HabitatTheme.colors.errorIcon else HabitatTheme.colors.warningAccent,
                     modifier = Modifier.size(19.dp),
                 )
             }
@@ -223,14 +224,14 @@ private fun AlertCard(alert: AlertItem, onClick: () -> Unit) {
                         fontSize = 12.sp,
                         lineHeight = 17.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MdOnSurface,
+                        color = HabitatTheme.colors.onSurface,
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Icon(
                         imageVector = Icons.Outlined.ChevronRight,
                         contentDescription = "Ver detalle",
-                        tint = MdOutline,
+                        tint = HabitatTheme.colors.outline,
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -238,10 +239,10 @@ private fun AlertCard(alert: AlertItem, onClick: () -> Unit) {
                 Text(
                     text = HabitatFormatters.formatDateTime(alert.occurredAtMs),
                     fontSize = 11.sp,
-                    color = SlateMuted,
+                    color = HabitatTheme.colors.textMuted,
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider(color = DividerLight)
+                HorizontalDivider(color = HabitatTheme.colors.divider)
                 Spacer(modifier = Modifier.height(10.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -253,13 +254,13 @@ private fun AlertCard(alert: AlertItem, onClick: () -> Unit) {
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.88.sp,
-                        color = SlateMuted,
+                        color = HabitatTheme.colors.textMuted,
                     )
                     Text(
                         text = if (alert.acknowledged) "Reconocida" else "Pendiente",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MdPrimary,
+                        color = HabitatTheme.colors.primary,
                     )
                 }
             }
@@ -279,14 +280,14 @@ fun AlertDetailSheet(
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MdSurface,
+        containerColor = HabitatTheme.colors.surface,
         dragHandle = {
             Box(
                 modifier = Modifier
                     .padding(top = 14.dp, bottom = 10.dp)
                     .size(width = 44.dp, height = 6.dp)
                     .clip(CircleShape)
-                    .background(HandleGray),
+                    .background(HabitatTheme.colors.dragHandle),
             )
         },
     ) {
@@ -325,7 +326,7 @@ private fun AlertDetailBody(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.65.sp,
-                    color = SlateSubtle,
+                    color = HabitatTheme.colors.textSubtle,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
@@ -334,13 +335,13 @@ private fun AlertDetailBody(
                     lineHeight = 28.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.7).sp,
-                    color = MdOnSurface,
+                    color = HabitatTheme.colors.onSurface,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = HabitatFormatters.formatDateTime(alert.occurredAtMs),
                     fontSize = 12.sp,
-                    color = ScenarioHelpText,
+                    color = HabitatTheme.colors.textHelp,
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
@@ -356,13 +357,13 @@ private fun AlertDetailBody(
                     modifier = Modifier
                         .size(36.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFE9EDEA)),
+                        .background(HabitatTheme.colors.iconContainerMuted),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
                         contentDescription = stringResource(R.string.cd_close),
-                        tint = Color(0xFF46667B),
+                        tint = HabitatTheme.colors.iconSecondary,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -372,7 +373,7 @@ private fun AlertDetailBody(
         Spacer(modifier = Modifier.height(20.dp))
         Surface(
             shape = RoundedCornerShape(22.dp),
-            color = if (isCritical) ErrorIconBg else WarningCardBg,
+            color = if (isCritical) HabitatTheme.colors.errorIconContainer else HabitatTheme.colors.warningCard,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
@@ -388,7 +389,7 @@ private fun AlertDetailBody(
                     text = if (alert.active) "Causa activa" else "Causa resuelta",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = if (isCritical) ErrorDangerDark else WarningPillText,
+                    color = if (isCritical) HabitatTheme.colors.onErrorContainer else HabitatTheme.colors.onWarningContainer,
                 )
             }
         }
@@ -396,8 +397,8 @@ private fun AlertDetailBody(
         Spacer(modifier = Modifier.height(16.dp))
         Surface(
             shape = RoundedCornerShape(16.dp),
-            color = Color.White,
-            border = BorderStroke(1.dp, MdOutlineVariant),
+            color = HabitatTheme.colors.surfaceContainerLowest,
+            border = BorderStroke(1.dp, HabitatTheme.colors.outlineVariant),
             shadowElevation = 1.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -406,7 +407,7 @@ private fun AlertDetailBody(
                     text = stringResource(R.string.alerts_event_status),
                     fontSize = 14.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = MdOnSurface,
+                    color = HabitatTheme.colors.onSurface,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 val ackText = if (alert.acknowledged) {
@@ -419,7 +420,7 @@ private fun AlertDetailBody(
                     text = ackText,
                     fontSize = 12.sp,
                     lineHeight = 19.sp,
-                    color = SlateSubtle,
+                    color = HabitatTheme.colors.textSubtle,
                 )
             }
         }
@@ -437,7 +438,7 @@ private fun AlertDetailBody(
             Text(
                 text = disabledReason,
                 fontSize = 11.sp,
-                color = SlateMuted,
+                color = HabitatTheme.colors.textMuted,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -463,7 +464,38 @@ private fun AlertsPreview() {
 private fun AlertDetailPreview() {
     val demo = MockData.createDemoState()
     HabitatTheme {
-        Surface(color = MdSurface) {
+        Surface(color = HabitatTheme.colors.surface) {
+            AlertDetailBody(
+                alert = demo.alerts.first(),
+                disabledReason = "",
+                onClose = {},
+                onAcknowledge = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Alertas · oscuro", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun AlertsDarkPreview() {
+    val demo = MockData.createDemoState()
+    HabitatTheme {
+        Surface(color = HabitatTheme.colors.surface) {
+            AlertsScreen(
+                alerts = demo.alerts,
+                activeCausesCount = demo.alerts.count { it.active },
+                onSelectAlert = {},
+            )
+        }
+    }
+}
+
+@Preview(name = "Detalle alerta · oscuro", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun AlertDetailDarkPreview() {
+    val demo = MockData.createDemoState()
+    HabitatTheme {
+        Surface(color = HabitatTheme.colors.surface) {
             AlertDetailBody(
                 alert = demo.alerts.first(),
                 disabledReason = "",

@@ -57,7 +57,7 @@ fun PropertiesScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MdSurface),
+            .background(HabitatTheme.colors.surface),
     ) {
         TopBar(
             title = stringResource(R.string.nav_properties),
@@ -67,14 +67,14 @@ fun PropertiesScreen(
                     Surface(
                         onClick = { menuOpen = !menuOpen },
                         shape = CircleShape,
-                        color = DarkInk,
+                        color = HabitatTheme.colors.heroSurface,
                         modifier = Modifier.size(40.dp),
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 imageVector = Icons.Outlined.MoreHoriz,
                                 contentDescription = stringResource(R.string.cd_robot_menu),
-                                tint = Color.White,
+                                tint = HabitatTheme.colors.onHero,
                                 modifier = Modifier.size(19.dp),
                             )
                         }
@@ -84,14 +84,14 @@ fun PropertiesScreen(
                         onDismissRequest = { menuOpen = false },
                         modifier = Modifier
                             .width(236.dp)
-                            .background(Color.White),
+                            .background(HabitatTheme.colors.surfaceContainerLowest),
                     ) {
                         Box(
                             modifier = Modifier
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(Color(0xFFE1ECF3))
+                                .background(HabitatTheme.colors.primarySoft)
                                 .padding(10.dp),
                         ) {
                             Row(
@@ -105,7 +105,7 @@ fun PropertiesScreen(
                                         fontSize = 12.sp,
                                         lineHeight = 15.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = MdOnSurface,
+                                        color = HabitatTheme.colors.onSurface,
                                     )
                                     Text(
                                         text = if (freshness == TelemetryFreshness.Recent) {
@@ -115,7 +115,7 @@ fun PropertiesScreen(
                                         },
                                         fontSize = 11.sp,
                                         lineHeight = 14.sp,
-                                        color = SlateMuted,
+                                        color = HabitatTheme.colors.textMuted,
                                     )
                                 }
                             }
@@ -129,14 +129,14 @@ fun PropertiesScreen(
                                     Icon(
                                         imageVector = Icons.Outlined.LinkOff,
                                         contentDescription = null,
-                                        tint = ErrorIconText,
+                                        tint = HabitatTheme.colors.errorIcon,
                                         modifier = Modifier.size(16.dp),
                                     )
                                     Text(
                                         text = stringResource(R.string.properties_repeat_scan),
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = ErrorIconText,
+                                        color = HabitatTheme.colors.errorIcon,
                                     )
                                 }
                             },
@@ -169,7 +169,7 @@ fun PropertiesScreen(
                 item(key = "warning_banner") {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = WarningCardBg,
+                        color = HabitatTheme.colors.warningCard,
                     ) {
                         Row(
                             modifier = Modifier
@@ -181,14 +181,14 @@ fun PropertiesScreen(
                             Icon(
                                 imageVector = Icons.Outlined.WarningAmber,
                                 contentDescription = null,
-                                tint = WarningPillText,
+                                tint = HabitatTheme.colors.onWarningContainer,
                                 modifier = Modifier.size(18.dp),
                             )
                             Text(
                                 text = warning,
                                 fontSize = 12.sp,
                                 lineHeight = 17.sp,
-                                color = WarningPillText,
+                                color = HabitatTheme.colors.onWarningContainer,
                             )
                         }
                     }
@@ -209,21 +209,21 @@ fun PropertiesScreen(
                             fontSize = 16.sp,
                             lineHeight = 20.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MdOnSurface,
+                            color = HabitatTheme.colors.onSurface,
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = "${properties.size} configuraciones disponibles",
                             fontSize = 11.sp,
                             lineHeight = 15.sp,
-                            color = SlateMuted,
+                            color = HabitatTheme.colors.textMuted,
                         )
                     }
                     Surface(
                         onClick = onCreateProperty,
                         enabled = !locked,
                         shape = RoundedCornerShape(12.dp),
-                        color = if (locked) DarkInk.copy(alpha = 0.4f) else DarkInk,
+                        color = if (locked) HabitatTheme.colors.heroSurface.copy(alpha = 0.4f) else HabitatTheme.colors.heroSurface,
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
@@ -233,7 +233,7 @@ fun PropertiesScreen(
                             Icon(
                                 imageVector = Icons.Outlined.Add,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = HabitatTheme.colors.onHero,
                                 modifier = Modifier.size(15.dp),
                             )
                             Text(
@@ -241,7 +241,7 @@ fun PropertiesScreen(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 letterSpacing = 1.1.sp,
-                                color = Color.White,
+                                color = HabitatTheme.colors.onHero,
                             )
                         }
                     }
@@ -252,8 +252,8 @@ fun PropertiesScreen(
                 item(key = "empty_properties") {
                     Surface(
                         shape = RoundedCornerShape(24.dp),
-                        color = Color.White,
-                        border = BorderStroke(1.dp, Color(0xFFABC2D1)),
+                        color = HabitatTheme.colors.surfaceContainerLowest,
+                        border = BorderStroke(1.dp, HabitatTheme.colors.fieldBorder),
                     ) {
                         Column(
                             modifier = Modifier
@@ -264,7 +264,7 @@ fun PropertiesScreen(
                             Icon(
                                 imageVector = Icons.Outlined.AddHome,
                                 contentDescription = null,
-                                tint = Color(0xFF6F899B),
+                                tint = HabitatTheme.colors.iconSoft,
                                 modifier = Modifier.size(30.dp),
                             )
                             Spacer(modifier = Modifier.height(12.dp))
@@ -272,13 +272,13 @@ fun PropertiesScreen(
                                 text = stringResource(R.string.properties_empty_title),
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.ExtraBold,
-                                color = MdOnSurface,
+                                color = HabitatTheme.colors.onSurface,
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = stringResource(R.string.properties_empty_body),
                                 fontSize = 12.sp,
-                                color = SlateSubtle,
+                                color = HabitatTheme.colors.textSubtle,
                                 textAlign = TextAlign.Center,
                             )
                         }
@@ -316,15 +316,15 @@ private fun ConnectionHeroCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
-            .background(DarkInk)
-            .border(1.dp, Color(0xFF33424A), RoundedCornerShape(28.dp)),
+            .background(HabitatTheme.colors.heroSurface)
+            .border(1.dp, HabitatTheme.colors.heroOutlineSoft, RoundedCornerShape(28.dp)),
     ) {
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .offset(x = 32.dp, y = (-48).dp)
                 .size(160.dp)
-                .border(1.dp, Color.White.copy(alpha = 0.10f), CircleShape),
+                .border(1.dp, HabitatTheme.colors.onHero.copy(alpha = 0.10f), CircleShape),
         )
         Column(
             modifier = Modifier
@@ -345,13 +345,13 @@ private fun ConnectionHeroCard(
                         lineHeight = 29.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = (-0.46).sp,
-                        color = Color.White,
+                        color = HabitatTheme.colors.onHero,
                     )
                 }
                 RobotMark(compact = true)
             }
             Spacer(modifier = Modifier.height(20.dp))
-            HorizontalDivider(color = Color.White.copy(alpha = 0.10f))
+            HorizontalDivider(color = HabitatTheme.colors.onHero.copy(alpha = 0.10f))
             Spacer(modifier = Modifier.height(16.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -390,14 +390,14 @@ private fun TelemetryChip(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = SteelAccent,
+            tint = HabitatTheme.colors.accent,
             modifier = Modifier.size(14.dp),
         )
         Text(
             text = text,
             fontSize = 11.sp,
             lineHeight = 14.sp,
-            color = Color.White.copy(alpha = 0.72f),
+            color = HabitatTheme.colors.onHero.copy(alpha = 0.72f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -413,8 +413,8 @@ private fun PropertyCard(
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, MdOutlineVariant),
+        color = HabitatTheme.colors.surfaceContainerLowest,
+        border = BorderStroke(1.dp, HabitatTheme.colors.outlineVariant),
         shadowElevation = 1.dp,
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -430,13 +430,13 @@ private fun PropertyCard(
                     modifier = Modifier
                         .size(48.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .background(IconBoxNeutral),
+                        .background(HabitatTheme.colors.iconContainer),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Apartment,
                         contentDescription = null,
-                        tint = MdOnSurface,
+                        tint = HabitatTheme.colors.onSurface,
                         modifier = Modifier.size(22.dp),
                     )
                 }
@@ -451,7 +451,7 @@ private fun PropertyCard(
                             fontSize = 15.sp,
                             lineHeight = 20.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MdOnSurface,
+                            color = HabitatTheme.colors.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f),
@@ -459,7 +459,7 @@ private fun PropertyCard(
                         Icon(
                             imageVector = Icons.Outlined.ChevronRight,
                             contentDescription = "Planificar inspección",
-                            tint = Color(0xFF858F95),
+                            tint = HabitatTheme.colors.iconNeutral,
                             modifier = Modifier.size(18.dp),
                         )
                     }
@@ -468,7 +468,7 @@ private fun PropertyCard(
                         text = property.address,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
-                        color = SlateSubtle,
+                        color = HabitatTheme.colors.textSubtle,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -480,7 +480,7 @@ private fun PropertyCard(
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(ChipNeutralBg)
+                                .background(HabitatTheme.colors.chipContainer)
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                         ) {
                             Text(
@@ -488,19 +488,19 @@ private fun PropertyCard(
                                 fontSize = 11.sp,
                                 lineHeight = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = MdPrimary,
+                                color = HabitatTheme.colors.primary,
                             )
                         }
                         Text(
                             text = stringResource(R.string.properties_route_configured),
                             fontSize = 11.sp,
                             lineHeight = 14.sp,
-                            color = SlateMuted,
+                            color = HabitatTheme.colors.textMuted,
                         )
                     }
                 }
             }
-            HorizontalDivider(color = DividerSoft)
+            HorizontalDivider(color = HabitatTheme.colors.dividerSoft)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -515,14 +515,14 @@ private fun PropertyCard(
                     Icon(
                         imageVector = Icons.Outlined.LocationOn,
                         contentDescription = null,
-                        tint = MdPrimary,
+                        tint = HabitatTheme.colors.primary,
                         modifier = Modifier.size(13.dp),
                     )
                     Text(
                         text = "${property.route.size} puntos guardados",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MdPrimary,
+                        color = HabitatTheme.colors.primary,
                     )
                 }
                 TextButton(
@@ -534,7 +534,7 @@ private fun PropertyCard(
                         text = stringResource(R.string.properties_edit_button),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = MdPrimary,
+                        color = HabitatTheme.colors.primary,
                     )
                 }
             }

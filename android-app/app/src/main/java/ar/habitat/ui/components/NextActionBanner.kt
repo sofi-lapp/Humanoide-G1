@@ -32,10 +32,10 @@ fun NextActionBanner(
     modifier: Modifier = Modifier,
 ) {
     val (bg, border, textColor, icon) = when (action.tone) {
-        NextActionTone.Ok -> Quad(OkBannerBg, OkBannerBorder, OkBannerText, Icons.Outlined.CheckCircle)
-        NextActionTone.Info -> Quad(Color.White, Color(0xFFC9D3D9), Color(0xFF24323A), Icons.Outlined.Schedule)
-        NextActionTone.Warning -> Quad(WarningBannerBg, WarningBannerBorder, WarningTextDark, Icons.Outlined.WarningAmber)
-        NextActionTone.Error -> Quad(ErrorPillBg, ErrorBannerBorder, ErrorBannerText, Icons.Outlined.GppMaybe)
+        NextActionTone.Ok -> Quad(HabitatTheme.colors.successBanner, HabitatTheme.colors.successBannerBorder, HabitatTheme.colors.onSuccessBanner, Icons.Outlined.CheckCircle)
+        NextActionTone.Info -> Quad(HabitatTheme.colors.surfaceContainerLowest, HabitatTheme.colors.neutralBannerBorder, HabitatTheme.colors.onNeutralBanner, Icons.Outlined.Schedule)
+        NextActionTone.Warning -> Quad(HabitatTheme.colors.warningBanner, HabitatTheme.colors.warning, HabitatTheme.colors.onWarningBanner, Icons.Outlined.WarningAmber)
+        NextActionTone.Error -> Quad(HabitatTheme.colors.errorContainer, HabitatTheme.colors.errorBannerBorder, HabitatTheme.colors.onErrorBanner, Icons.Outlined.GppMaybe)
     }
 
     // TalkBack anuncia los cambios: advertencias y errores interrumpen, el resto espera turno

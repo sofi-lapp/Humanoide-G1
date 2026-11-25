@@ -23,10 +23,10 @@ fun StatusPill(
     showDot: Boolean = true,
 ) {
     val (bg, fg) = when (tone) {
-        PillTone.Success -> SuccessPillBg to SuccessPillText
-        PillTone.Warning -> WarningPillBg to WarningPillText
-        PillTone.Error -> ErrorPillBg to ErrorDangerDark
-        PillTone.Neutral -> DisabledBg to MdOnSurfaceVariant
+        PillTone.Success -> HabitatTheme.colors.successContainer to HabitatTheme.colors.onSuccessContainer
+        PillTone.Warning -> HabitatTheme.colors.warningContainer to HabitatTheme.colors.onWarningContainer
+        PillTone.Error -> HabitatTheme.colors.errorContainer to HabitatTheme.colors.onErrorContainer
+        PillTone.Neutral -> HabitatTheme.colors.disabledContainer to HabitatTheme.colors.onSurfaceVariant
     }
     Surface(
         modifier = modifier.defaultMinSize(minHeight = 30.dp),

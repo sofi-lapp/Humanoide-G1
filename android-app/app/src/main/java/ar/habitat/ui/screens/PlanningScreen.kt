@@ -48,7 +48,7 @@ fun PlanningScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(MdSurface),
+            .background(HabitatTheme.colors.surface),
     ) {
         Column(modifier = Modifier.fillMaxSize()) {
             TopBar(
@@ -72,7 +72,7 @@ fun PlanningScreen(
                         Icon(
                             imageVector = Icons.Outlined.Map,
                             contentDescription = null,
-                            tint = Color(0xFF6D8798),
+                            tint = HabitatTheme.colors.iconMuted,
                             modifier = Modifier.size(36.dp),
                         )
                         Spacer(modifier = Modifier.height(14.dp))
@@ -80,7 +80,7 @@ fun PlanningScreen(
                             text = stringResource(R.string.plan_empty),
                             fontSize = 16.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MdOnSurface,
+                            color = HabitatTheme.colors.onSurface,
                         )
                     }
                 }
@@ -102,7 +102,7 @@ fun PlanningScreen(
                     item(key = "scenario_toggle") {
                         Surface(
                             shape = RoundedCornerShape(20.dp),
-                            color = ToggleTrackBg,
+                            color = HabitatTheme.colors.toggleTrack,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Row(
@@ -115,8 +115,8 @@ fun PlanningScreen(
                                     subtitle = stringResource(R.string.plan_normal_sub),
                                     icon = Icons.Outlined.GppMaybe,
                                     selected = isNormal,
-                                    selectedBg = Color.White,
-                                    selectedFg = MdOnSurface,
+                                    selectedBg = HabitatTheme.colors.surfaceContainerLowest,
+                                    selectedFg = HabitatTheme.colors.onSurface,
                                     enabled = !locked,
                                     onClick = { onSelectScenario(Scenario.Normal) },
                                     modifier = Modifier.weight(1f),
@@ -126,8 +126,8 @@ fun PlanningScreen(
                                     subtitle = stringResource(R.string.plan_incident_sub),
                                     icon = Icons.Outlined.WarningAmber,
                                     selected = !isNormal,
-                                    selectedBg = ErrorIncident,
-                                    selectedFg = Color.White,
+                                    selectedBg = HabitatTheme.colors.critical,
+                                    selectedFg = HabitatTheme.colors.onCritical,
                                     enabled = !locked,
                                     onClick = { onSelectScenario(Scenario.ExcessObstacles) },
                                     modifier = Modifier.weight(1f),
@@ -140,8 +140,8 @@ fun PlanningScreen(
                     item(key = "scenario_selector") {
                         Surface(
                             shape = RoundedCornerShape(22.dp),
-                            color = ScenarioBoxBg,
-                            border = BorderStroke(1.dp, ScenarioBoxBorder),
+                            color = HabitatTheme.colors.infoContainer,
+                            border = BorderStroke(1.dp, HabitatTheme.colors.infoBorder),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
@@ -151,7 +151,7 @@ fun PlanningScreen(
                                     lineHeight = 14.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     letterSpacing = 1.1.sp,
-                                    color = MdPrimary,
+                                    color = HabitatTheme.colors.primary,
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 ChoiceField(
@@ -159,16 +159,16 @@ fun PlanningScreen(
                                     options = Scenario.entries.map { it.label },
                                     onSelect = { index -> onSelectScenario(Scenario.entries[index]) },
                                     enabled = !locked,
-                                    containerColor = Color.White,
-                                    borderColor = Color(0xFFABC2D1),
-                                    textColor = DarkInk,
+                                    containerColor = HabitatTheme.colors.surfaceContainerLowest,
+                                    borderColor = HabitatTheme.colors.fieldBorder,
+                                    textColor = HabitatTheme.colors.ink,
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = scenario.help,
                                     fontSize = 11.sp,
                                     lineHeight = 16.sp,
-                                    color = ScenarioHelpText,
+                                    color = HabitatTheme.colors.textHelp,
                                 )
                             }
                         }
@@ -186,8 +186,8 @@ fun PlanningScreen(
                     item(key = "route_points") {
                         Surface(
                             shape = RoundedCornerShape(22.dp),
-                            color = Color.White,
-                            border = BorderStroke(1.dp, MdOutlineVariant),
+                            color = HabitatTheme.colors.surfaceContainerLowest,
+                            border = BorderStroke(1.dp, HabitatTheme.colors.outlineVariant),
                             shadowElevation = 1.dp,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -201,19 +201,19 @@ fun PlanningScreen(
                                         text = stringResource(R.string.plan_stops_title),
                                         fontSize = 14.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        color = MdOnSurface,
+                                        color = HabitatTheme.colors.onSurface,
                                     )
                                     Text(
                                         text = stringResource(R.string.plan_stops_editable),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = Color(0xFF7790A0),
+                                        color = HabitatTheme.colors.textHint,
                                     )
                                 }
                                 Spacer(modifier = Modifier.height(10.dp))
                                 property.route.forEachIndexed { index, room ->
                                     if (index > 0) {
-                                        HorizontalDivider(color = DividerLight)
+                                        HorizontalDivider(color = HabitatTheme.colors.divider)
                                     }
                                     Row(
                                         modifier = Modifier
@@ -226,14 +226,14 @@ fun PlanningScreen(
                                             modifier = Modifier
                                                 .size(32.dp)
                                                 .clip(CircleShape)
-                                                .background(SteelAccent),
+                                                .background(HabitatTheme.colors.accent),
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Text(
                                                 text = "${index + 1}",
                                                 fontSize = 12.sp,
                                                 fontWeight = FontWeight.ExtraBold,
-                                                color = DarkInk,
+                                                color = HabitatTheme.colors.onAccent,
                                             )
                                         }
                                         ChoiceField(
@@ -243,16 +243,16 @@ fun PlanningScreen(
                                                 onSwapRoutePoint(index, property.rooms[selectedIdx])
                                             },
                                             enabled = !locked,
-                                            containerColor = Color(0xFFF9FAF8),
-                                            borderColor = Color(0xFFDCE2DF),
-                                            textColor = Color(0xFF163D5C),
+                                            containerColor = HabitatTheme.colors.fieldSurfaceAlt,
+                                            borderColor = HabitatTheme.colors.fieldBorderAlt,
+                                            textColor = HabitatTheme.colors.onFieldAlt,
                                             minHeightDp = 40,
                                             modifier = Modifier.weight(1f),
                                         )
                                         Icon(
                                             imageVector = Icons.Outlined.Route,
                                             contentDescription = null,
-                                            tint = SlateMuted,
+                                            tint = HabitatTheme.colors.textMuted,
                                             modifier = Modifier.size(16.dp),
                                         )
                                     }
@@ -265,7 +265,7 @@ fun PlanningScreen(
                     item(key = "prechecks") {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = WarningCardBg,
+                            color = HabitatTheme.colors.warningCard,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Column(modifier = Modifier.padding(16.dp)) {
@@ -273,14 +273,14 @@ fun PlanningScreen(
                                     text = stringResource(R.string.plan_prechecks_title),
                                     fontSize = 14.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = WarningTextDark,
+                                    color = HabitatTheme.colors.onWarningBanner,
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = stringResource(R.string.plan_prechecks_body),
                                     fontSize = 12.sp,
                                     lineHeight = 18.sp,
-                                    color = WarningTextDark,
+                                    color = HabitatTheme.colors.onWarningBanner,
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
                                 prechecks.forEachIndexed { index, text ->
@@ -304,14 +304,14 @@ fun PlanningScreen(
                                             checked = checked,
                                             onCheckedChange = null,
                                             enabled = !locked,
-                                            colors = CheckboxDefaults.colors(checkedColor = MdPrimary),
+                                            colors = CheckboxDefaults.colors(checkedColor = HabitatTheme.colors.primary),
                                             modifier = Modifier.padding(top = 2.dp),
                                         )
                                         Text(
                                             text = text,
                                             fontSize = 12.sp,
                                             lineHeight = 18.sp,
-                                            color = WarningTextDark,
+                                            color = HabitatTheme.colors.onWarningBanner,
                                             modifier = Modifier.weight(1f),
                                         )
                                     }
@@ -323,11 +323,11 @@ fun PlanningScreen(
                 // Barra de acción fija sobre la NavigationBar (App.tsx:1067-1084)
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = MdSurface.copy(alpha = 0.95f),
+                    color = HabitatTheme.colors.surface.copy(alpha = 0.95f),
                     shadowElevation = 6.dp,
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        HorizontalDivider(color = MdOutlineVariant)
+                        HorizontalDivider(color = HabitatTheme.colors.outlineVariant)
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -340,7 +340,7 @@ fun PlanningScreen(
                                     fontSize = 11.sp,
                                     lineHeight = 14.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    color = WarningPillText,
+                                    color = HabitatTheme.colors.onWarningContainer,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.padding(bottom = 6.dp),
                                 )
@@ -372,13 +372,13 @@ private fun ModeToggleCard(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val fg = if (selected) selectedFg else Color(0xFF698396)
+    val fg = if (selected) selectedFg else HabitatTheme.colors.onSegmentUnselected
     Surface(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(16.dp),
         color = if (selected) selectedBg else Color.Transparent,
-        shadowElevation = if (selected && selectedBg == Color.White) 1.dp else 0.dp,
+        shadowElevation = if (selected && selectedBg == HabitatTheme.colors.surfaceContainerLowest) 1.dp else 0.dp,
         modifier = modifier,
     ) {
         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {

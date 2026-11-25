@@ -42,19 +42,20 @@ fun HabitatButton(
             modifier = baseModifier,
             enabled = enabled,
             shape = CircleShape,
-            border = BorderStroke(1.dp, if (enabled) MdOutline else DisabledBg),
+            border = BorderStroke(1.dp, if (enabled) HabitatTheme.colors.outline else HabitatTheme.colors.disabledContainer),
             colors = ButtonDefaults.outlinedButtonColors(
-                containerColor = if (enabled) Color.Transparent else DisabledBg,
-                contentColor = MdPrimary,
-                disabledContainerColor = DisabledBg,
-                disabledContentColor = DisabledText,
+                containerColor = if (enabled) Color.Transparent else HabitatTheme.colors.disabledContainer,
+                contentColor = HabitatTheme.colors.primary,
+                disabledContainerColor = HabitatTheme.colors.disabledContainer,
+                disabledContentColor = HabitatTheme.colors.onDisabled,
             ),
             contentPadding = contentPadding,
         ) {
             ButtonLabel(text = text, icon = icon)
         }
     } else {
-        val container = if (tone == ButtonTone.Danger) ErrorDanger else MdPrimary
+        val container = if (tone == ButtonTone.Danger) HabitatTheme.colors.error else HabitatTheme.colors.primary
+        val content = if (tone == ButtonTone.Danger) HabitatTheme.colors.onError else HabitatTheme.colors.onPrimary
         Button(
             onClick = onClick,
             modifier = baseModifier,
@@ -62,9 +63,9 @@ fun HabitatButton(
             shape = CircleShape,
             colors = ButtonDefaults.buttonColors(
                 containerColor = container,
-                contentColor = Color.White,
-                disabledContainerColor = DisabledBg,
-                disabledContentColor = DisabledText,
+                contentColor = content,
+                disabledContainerColor = HabitatTheme.colors.disabledContainer,
+                disabledContentColor = HabitatTheme.colors.onDisabled,
             ),
             elevation = ButtonDefaults.buttonElevation(
                 defaultElevation = if (enabled) 1.dp else 0.dp,

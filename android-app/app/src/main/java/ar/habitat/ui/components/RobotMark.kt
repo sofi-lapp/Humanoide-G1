@@ -16,7 +16,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ar.habitat.R
-import ar.habitat.ui.theme.DarkInk
+import ar.habitat.ui.theme.HabitatTheme
 
 @Composable
 fun RobotMark(
@@ -32,8 +32,8 @@ fun RobotMark(
         modifier = modifier
             .size(containerSize)
             .clip(outerShape)
-            .background(DarkInk)
-            .border(1.dp, Color(0xFF56636A), outerShape),
+            .background(HabitatTheme.colors.heroSurface)
+            .border(1.dp, HabitatTheme.colors.heroOutline, outerShape),
         contentAlignment = Alignment.BottomCenter,
     ) {
         Box(
@@ -41,7 +41,7 @@ fun RobotMark(
                 .matchParentSize()
                 .background(
                     Brush.linearGradient(
-                        0f to Color.White.copy(alpha = 0.12f),
+                        0f to HabitatTheme.colors.onHero.copy(alpha = 0.12f),
                         0.45f to Color.Transparent,
                     ),
                 ),
@@ -50,7 +50,7 @@ fun RobotMark(
             modifier = Modifier
                 .matchParentSize()
                 .padding(3.dp)
-                .border(1.dp, Color.White.copy(alpha = 0.42f), innerShape),
+                .border(1.dp, HabitatTheme.colors.onHero.copy(alpha = 0.42f), innerShape),
         )
         Image(
             painter = painterResource(R.drawable.unitree_reference),

@@ -7,15 +7,19 @@ REST:
   GET  /api/missions/{id}/report         informe por ambiente y resultado
   GET  /api/missions/{id}/log            registro horario de la inspección
 WebSocket:
-  /ws/telemetry                          instantánea cada 500 ms (y tras cada acción)
+  /ws/telemetry                          instantánea cada 500 ms (la respuesta de POST /api/actions trae la del momento)
 
-Variables de entorno: HABITAT_DB (ruta SQLite), HABITAT_SIM_ENDPOINTS=0 para deshabilitar las acciones de prueba,
-HABITAT_ROBOT=mujoco para usar el G1 del simulador (con HABITAT_ESCENARIO y HABITAT_VISOR=1, ver mujoco_robot.py).
+Variables de entorno (ver README.md):
+  HABITAT_DB             ruta del SQLite (por defecto backend/data/habitat.db)
+  HABITAT_SIM_ENDPOINTS  1 habilita las acciones del «Simulador de pruebas» (apagadas por defecto)
+  HABITAT_CORS_ORIGINS   orígenes web permitidos, separados por coma (por defecto ninguno: la app Android no lo necesita)
+  HABITAT_ROBOT          mujoco para usar el G1 del simulador (con HABITAT_ESCENARIO y HABITAT_VISOR=1)
 """
 from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 import os
 from typing import Any
 
@@ -33,6 +37,9 @@ from .store import Store
 
 TICK_S = 0.5
 SAVE_EVERY_S = 5.0
+MAX_EVENTS = 2_000  # el registro horario crece con cada inspección: se conservan los más recientes
+
+log = logging.getLogger(__name__)
 
 
 class Runtime:
@@ -76,7 +83,8 @@ class Runtime:
                 o.reason = "El servidor se reinició; no se reenvía"
 
     def snapshot(self) -> dict[str, Any]:
-        return {"serverNowMs": now_ms(), "robotAdapter": self.robot.name, "state": to_json(self.state)}
+        return {"serverNowMs": now_ms(), "robotAdapter": self.robot.name, "testActions": self.allow_test_actions,
+                "state": to_json(self.state)}
 
     async def dispatch(self, action: Any) -> dict[str, Any]:
         async with self.lock:
@@ -92,8 +100,10 @@ class Runtime:
             now = now_ms()
             self.state = domain.transition(self.state, domain.Tick(), now, self.robot)
             self.state = self._apply_incident(self.state, now)
-            self.robot.sync(self.state)
+            if len(self.state.events) > MAX_EVENTS:
+                self.state.events = self.state.events[-MAX_EVENTS:]
             self.dirty = True
+            self.robot.sync(self.state)
 
     def _apply_incident(self, state: DomainState, now: int) -> DomainState:
         """Lo que el robot detecta físicamente entra al dominio como las mismas acciones que prueba el simulador."""
@@ -108,13 +118,17 @@ class Runtime:
         since_save = 0.0
         while True:
             await asyncio.sleep(TICK_S)
-            await self.tick()
-            since_save += TICK_S
-            if self.dirty and since_save >= SAVE_EVERY_S:
-                async with self.lock:
-                    self.store.save(self.state)
-                    self.dirty = False
-                since_save = 0.0
+            try:
+                await self.tick()
+                since_save += TICK_S
+                if self.dirty and since_save >= SAVE_EVERY_S:
+                    async with self.lock:
+                        self.store.save(self.state)
+                        self.dirty = False
+                    since_save = 0.0
+            except Exception:
+                # Un error en un tick no puede apagar el servidor en silencio: se registra y se sigue.
+                log.exception("Falló un tick del servidor; se reintenta en el próximo.")
 
 
 def parse_action(body: dict[str, Any], allow_test_actions: bool) -> Any:
@@ -161,7 +175,7 @@ def create_app(db_path: str | None = None, robot: RobotAdapter | None = None,
                run_loop: bool = True, allow_test_actions: bool | None = None) -> FastAPI:
     db_path = db_path or os.environ.get("HABITAT_DB", os.path.join(os.path.dirname(__file__), "..", "data", "habitat.db"))
     if allow_test_actions is None:
-        allow_test_actions = os.environ.get("HABITAT_SIM_ENDPOINTS", "1") != "0"
+        allow_test_actions = os.environ.get("HABITAT_SIM_ENDPOINTS", "0") == "1"  # seguras por defecto
     runtime = Runtime(Store(db_path), robot or robot_from_env(), allow_test_actions)
 
     @contextlib.asynccontextmanager
@@ -173,7 +187,9 @@ def create_app(db_path: str | None = None, robot: RobotAdapter | None = None,
         runtime.store.save(runtime.state)
 
     app = FastAPI(title="Habitat Inspection API", version="0.1.0", lifespan=lifespan)
-    app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+    origins = [o.strip() for o in os.environ.get("HABITAT_CORS_ORIGINS", "").split(",") if o.strip()]
+    if origins:  # solo para clientes web; la app Android no pasa por CORS
+        app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
     app.state.runtime = runtime
 
     @app.get("/api/health")

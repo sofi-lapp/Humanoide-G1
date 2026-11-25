@@ -9,6 +9,10 @@ from typing import Optional
 from .models import DomainState, state_from_json, to_json
 
 
+# Versión del formato guardado. Si cambia la forma del estado, se sube y `load` migra las filas viejas.
+SCHEMA_VERSION = 1
+
+
 class Store:
     def __init__(self, path: str | Path):
         if str(path) != ":memory:":
@@ -19,11 +23,16 @@ class Store:
 
     def load(self) -> Optional[DomainState]:
         row = self._db.execute("SELECT value FROM kv WHERE key = 'state'").fetchone()
-        return state_from_json(json.loads(row[0])) if row else None
+        if row is None:
+            return None
+        data = json.loads(row[0])
+        if "schemaVersion" not in data:  # fila anterior al versionado: el estado venía sin envoltorio
+            return state_from_json(data)
+        return state_from_json(data["state"])
 
     def save(self, state: DomainState) -> None:
         self._db.execute(
             "INSERT INTO kv(key, value) VALUES('state', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-            (json.dumps(to_json(state), ensure_ascii=False),),
+            (json.dumps({"schemaVersion": SCHEMA_VERSION, "state": to_json(state)}, ensure_ascii=False),),
         )
         self._db.commit()

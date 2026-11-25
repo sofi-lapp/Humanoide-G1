@@ -19,6 +19,12 @@ class DemoHabitatRepositoryTest {
         assertEquals(seed.properties, repo.snapshots.value!!.state.properties)
     }
 
+    @Test fun `en demo no hay sesion pero se ve quien opera`() = runTest(UnconfinedTestDispatcher()) {
+        val repo = DemoHabitatRepository(FakeCache(), backgroundScope, clock = { 1_000L }, seed = { seed }, operator = "Martina")
+        repo.start()
+        assertEquals("Martina", repo.snapshots.value!!.operator)
+    }
+
     @Test fun `una propiedad guardada sobrevive a reiniciar la app`() = runTest(UnconfinedTestDispatcher()) {
         val cache = FakeCache()
         val first = DemoHabitatRepository(cache, backgroundScope, clock = { 1_000L }, seed = { seed })

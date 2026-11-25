@@ -38,6 +38,7 @@ import ar.habitat.ui.theme.*
 @Composable
 fun PropertiesScreen(
     properties: List<Property>,
+    operatorName: String,
     battery: Int,
     linkOnline: Boolean,
     freshness: TelemetryFreshness,
@@ -61,7 +62,7 @@ fun PropertiesScreen(
     ) {
         TopBar(
             title = stringResource(R.string.nav_properties),
-            eyebrow = stringResource(R.string.operator_panel_eyebrow),
+            eyebrow = stringResource(R.string.operator_panel_eyebrow, operatorName),
             action = {
                 Box {
                     Surface(
@@ -549,6 +550,7 @@ private fun PropertiesPreview() {
     HabitatTheme {
         PropertiesScreen(
             properties = demo.properties,
+            operatorName = "Martina",
             battery = demo.battery,
             linkOnline = true,
             freshness = TelemetryFreshness.Recent,
@@ -570,6 +572,7 @@ private fun PropertiesEmptyPreview() {
     HabitatTheme {
         PropertiesScreen(
             properties = emptyList(),
+            operatorName = "Martina",
             battery = 92,
             linkOnline = true,
             freshness = TelemetryFreshness.Recent,

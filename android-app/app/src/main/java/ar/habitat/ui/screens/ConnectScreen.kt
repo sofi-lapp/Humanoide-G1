@@ -51,14 +51,17 @@ import ar.habitat.ui.theme.*
 /**
  * Pantalla de conexión. Ya no simula un escaneo de 3 s que siempre "encontraba" el robot: el robot se conoce
  * recién cuando el backend responde. La dirección del servidor es una opción avanzada, colapsada por defecto:
- * quien opera no debería ver "http://10.0.2.2" como lo primero de la app.
+ * quien opera no debería ver "http://10.0.2.2" como lo primero de la app. El nombre del operador es obligatorio:
+ * el backend acepta órdenes de un solo operador identificado.
  */
 @Composable
 fun ConnectScreen(
-    onConnect: (serverUrl: String?) -> Unit,
+    onConnect: (serverUrl: String?, operatorName: String, pairingCode: String) -> Unit,
     connecting: Boolean = false,
     error: String = "",
     initialServerUrl: String = "",
+    initialOperatorName: String = "",
+    initialPairingCode: String = "",
     initiallyShowServer: Boolean = false,
     discoveredRobots: List<DiscoveredRobot> = emptyList(),
     discovering: Boolean = false,
@@ -67,8 +70,13 @@ fun ConnectScreen(
     // La última URL usada llega de DataStore; si todavía no hay ninguna, la del emulador.
     var serverUrl by rememberSaveable(initialServerUrl) { mutableStateOf(initialServerUrl.ifBlank { "http://10.0.2.2:8000" }) }
     var showServer by rememberSaveable { mutableStateOf(initiallyShowServer) }
+    var operatorName by rememberSaveable(initialOperatorName) { mutableStateOf(initialOperatorName) }
+    var pairingCode by rememberSaveable(initialPairingCode) { mutableStateOf(initialPairingCode) }
+    // Sin nombre, el error es del nombre (se marca ahí); cualquier otro va junto a la dirección del servidor.
+    val operatorError = error.isNotBlank() && operatorName.isBlank()
     // Si la conexión falla, el motivo está junto a la dirección: se despliega sola para poder corregirla.
-    LaunchedEffect(error) { if (error.isNotBlank()) showServer = true }
+    LaunchedEffect(error) { if (error.isNotBlank() && !operatorError) showServer = true }
+    val connectTo = { url: String? -> onConnect(url, operatorName, pairingCode) }
 
     BoxWithConstraints(
         modifier = modifier
@@ -162,15 +170,33 @@ fun ConnectScreen(
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
+                OutlinedTextField(
+                    value = operatorName,
+                    onValueChange = { operatorName = it.take(40) },
+                    label = { Text(stringResource(R.string.connect_operator_label)) },
+                    singleLine = true,
+                    enabled = !connecting,
+                    isError = operatorError,
+                    supportingText = {
+                        Text(
+                            text = if (operatorError) error else stringResource(R.string.connect_operator_hint),
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
                 DiscoveredRobots(
                     robots = discoveredRobots,
                     discovering = discovering,
                     enabled = !connecting,
-                    onConnect = { onConnect(it.url) },
+                    onConnect = { connectTo(it.url) },
                 )
 
                 // Un error sin desplegar la configuración igual se ve: el motivo nunca queda escondido.
-                if (error.isNotBlank() && !showServer) {
+                if (error.isNotBlank() && !showServer && !operatorError) {
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(text = error, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.error)
                 }
@@ -179,12 +205,12 @@ fun ConnectScreen(
                 HabitatButton(
                     text = stringResource(if (connecting) R.string.connect_cta_loading else R.string.connect_cta),
                     // Si hay un robot en la red, ese; si no, la dirección configurada abajo.
-                    onClick = { onConnect(discoveredRobots.firstOrNull()?.url ?: serverUrl) },
+                    onClick = { connectTo(discoveredRobots.firstOrNull()?.url ?: serverUrl) },
                     enabled = !connecting,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 TextButton(
-                    onClick = { onConnect(null) },
+                    onClick = { connectTo(null) },
                     enabled = !connecting,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) {
@@ -197,7 +223,9 @@ fun ConnectScreen(
                     onToggle = { showServer = !showServer },
                     serverUrl = serverUrl,
                     onServerUrlChange = { serverUrl = it },
-                    error = error,
+                    pairingCode = pairingCode,
+                    onPairingCodeChange = { pairingCode = it },
+                    error = if (operatorError) "" else error,
                     enabled = !connecting,
                 )
             }
@@ -265,6 +293,8 @@ private fun ServerSettings(
     onToggle: () -> Unit,
     serverUrl: String,
     onServerUrlChange: (String) -> Unit,
+    pairingCode: String,
+    onPairingCodeChange: (String) -> Unit,
     error: String,
     enabled: Boolean,
 ) {
@@ -307,6 +337,7 @@ private fun ServerSettings(
                 )
             }
             AnimatedVisibility(visible = expanded) {
+              Column {
                 OutlinedTextField(
                     value = serverUrl,
                     onValueChange = onServerUrlChange,
@@ -325,6 +356,19 @@ private fun ServerSettings(
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
                 )
+                // Solo si el backend tiene HABITAT_PAIRING_CODE: evita que cualquiera en la red tome el robot.
+                OutlinedTextField(
+                    value = pairingCode,
+                    onValueChange = onPairingCodeChange,
+                    label = { Text(stringResource(R.string.connect_pairing_label)) },
+                    singleLine = true,
+                    enabled = enabled,
+                    supportingText = { Text(stringResource(R.string.connect_pairing_hint), fontSize = 12.sp, lineHeight = 16.sp) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                )
+              }
             }
         }
     }
@@ -334,7 +378,7 @@ private fun ServerSettings(
 @Composable
 private fun ConnectPreview() {
     HabitatTheme {
-        ConnectScreen(onConnect = { _ -> })
+        ConnectScreen(onConnect = { _, _, _ -> })
     }
 }
 
@@ -343,7 +387,7 @@ private fun ConnectPreview() {
 private fun ConnectFoundPreview() {
     HabitatTheme {
         ConnectScreen(
-            onConnect = { _ -> },
+            onConnect = { _, _, _ -> },
             discoveredRobots = listOf(DiscoveredRobot("Habitat · notebook", "http://192.168.0.15:8000", "mujoco:depto_2_ambientes")),
         )
     }
@@ -353,7 +397,7 @@ private fun ConnectFoundPreview() {
 @Composable
 private fun ConnectErrorPreview() {
     HabitatTheme {
-        ConnectScreen(onConnect = { _ -> }, error = "No se pudo conectar con http://10.0.2.2:8000. Connection refused")
+        ConnectScreen(onConnect = { _, _, _ -> }, error = "No se pudo conectar con http://10.0.2.2:8000. Connection refused")
     }
 }
 
@@ -362,6 +406,6 @@ private fun ConnectErrorPreview() {
 @Composable
 private fun ConnectDarkPreview() {
     HabitatTheme {
-        ConnectScreen(onConnect = { _ -> }, initiallyShowServer = true)
+        ConnectScreen(onConnect = { _, _, _ -> }, initiallyShowServer = true)
     }
 }

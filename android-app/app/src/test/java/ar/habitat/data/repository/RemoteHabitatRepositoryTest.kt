@@ -33,6 +33,7 @@ class RemoteHabitatRepositoryTest {
 
     private fun TestScope.repo(cache: FakeCache = FakeCache()) = RemoteHabitatRepository(
         baseUrl = server.url("/").toString(),
+        operator = "Martina",
         service = HabitatNetwork().service(server.url("/").toString()),
         telemetry = telemetry,
         cache = cache,
@@ -40,17 +41,60 @@ class RemoteHabitatRepositoryTest {
         clock = { 1_000L },
     )
 
-    @Test fun `parsea el contrato real del backend`() = runTest(UnconfinedTestDispatcher()) {
+    /** Lo primero que hace `start()`: abrir la sesión del operador. */
+    private fun enqueueSession(token: String = "tok-123") =
+        server.enqueue(MockResponse().setBody("""{"token":"$token","operator":"Martina"}"""))
+
+    @Test fun `abre la sesion del operador antes de pedir el estado`() = runTest(UnconfinedTestDispatcher()) {
+        enqueueSession()
         server.enqueue(MockResponse().setBody(snapshotJson))
+        assertEquals(DataSource.Live, repo().start().getOrThrow())
+        val session = server.takeRequest()
+        assertEquals("/api/session", session.path)
+        assertEquals("POST", session.method)
+        assertTrue(session.body.readUtf8().contains("\"operator\":\"Martina\""))
+        assertEquals("/api/state", server.takeRequest().path)
+        yield()
+        assertEquals("tok-123", telemetry.lastToken) // la telemetría del operador cuenta como su presencia
+    }
+
+    @Test fun `las ordenes viajan con el token de la sesion`() = runTest(UnconfinedTestDispatcher()) {
+        enqueueSession("tok-abc")
+        server.enqueue(MockResponse().setBody(snapshotJson))
+        val repo = repo()
+        repo.start()
+        server.enqueue(MockResponse().setBody(snapshotJson))
+        assertTrue(repo.dispatch(DomainAction.SetChecks(true)).isSuccess)
+        server.takeRequest(); server.takeRequest()
+        val sent = server.takeRequest()
+        assertEquals("/api/actions", sent.path)
+        assertEquals("tok-abc", sent.getHeader("X-Habitat-Session"))
+    }
+
+    @Test fun `si otro operador tiene el robot falla con el motivo y no muestra lo guardado`() = runTest(UnconfinedTestDispatcher()) {
+        val detail = "El robot lo está operando Lucas desde otro dispositivo."
+        server.enqueue(MockResponse().setResponseCode(409).setBody("""{"detail":"$detail"}"""))
+        val cache = FakeCache(CachedHistory(emptyList(), emptyList(), 50, RobotState.Ready, 1L))
+        val result = repo(cache).start()
+        assertTrue(result.isFailure)
+        assertTrue(result.exceptionOrNull()!!.message!!.contains(detail))
+        assertEquals(1, server.requestCount) // ni estado ni telemetría: este teléfono no opera
+    }
+
+    @Test fun `parsea el contrato real del backend`() = runTest(UnconfinedTestDispatcher()) {
+        enqueueSession()
+        server.enqueue(MockResponse().setBody(snapshotJson.replaceFirst("{", "{\"operator\": \"Martina\",")))
         val repo = repo()
         assertEquals(DataSource.Live, repo.start().getOrThrow())
         val state = repo.snapshots.value!!.state
         assertEquals(5, state.properties.size)
         assertEquals(MissionStatus.Completed, state.missions.first().status)
         assertEquals("mujoco:depto_4_ambientes", repo.snapshots.value!!.robotAdapter)
+        assertEquals("Martina", repo.snapshots.value!!.operator)
     }
 
     @Test fun `sabe si el backend tiene habilitadas las acciones de prueba`() = runTest(UnconfinedTestDispatcher()) {
+        enqueueSession()
         server.enqueue(MockResponse().setBody(snapshotJson.replaceFirst("{", "{\"testActions\": false,")))
         val repo = repo()
         repo.start()
@@ -58,6 +102,7 @@ class RemoteHabitatRepositoryTest {
     }
 
     @Test fun `guarda propiedades e inspecciones terminadas para verlas sin conexion`() = runTest(UnconfinedTestDispatcher()) {
+        enqueueSession()
         server.enqueue(MockResponse().setBody(snapshotJson))
         val cache = FakeCache()
         repo(cache).start()
@@ -66,6 +111,7 @@ class RemoteHabitatRepositoryTest {
     }
 
     @Test fun `sin servidor muestra lo guardado y lo marca como cache`() = runTest(UnconfinedTestDispatcher()) {
+        enqueueSession()
         server.enqueue(MockResponse().setBody(snapshotJson))
         val cache = FakeCache()
         repo(cache).start()
@@ -87,6 +133,7 @@ class RemoteHabitatRepositoryTest {
     }
 
     @Test fun `una orden rechazada vuelve como error con el detalle del servidor`() = runTest(UnconfinedTestDispatcher()) {
+        enqueueSession()
         server.enqueue(MockResponse().setBody(snapshotJson))
         val repo = repo()
         repo.start()
@@ -97,17 +144,20 @@ class RemoteHabitatRepositoryTest {
     }
 
     @Test fun `una orden aceptada publica el estado que devuelve el servidor`() = runTest(UnconfinedTestDispatcher()) {
+        enqueueSession()
         server.enqueue(MockResponse().setBody(snapshotJson))
         val repo = repo()
         repo.start()
         server.enqueue(MockResponse().setBody(snapshotJson))
         assertTrue(repo.dispatch(DomainAction.SendCommand(Command.C02, CommandArgs())).isSuccess)
-        val sent = server.takeRequest().let { server.takeRequest() }
+        repeat(2) { server.takeRequest() } // sesión y estado
+        val sent = server.takeRequest()
         assertEquals("/api/actions", sent.path)
         assertTrue(sent.body.readUtf8().contains("\"command\":\"C02\""))
     }
 
     @Test fun `la telemetria por websocket actualiza el estado`() = runTest(UnconfinedTestDispatcher()) {
+        enqueueSession()
         server.enqueue(MockResponse().setBody(snapshotJson))
         val repo = repo()
         repo.start()
@@ -123,5 +173,6 @@ class RemoteHabitatRepositoryTest {
 
 class FakeTelemetry : TelemetrySource {
     val flow = MutableSharedFlow<Snapshot>()
-    override fun open(baseUrl: String): Flow<Snapshot> = flow
+    var lastToken: String? = null
+    override fun open(baseUrl: String, token: String?): Flow<Snapshot> = flow.also { lastToken = token }
 }

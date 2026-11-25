@@ -17,6 +17,8 @@ data class RepoSnapshot(
     val robotAdapter: String = "",
     /** Si se pueden usar las acciones del «Simulador de pruebas» (en demo, siempre). */
     val testActions: Boolean = true,
+    /** Quién opera el robot (en demo, el nombre local). */
+    val operator: String? = null,
 )
 
 /**

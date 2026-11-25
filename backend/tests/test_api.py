@@ -3,6 +3,7 @@ import time
 from fastapi.testclient import TestClient
 
 from habitat.server import create_app
+from tests.conftest import operator
 
 
 def make_client():
@@ -18,15 +19,16 @@ def test_health_and_state():
 
 def test_unknown_action_is_422_and_missing_mission_404():
     with make_client() as c:
-        assert c.post("/api/actions", json={"type": "Nope"}).status_code == 422
+        assert c.post("/api/actions", json={"type": "Nope"}, headers=operator(c)).status_code == 422
         assert c.get("/api/missions/zzz/report").status_code == 404
 
 
 def test_full_inspection_over_http():
     with make_client() as c:
+        h = operator(c)
         prop = c.get("/api/state").json()["state"]["properties"][0]
-        c.post("/api/actions", json={"type": "SetChecks", "value": True})
-        r = c.post("/api/actions", json={"type": "SendCommand", "command": "C01", "args": {"property": prop}}).json()
+        c.post("/api/actions", json={"type": "SetChecks", "value": True}, headers=h)
+        r = c.post("/api/actions", json={"type": "SendCommand", "command": "C01", "args": {"property": prop}}, headers=h).json()
         assert r["state"]["orders"][-1]["status"] == "Pending"
         time.sleep(2.2)  # el robot acepta y empieza a avanzar
         st = c.get("/api/state").json()["state"]
@@ -35,7 +37,7 @@ def test_full_inspection_over_http():
 
 def test_test_actions_can_be_disabled():
     with TestClient(create_app(db_path=":memory:", run_loop=False, allow_test_actions=False)) as c:
-        assert c.post("/api/actions", json={"type": "SimulateFall"}).status_code == 403
+        assert c.post("/api/actions", json={"type": "SimulateFall"}, headers=operator(c)).status_code == 403
 
 
 def test_websocket_streams_snapshots():

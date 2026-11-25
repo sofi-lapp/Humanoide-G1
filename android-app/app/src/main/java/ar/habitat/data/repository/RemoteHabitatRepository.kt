@@ -1,6 +1,8 @@
 package ar.habitat.data.repository
 
 import ar.habitat.data.remote.HabitatService
+import ar.habitat.data.remote.Session
+import ar.habitat.data.remote.SessionRequest
 import ar.habitat.data.remote.Snapshot
 import ar.habitat.data.remote.TelemetrySource
 import ar.habitat.data.remote.actionBody
@@ -9,6 +11,7 @@ import ar.habitat.model.DomainState
 import com.squareup.moshi.JsonDataException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -24,22 +27,31 @@ import java.io.IOException
 /**
  * El backend decide; este repositorio solo trae su estado (REST + WebSocket) y le envía intenciones.
  * Guarda propiedades e historial en [cache] para poder mostrarlos sin conexión. Es dueño de [scope].
+ * Antes de nada abre la sesión de [operator]: el backend acepta órdenes de un solo operador a la vez.
  */
 class RemoteHabitatRepository(
     private val baseUrl: String,
+    private val operator: String,
     private val service: HabitatService,
     private val telemetry: TelemetrySource,
     private val cache: HabitatCache,
     private val scope: CoroutineScope,
     private val clock: () -> Long = System::currentTimeMillis,
+    private val pairingCode: String? = null,
+    /** Donde corre el cierre de sesión al salir: [scope] ya está cancelado para entonces. */
+    private val releaseScope: CoroutineScope = CoroutineScope(Dispatchers.IO),
 ) : HabitatRepository {
     private val _snapshots = MutableStateFlow<RepoSnapshot?>(null)
     override val snapshots: StateFlow<RepoSnapshot?> = _snapshots.asStateFlow()
     private val history = HistoryWriter(cache, clock)
     private var telemetryJob: Job? = null
+    @Volatile private var token: String? = null
 
     override suspend fun start(): Result<DataSource> {
-        val first = call { service.state() }
+        val session = openSession()
+        // El servidor respondió y dijo que no (otro operador, código incorrecto): no se opera ni se muestra lo guardado.
+        session.exceptionOrNull()?.takeIf { it.cause is HttpException }?.let { return Result.failure(it) }
+        val first = if (session.isSuccess) call { service.state() } else Result.failure(session.exceptionOrNull()!!)
         first.getOrNull()?.let {
             publish(it)
             listen()
@@ -58,16 +70,26 @@ class RemoteHabitatRepository(
 
     override suspend fun dispatch(action: DomainAction): Result<Unit> {
         val body = actionBody(action) ?: return Result.success(Unit)
-        return call { service.send(body) }.map { publish(it) }
+        return call { service.send(token, body) }.map { publish(it) }
     }
 
-    override fun close() = scope.cancel()
+    override fun close() {
+        scope.cancel()
+        // Libera el robot para otro operador; si no llega, la sesión vence sola (SESSION_TTL_MS del backend).
+        token?.let { t -> releaseScope.launch { runCatching { service.closeSession(t) } } }
+        token = null
+    }
+
+    private suspend fun openSession(): Result<Session> =
+        call { service.openSession(SessionRequest(operator, pairingCode?.ifBlank { null })) }.onSuccess { token = it.token }
 
     private suspend fun publish(snapshot: Snapshot) {
         val previous = _snapshots.value
         // REST y WebSocket pueden llegar desordenados: nunca se pisa un estado más nuevo con uno viejo.
         if (previous?.source == DataSource.Live && snapshot.serverNowMs < previous.serverNowMs) return
-        _snapshots.value = RepoSnapshot(snapshot.state, snapshot.serverNowMs, DataSource.Live, snapshot.robotAdapter, snapshot.testActions)
+        _snapshots.value = RepoSnapshot(
+            snapshot.state, snapshot.serverNowMs, DataSource.Live, snapshot.robotAdapter, snapshot.testActions, snapshot.operator,
+        )
         history.save(snapshot.state)
     }
 
@@ -75,9 +97,14 @@ class RemoteHabitatRepository(
         telemetryJob?.cancel()
         telemetryJob = scope.launch {
             var backoffMs = 1_000L
+            var reconnecting = false
             while (isActive) {
+                // Sin sesión (arrancó desde lo guardado) o al reconectar (el servidor pudo reiniciarse y olvidarla), se
+                // reabre: el mismo operador reemplaza su token. Si la tomó otro, se sigue mirando sin poder operar.
+                if (reconnecting || token == null) openSession()
+                reconnecting = true
                 try {
-                    telemetry.open(baseUrl).collect {
+                    telemetry.open(baseUrl, token).collect {
                         backoffMs = 1_000L
                         publish(it)
                     }

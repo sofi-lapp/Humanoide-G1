@@ -34,7 +34,6 @@ import ar.habitat.ui.theme.HabitatTheme
 
 @Composable
 fun RobotScannerHero(
-    found: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val cycle = rememberInfiniteTransition(label = "scanner")
@@ -128,8 +127,10 @@ fun RobotScannerHero(
         Box(
             modifier = Modifier
                 .align(Alignment.Center)
-                .offset(y = 28.dp)
-                .size(width = 300.dp, height = 330.dp),
+                .offset(y = 36.dp)
+                // Escala con el alto del hero: con un tamaño fijo, en pantallas bajas pisaba el título
+                .fillMaxHeight(0.62f)
+                .aspectRatio(300f / 330f),
             contentAlignment = Alignment.BottomCenter,
         ) {
             Image(
@@ -137,33 +138,8 @@ fun RobotScannerHero(
                 contentDescription = stringResource(R.string.cd_unitree),
                 contentScale = ContentScale.Fit,
                 alignment = Alignment.BottomCenter,
-                modifier = Modifier.size(310.dp),
+                modifier = Modifier.fillMaxSize(),
             )
-            androidx.compose.animation.AnimatedVisibility(
-                visible = found,
-                enter = scaleIn(
-                    initialScale = 0.3f,
-                    animationSpec = tween(450, easing = FastOutSlowInEasing),
-                ) + fadeIn(tween(450)),
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = (-8).dp, y = 64.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .background(HabitatTheme.colors.accent, CircleShape)
-                        .border(2.dp, HabitatTheme.colors.heroBackground, CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Check,
-                        contentDescription = stringResource(R.string.connect_found),
-                        tint = HabitatTheme.colors.onAccent,
-                        modifier = Modifier.size(22.dp),
-                    )
-                }
-            }
         }
     }
 }

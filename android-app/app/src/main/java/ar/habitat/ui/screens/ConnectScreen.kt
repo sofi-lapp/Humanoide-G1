@@ -11,11 +11,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Dns
+import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Sensors
-import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -24,15 +25,18 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -40,77 +44,33 @@ import ar.habitat.R
 import ar.habitat.ui.components.HabitatButton
 import ar.habitat.ui.components.RobotScannerHero
 import ar.habitat.ui.theme.*
-import kotlinx.coroutines.delay
 
-enum class ConnectPhase {
-    Scanning,
-    Found,
-    Entering,
-}
-
+/**
+ * Pantalla de conexión. Ya no simula un escaneo de 3 s que siempre "encontraba" el robot: el robot se conoce
+ * recién cuando el backend responde. La dirección del servidor es una opción avanzada, colapsada por defecto:
+ * quien opera no debería ver "http://10.0.2.2" como lo primero de la app.
+ */
 @Composable
 fun ConnectScreen(
     onConnect: (serverUrl: String?) -> Unit,
-    initialPhase: ConnectPhase = ConnectPhase.Scanning,
     connecting: Boolean = false,
     error: String = "",
     initialServerUrl: String = "",
+    initiallyShowServer: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
-    var phase by rememberSaveable { mutableStateOf(initialPhase) }
     // La última URL usada llega de DataStore; si todavía no hay ninguna, la del emulador.
     var serverUrl by rememberSaveable(initialServerUrl) { mutableStateOf(initialServerUrl.ifBlank { "http://10.0.2.2:8000" }) }
-    var demoMode by rememberSaveable { mutableStateOf(false) }
-
-    // Si el intento de conexión falló, vuelve a la selección para corregir la dirección.
-    LaunchedEffect(connecting) {
-        if (!connecting && error.isNotBlank() && phase == ConnectPhase.Entering) phase = ConnectPhase.Found
-    }
-
-    LaunchedEffect(phase) {
-        when (phase) {
-            ConnectPhase.Scanning -> {
-                delay(3000L)
-                phase = ConnectPhase.Found
-            }
-            ConnectPhase.Entering -> {
-                delay(600L)
-                onConnect(if (demoMode) null else serverUrl)
-            }
-            ConnectPhase.Found -> Unit
-        }
-    }
-
-    val pulseTransition = rememberInfiniteTransition(label = "scanPulse")
-    val pulseAlpha by pulseTransition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(800, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "pulseAlpha",
-    )
-
-    val progress by animateFloatAsState(
-        targetValue = when (phase) {
-            ConnectPhase.Scanning -> 0.58f
-            ConnectPhase.Found -> 0.86f
-            ConnectPhase.Entering -> 1f
-        },
-        animationSpec = tween(700),
-        label = "scanProgress",
-    )
-
-    val isScanning = phase == ConnectPhase.Scanning
-    val isEntering = phase == ConnectPhase.Entering
+    var showServer by rememberSaveable { mutableStateOf(initiallyShowServer) }
+    // Si la conexión falla, el motivo está junto a la dirección: se despliega sola para poder corregirla.
+    LaunchedEffect(error) { if (error.isNotBlank()) showServer = true }
 
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(HabitatTheme.colors.heroBackground),
     ) {
-        val heroHeight = maxHeight * 0.62f
+        val heroHeight = maxHeight * 0.48f
 
         Column(
             modifier = Modifier
@@ -118,7 +78,6 @@ fun ConnectScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             RobotScannerHero(
-                found = !isScanning,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(heroHeight),
@@ -150,16 +109,14 @@ fun ConnectScreen(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(if (isScanning) HabitatTheme.colors.toggleTrack else HabitatTheme.colors.iconContainerSoft),
+                            .background(HabitatTheme.colors.iconContainerSoft),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
-                            imageVector = if (isScanning) Icons.Outlined.Sensors else Icons.Outlined.CheckCircle,
+                            imageVector = Icons.Outlined.SmartToy,
                             contentDescription = null,
-                            tint = if (isScanning) HabitatTheme.colors.ink else HabitatTheme.colors.iconAccent,
-                            modifier = Modifier
-                                .size(23.dp)
-                                .alpha(if (isScanning) pulseAlpha else 1f),
+                            tint = HabitatTheme.colors.iconAccent,
+                            modifier = Modifier.size(23.dp),
                         )
                     }
                     Column {
@@ -173,11 +130,7 @@ fun ConnectScreen(
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = when (phase) {
-                                ConnectPhase.Scanning -> stringResource(R.string.connect_scanning)
-                                ConnectPhase.Found -> stringResource(R.string.connect_found)
-                                ConnectPhase.Entering -> stringResource(R.string.connect_entering)
-                            },
+                            text = stringResource(if (connecting) R.string.connect_entering else R.string.connect_title),
                             fontSize = 20.sp,
                             lineHeight = 25.sp,
                             fontWeight = FontWeight.ExtraBold,
@@ -185,199 +138,152 @@ fun ConnectScreen(
                             color = HabitatTheme.colors.ink,
                         )
                         Spacer(modifier = Modifier.height(4.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (isScanning) Icons.Outlined.Sensors else Icons.Outlined.Wifi,
-                                contentDescription = null,
-                                tint = HabitatTheme.colors.textMuted,
-                                modifier = Modifier
-                                    .size(13.dp)
-                                    .alpha(if (isScanning) pulseAlpha else 1f),
-                            )
-                            Text(
-                                text = if (isScanning) {
-                                    stringResource(R.string.connect_scanning_sub)
-                                } else {
-                                    stringResource(R.string.connect_robot_name)
-                                },
-                                fontSize = 11.sp,
-                                lineHeight = 14.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = HabitatTheme.colors.textMuted,
-                            )
-                        }
+                        Text(
+                            text = stringResource(R.string.connect_robot_name),
+                            fontSize = 12.sp,
+                            lineHeight = 15.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = HabitatTheme.colors.textMuted,
+                        )
                     }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                Text(
+                    text = stringResource(R.string.connect_body),
+                    fontSize = 13.sp,
+                    lineHeight = 19.sp,
+                    color = HabitatTheme.colors.textMuted,
+                )
+
+                // Un error sin desplegar la configuración igual se ve: el motivo nunca queda escondido.
+                if (error.isNotBlank() && !showServer) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(text = error, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.error)
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(6.dp)
-                        .clip(CircleShape)
-                        .background(HabitatTheme.colors.cardBorder),
+                HabitatButton(
+                    text = stringResource(if (connecting) R.string.connect_cta_loading else R.string.connect_cta),
+                    onClick = { onConnect(serverUrl) },
+                    enabled = !connecting,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                TextButton(
+                    onClick = { onConnect(null) },
+                    enabled = !connecting,
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .fillMaxWidth(progress)
-                            .alpha(if (isScanning) pulseAlpha else 1f)
-                            .clip(CircleShape)
-                            .background(
-                                Brush.horizontalGradient(listOf(HabitatTheme.colors.accentDeep, HabitatTheme.colors.accent)),
-                            ),
-                    )
+                    Text(stringResource(R.string.connect_demo), fontSize = 13.sp, color = HabitatTheme.colors.textMuted)
                 }
 
-                if (isScanning) {
-                    Spacer(modifier = Modifier.height(16.dp))
-                    Text(
-                        text = stringResource(R.string.connect_scanning_hint),
-                        fontSize = 11.sp,
-                        lineHeight = 16.sp,
-                        color = HabitatTheme.colors.textMuted,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else {
-                    Spacer(modifier = Modifier.height(20.dp))
-                    Text(
-                        text = stringResource(R.string.connect_available).uppercase(),
-                        fontSize = 11.sp,
-                        lineHeight = 14.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.54.sp,
-                        color = HabitatTheme.colors.textMuted,
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = serverUrl,
-                        onValueChange = { serverUrl = it },
-                        label = { Text(stringResource(R.string.connect_server_label)) },
-                        singleLine = true,
-                        enabled = !isEntering,
-                        isError = error.isNotBlank(),
-                        supportingText = {
-                            Text(
-                                text = error.ifBlank { stringResource(R.string.connect_server_hint) },
-                                fontSize = 11.sp,
-                                lineHeight = 15.sp,
-                            )
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Surface(
-                        onClick = {
-                            if (!isEntering) {
-                                demoMode = false
-                                phase = ConnectPhase.Entering
-                            }
-                        },
-                        enabled = !isEntering,
-                        shape = RoundedCornerShape(16.dp),
-                        color = HabitatTheme.colors.surfaceContainerLowest,
-                        border = BorderStroke(2.dp, HabitatTheme.colors.primary),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(HabitatTheme.colors.heroSurface)
-                                    .padding(2.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Image(
-                                    painter = painterResource(R.drawable.unitree_full),
-                                    contentDescription = stringResource(R.string.cd_unitree),
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.connect_robot_name),
-                                    fontSize = 14.sp,
-                                    lineHeight = 19.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = HabitatTheme.colors.ink,
-                                )
-                                Text(
-                                    text = stringResource(R.string.connect_card_sub),
-                                    fontSize = 11.sp,
-                                    lineHeight = 15.sp,
-                                    color = HabitatTheme.colors.textMuted,
-                                )
-                            }
-                            Icon(
-                                imageVector = Icons.Outlined.ChevronRight,
-                                contentDescription = null,
-                                tint = HabitatTheme.colors.ink,
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(16.dp))
-                    HabitatButton(
-                        text = if (isEntering) {
-                            stringResource(R.string.connect_cta_loading)
-                        } else {
-                            stringResource(R.string.connect_cta)
-                        },
-                        onClick = {
-                            demoMode = false
-                            phase = ConnectPhase.Entering
-                        },
-                        enabled = !isEntering,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    TextButton(
-                        onClick = {
-                            demoMode = true
-                            phase = ConnectPhase.Entering
-                        },
-                        enabled = !isEntering,
-                        modifier = Modifier.align(Alignment.CenterHorizontally),
-                    ) {
-                        Text(stringResource(R.string.connect_demo), fontSize = 12.sp, color = HabitatTheme.colors.textMuted)
-                    }
-                }
+                Spacer(modifier = Modifier.height(12.dp))
+                ServerSettings(
+                    expanded = showServer,
+                    onToggle = { showServer = !showServer },
+                    serverUrl = serverUrl,
+                    onServerUrlChange = { serverUrl = it },
+                    error = error,
+                    enabled = !connecting,
+                )
             }
         }
     }
 }
 
-@Preview(name = "Buscando robot", showBackground = true)
+/** Configuración avanzada: la dirección del backend. Colapsada muestra la dirección actual en una línea. */
 @Composable
-private fun ConnectScanningPreview() {
-    HabitatTheme {
-        ConnectScreen(onConnect = { _ -> }, initialPhase = ConnectPhase.Scanning)
+private fun ServerSettings(
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    serverUrl: String,
+    onServerUrlChange: (String) -> Unit,
+    error: String,
+    enabled: Boolean,
+) {
+    val expandedLabel = stringResource(R.string.cd_expanded)
+    val collapsedLabel = stringResource(R.string.cd_collapsed)
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = HabitatTheme.colors.surfaceContainerLowest,
+        border = BorderStroke(1.dp, HabitatTheme.colors.cardBorder),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button, onClick = onToggle)
+                    .semantics { stateDescription = if (expanded) expandedLabel else collapsedLabel }
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .defaultMinSize(minHeight = 24.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(Icons.Outlined.Dns, contentDescription = null, tint = HabitatTheme.colors.textMuted, modifier = Modifier.size(20.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.connect_server_section),
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = HabitatTheme.colors.ink,
+                    )
+                    if (!expanded) {
+                        Text(text = serverUrl, fontSize = 12.sp, color = HabitatTheme.colors.textMuted, maxLines = 1)
+                    }
+                }
+                Icon(
+                    imageVector = Icons.Outlined.ExpandMore,
+                    contentDescription = null,
+                    tint = HabitatTheme.colors.textMuted,
+                    modifier = Modifier.rotate(if (expanded) 180f else 0f),
+                )
+            }
+            AnimatedVisibility(visible = expanded) {
+                OutlinedTextField(
+                    value = serverUrl,
+                    onValueChange = onServerUrlChange,
+                    label = { Text(stringResource(R.string.connect_server_label)) },
+                    singleLine = true,
+                    enabled = enabled,
+                    isError = error.isNotBlank(),
+                    supportingText = {
+                        Text(
+                            text = error.ifBlank { stringResource(R.string.connect_server_hint) },
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                )
+            }
+        }
     }
 }
 
-@Preview(name = "Robot encontrado", showBackground = true)
+@Preview(name = "Conectar", showBackground = true)
 @Composable
-private fun ConnectFoundPreview() {
+private fun ConnectPreview() {
     HabitatTheme {
-        ConnectScreen(onConnect = { _ -> }, initialPhase = ConnectPhase.Found)
+        ConnectScreen(onConnect = { _ -> })
+    }
+}
+
+@Preview(name = "Conectar · error", showBackground = true)
+@Composable
+private fun ConnectErrorPreview() {
+    HabitatTheme {
+        ConnectScreen(onConnect = { _ -> }, error = "No se pudo conectar con http://10.0.2.2:8000. Connection refused")
     }
 }
 
 // Modo oscuro: verifica que la hoja inferior y el texto sigan la paleta oscura
-@Preview(name = "Robot encontrado · oscuro", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Preview(name = "Conectar · oscuro", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
 @Composable
-private fun ConnectFoundDarkPreview() {
+private fun ConnectDarkPreview() {
     HabitatTheme {
-        ConnectScreen(onConnect = { _ -> }, initialPhase = ConnectPhase.Found)
+        ConnectScreen(onConnect = { _ -> }, initiallyShowServer = true)
     }
 }

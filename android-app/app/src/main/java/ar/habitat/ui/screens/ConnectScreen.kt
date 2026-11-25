@@ -15,6 +15,8 @@ import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.SmartToy
+import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -41,6 +43,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ar.habitat.R
+import ar.habitat.data.remote.DiscoveredRobot
 import ar.habitat.ui.components.HabitatButton
 import ar.habitat.ui.components.RobotScannerHero
 import ar.habitat.ui.theme.*
@@ -57,6 +60,8 @@ fun ConnectScreen(
     error: String = "",
     initialServerUrl: String = "",
     initiallyShowServer: Boolean = false,
+    discoveredRobots: List<DiscoveredRobot> = emptyList(),
+    discovering: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     // La última URL usada llega de DataStore; si todavía no hay ninguna, la del emulador.
@@ -156,6 +161,14 @@ fun ConnectScreen(
                     color = HabitatTheme.colors.textMuted,
                 )
 
+                Spacer(modifier = Modifier.height(16.dp))
+                DiscoveredRobots(
+                    robots = discoveredRobots,
+                    discovering = discovering,
+                    enabled = !connecting,
+                    onConnect = { onConnect(it.url) },
+                )
+
                 // Un error sin desplegar la configuración igual se ve: el motivo nunca queda escondido.
                 if (error.isNotBlank() && !showServer) {
                     Spacer(modifier = Modifier.height(12.dp))
@@ -165,7 +178,8 @@ fun ConnectScreen(
                 Spacer(modifier = Modifier.height(20.dp))
                 HabitatButton(
                     text = stringResource(if (connecting) R.string.connect_cta_loading else R.string.connect_cta),
-                    onClick = { onConnect(serverUrl) },
+                    // Si hay un robot en la red, ese; si no, la dirección configurada abajo.
+                    onClick = { onConnect(discoveredRobots.firstOrNull()?.url ?: serverUrl) },
                     enabled = !connecting,
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -188,6 +202,59 @@ fun ConnectScreen(
                 )
             }
         }
+    }
+}
+
+/** Robots que se anunciaron en la red (mDNS). Mientras busca lo dice; si no encuentra, sugiere la dirección manual. */
+@Composable
+private fun DiscoveredRobots(
+    robots: List<DiscoveredRobot>,
+    discovering: Boolean,
+    enabled: Boolean,
+    onConnect: (DiscoveredRobot) -> Unit,
+) {
+    when {
+        robots.isNotEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = stringResource(R.string.connect_found_in_network).uppercase(),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.ExtraBold,
+                letterSpacing = 1.54.sp,
+                color = HabitatTheme.colors.textMuted,
+            )
+            robots.forEach { robot ->
+                Surface(
+                    onClick = { onConnect(robot) },
+                    enabled = enabled,
+                    shape = RoundedCornerShape(16.dp),
+                    color = HabitatTheme.colors.surfaceContainerLowest,
+                    border = BorderStroke(2.dp, HabitatTheme.colors.primary),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(Icons.Outlined.Wifi, contentDescription = null, tint = HabitatTheme.colors.iconAccent)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(robot.name, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = HabitatTheme.colors.ink)
+                            Text(
+                                text = listOf(robot.robot, robot.url.removePrefix("http://")).filter { it.isNotBlank() }.joinToString(" · "),
+                                fontSize = 12.sp,
+                                color = HabitatTheme.colors.textMuted,
+                            )
+                        }
+                        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = HabitatTheme.colors.ink)
+                    }
+                }
+            }
+        }
+        discovering -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = HabitatTheme.colors.iconAccent)
+            Text(stringResource(R.string.connect_searching), fontSize = 13.sp, color = HabitatTheme.colors.textMuted)
+        }
+        else -> Text(stringResource(R.string.connect_none_found), fontSize = 13.sp, lineHeight = 18.sp, color = HabitatTheme.colors.textMuted)
     }
 }
 
@@ -268,6 +335,17 @@ private fun ServerSettings(
 private fun ConnectPreview() {
     HabitatTheme {
         ConnectScreen(onConnect = { _ -> })
+    }
+}
+
+@Preview(name = "Conectar · robot en la red", showBackground = true)
+@Composable
+private fun ConnectFoundPreview() {
+    HabitatTheme {
+        ConnectScreen(
+            onConnect = { _ -> },
+            discoveredRobots = listOf(DiscoveredRobot("Habitat · notebook", "http://192.168.0.15:8000", "mujoco:depto_2_ambientes")),
+        )
     }
 }
 

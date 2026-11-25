@@ -130,4 +130,7 @@
     <string name="connect_server_section">Servidor del backend</string>
     <string name="cd_expanded">desplegado</string>
     <string name="cd_collapsed">colapsado</string>
+    <string name="connect_found_in_network">Robots en la red</string>
+    <string name="connect_searching">Buscando robots en la red Wi-Fi…</string>
+    <string name="connect_none_found">No se encontró ningún robot en esta red. Revisá que el teléfono esté en el mismo Wi-Fi que el robot, o escribí la dirección del servidor abajo (en el emulador, siempre).</string>
 </resources>

@@ -61,6 +61,8 @@ fun HabitatApp(viewModel: HabitatViewModel) {
             connecting = state.connecting,
             error = state.connectError,
             initialServerUrl = state.savedServerUrl,
+            discoveredRobots = state.discoveredRobots,
+            discovering = state.discovering,
         )
         return
     }

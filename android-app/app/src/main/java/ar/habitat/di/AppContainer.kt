@@ -5,6 +5,8 @@ import ar.habitat.data.local.DataStoreSettings
 import ar.habitat.data.local.HabitatDatabase
 import ar.habitat.data.local.RoomHabitatCache
 import ar.habitat.data.remote.HabitatNetwork
+import ar.habitat.data.remote.NsdRobotDiscovery
+import ar.habitat.data.remote.RobotDiscovery
 import ar.habitat.data.repository.DemoHabitatRepository
 import ar.habitat.data.repository.HabitatRepository
 import ar.habitat.data.repository.RemoteHabitatRepository
@@ -24,6 +26,7 @@ class AppContainer(context: Context) : RepositoryFactory {
     private val remoteDb by lazy { HabitatDatabase.open(context, "habitat-remote-cache.db") }
 
     val settings: SettingsStore = DataStoreSettings(context.applicationContext)
+    val discovery: RobotDiscovery = NsdRobotDiscovery(context)
 
     override fun demo(): HabitatRepository =
         DemoHabitatRepository(RoomHabitatCache(demoDb.dao(), "demo"), newScope())

@@ -10,7 +10,9 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import ar.habitat.HabitatApplication
 import ar.habitat.data.MockData
+import ar.habitat.data.remote.DiscoveredRobot
 import ar.habitat.data.remote.HabitatNetwork
+import ar.habitat.data.remote.RobotDiscovery
 import ar.habitat.data.repository.DataSource
 import ar.habitat.data.repository.HabitatRepository
 import ar.habitat.data.repository.RepoSnapshot
@@ -65,6 +67,10 @@ data class HabitatUiState(
     val dataSource: DataSource = DataSource.Live,
     /** Orden o acción que no llegó; se muestra hasta que el operador la descarta. */
     val actionError: String? = null,
+    /** Backends encontrados en la red local (mDNS) mientras se está en la pantalla de conexión. */
+    val discoveredRobots: List<DiscoveredRobot> = emptyList(),
+    /** Todavía buscando; pasado el tiempo de espera sin resultados, la pantalla lo dice y ofrece la dirección manual. */
+    val discovering: Boolean = false,
     /** Si el backend acepta las acciones del «Simulador de pruebas»; si no, el panel no se muestra. */
     val testActionsEnabled: Boolean = true,
     /** Última URL de backend usada, recordada entre sesiones. */
@@ -200,6 +206,7 @@ class HabitatViewModel(
     private val saved: SavedStateHandle,
     private val repositories: RepositoryFactory,
     private val settings: SettingsStore,
+    private val discovery: RobotDiscovery,
     /** Cada cuánto avanza el reloj de la interfaz; 0 lo apaga (los tests manejan el tiempo a mano). */
     private val uiClockMs: Long = 500L,
     private val clock: () -> Long = System::currentTimeMillis,
@@ -218,6 +225,7 @@ class HabitatViewModel(
 
     private var repository: HabitatRepository? = null
     private var snapshotsJob: Job? = null
+    private var discoveryJob: Job? = null
 
     /** Diferencia entre el reloj del servidor y el del teléfono: la antigüedad del dato se mide con el del servidor. */
     private var clockOffsetMs: Long = 0L
@@ -237,9 +245,24 @@ class HabitatViewModel(
         }
         viewModelScope.launch { settings.serverUrl.collect { url -> _uiState.update { it.copy(savedServerUrl = url) } } }
         when (val mode = saved.get<String>(KEY_MODE).orEmpty()) {
-            "" -> Unit
+            "" -> startDiscovery()
             MODE_DEMO -> open(null, restoring = true)
             else -> open(mode, restoring = true)
+        }
+    }
+
+    /** Busca robots en la red mientras se está en la pantalla de conexión; al conectar se deja de buscar. */
+    private fun startDiscovery() {
+        discoveryJob?.cancel()
+        _uiState.update { it.copy(discovering = true, discoveredRobots = emptyList()) }
+        discoveryJob = viewModelScope.launch {
+            launch {
+                delay(DISCOVERY_TIMEOUT_MS)
+                _uiState.update { it.copy(discovering = false) }
+            }
+            discovery.discover().collect { robots ->
+                _uiState.update { it.copy(discoveredRobots = robots, discovering = it.discovering && robots.isEmpty()) }
+            }
         }
     }
 
@@ -316,6 +339,7 @@ class HabitatViewModel(
             }
             repository?.close()
             repository = repo
+            discoveryJob?.cancel()
             saved[KEY_MODE] = url ?: MODE_DEMO
             if (url != null) settings.saveServerUrl(url)
             snapshotsJob?.cancel()
@@ -349,6 +373,7 @@ class HabitatViewModel(
                 checkItems = List(MockData.prechecks.size) { false },
             )
         }
+        startDiscovery()
     }
 
     fun navigate(screen: Screen) {
@@ -548,11 +573,12 @@ class HabitatViewModel(
         private const val KEY_PROPERTY = "selected_property"
         private const val KEY_MISSION_VIEW = "mission_view"
         private const val MODE_DEMO = "demo"
+        const val DISCOVERY_TIMEOUT_MS = 6_000L
 
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as HabitatApplication).container
-                HabitatViewModel(createSavedStateHandle(), container, container.settings)
+                HabitatViewModel(createSavedStateHandle(), container, container.settings, container.discovery)
             }
         }
 

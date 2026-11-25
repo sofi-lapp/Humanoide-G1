@@ -127,6 +127,17 @@ class HabitatViewModelTest {
         assertEquals(null, factory.lastRemoteUrl) // ni siquiera se intentó crear el cliente de red
     }
 
+    @Test fun `el checklist refleja lo que tiene el backend`() = runTest(dispatcher) {
+        factory.remote.checks = true // el servidor ya tenía las comprobaciones hechas (reconexión o proceso nuevo)
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        assertTrue(vm.uiState.value.checkItems.all { it })
+
+        factory.remote.pushChecks(false) // el servidor las reinició (terminó la inspección)
+        runCurrent()
+        assertTrue(vm.uiState.value.checkItems.none { it })
+    }
+
     @Test fun `el motivo del servidor no queda con doble punto`() {
         val msg = HabitatViewModel.describeFailure(DomainAction.SimulateFall, IllegalStateException("HTTP 403: deshabilitadas."))
         assertTrue(msg, !msg.contains(".."))
@@ -174,11 +185,15 @@ class FakeRepository : HabitatRepository {
     var failNext: String? = null
     var available: List<String>? = null
     var testActions = true
+    var checks = false
+    fun pushChecks(value: Boolean) {
+        flow.value = flow.value!!.let { it.copy(state = it.state.copy(checks = value)) }
+    }
     val sent = mutableListOf<DomainAction>()
 
     override suspend fun start(): Result<DataSource> {
         startError?.let { return Result.failure(IllegalStateException(it)) }
-        flow.value = RepoSnapshot(MockData.createDemoState(1_000L).copy(availableRooms = available), 1_000L, source, testActions = testActions)
+        flow.value = RepoSnapshot(MockData.createDemoState(1_000L).copy(availableRooms = available, checks = checks), 1_000L, source, testActions = testActions)
         return Result.success(source)
     }
 

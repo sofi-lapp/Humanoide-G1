@@ -139,7 +139,8 @@ def disabled_reason(state: DomainState, command: Command, now_ms: int, args: Opt
         if command == Command.C06:
             return "Sin garantía de detención: sin enlace reciente. Acudir al lugar y utilizar medios físicos."
         return "Requiere enlace y telemetría reciente."
-    if any(o.command != Command.C07 and o.status == OrderStatus.Pending for o in state.orders):
+    # La detención nunca espera a otra orden: es la salida ante un riesgo (material de robótica: detener siempre).
+    if command != Command.C06 and any(o.command != Command.C07 and o.status == OrderStatus.Pending for o in state.orders):
         return "Otra orden remota está pendiente de respuesta."
     if command in (Command.C04, Command.C05, Command.C06) and not args.confirmed:
         return "Requiere confirmación explícita antes del envío."
@@ -185,6 +186,21 @@ def disabled_reason(state: DomainState, command: Command, now_ms: int, args: Opt
         return "No disponible durante el regreso."
     if command == Command.C05 and not state.return_possible:
         return "Trayecto de regreso no disponible."
+    return ""
+
+
+def rejection_reason(state: DomainState, action: Any, now_ms: int) -> str:
+    """Por qué el dominio ignoraría esta intención ("" si la acepta). El servidor lo devuelve como error explícito:
+    responder 200 a algo que no se ejecutó hacía que la app lo diera por hecho."""
+    busy = active_mission(state) is not None or any(o.status == OrderStatus.Pending for o in state.orders)
+    if isinstance(action, SendCommand):
+        return disabled_reason(state, action.command, now_ms, action.args)
+    if isinstance(action, SaveProperty):
+        if busy:
+            return "No se pueden editar propiedades durante una inspección o con una orden pendiente."
+        return validate_property(action.property)
+    if isinstance(action, SetScenario) and busy:
+        return "El escenario se elige antes de iniciar la inspección."
     return ""
 
 

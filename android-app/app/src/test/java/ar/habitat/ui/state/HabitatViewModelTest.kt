@@ -1,6 +1,7 @@
 package ar.habitat.ui.state
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.viewModelScope
 import ar.habitat.data.MockData
 import ar.habitat.data.repository.DataSource
 import ar.habitat.data.repository.HabitatRepository
@@ -11,11 +12,15 @@ import ar.habitat.domain.DomainAction
 import ar.habitat.model.Command
 import ar.habitat.model.CommandArgs
 import ar.habitat.model.Screen
+import ar.habitat.model.TelemetryFreshness
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -69,6 +74,27 @@ class HabitatViewModelTest {
         val vm = vm()
         vm.connect("http://robot:8000"); runCurrent()
         assertEquals(false, vm.uiState.value.testActionsEnabled)
+    }
+
+    @Test fun `el reloj no publica estados nuevos si nada visible cambio`() = runTest(dispatcher) {
+        val base = 1_000L // el estado falso tiene lastUpdateMs = 1000: dato recién llegado
+        val vm = HabitatViewModel(SavedStateHandle(), factory, settings, uiClockMs = 500, clock = { base + testScheduler.currentTime })
+        vm.connect("http://robot:8000"); runCurrent()
+        val emitted = mutableListOf<HabitatUiState>()
+        val job = launch { vm.uiState.collect { emitted += it } }
+        try {
+            runCurrent(); emitted.clear()
+
+            advanceTimeBy(900); runCurrent()   // < 1 s: sigue «hace menos de 1 s», sin estados nuevos
+            assertEquals(emitted.map { it.clockView }.toString(), 0, emitted.size)
+
+            advanceTimeBy(2_500); runCurrent() // pasa los 3 s: cambia a «datos antiguos» y eso sí se publica
+            assertTrue(emitted.isNotEmpty())
+            assertEquals(TelemetryFreshness.Stale, emitted.last().freshness)
+        } finally {
+            job.cancel()
+            vm.viewModelScope.cancel() // el reloj es un bucle infinito: sin esto runTest espera para siempre
+        }
     }
 
     @Test fun `el motivo del servidor no queda con doble punto`() {

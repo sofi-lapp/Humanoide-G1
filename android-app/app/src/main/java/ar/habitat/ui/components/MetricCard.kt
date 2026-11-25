@@ -32,20 +32,20 @@ fun MetricCard(
     tone: MetricTone = MetricTone.Normal,
 ) {
     val borderColor = when (tone) {
-        MetricTone.Warning -> Color(0xFFF3D88A)
-        MetricTone.Error -> Color(0xFFF0B5AF)
-        MetricTone.Normal -> CardBorder
+        MetricTone.Warning -> HabitatTheme.colors.warningBorderSoft
+        MetricTone.Error -> HabitatTheme.colors.errorBorderSoft
+        MetricTone.Normal -> HabitatTheme.colors.cardBorder
     }
     val valueColor = when (tone) {
-        MetricTone.Warning -> WarningAccent
-        MetricTone.Error -> ErrorIconText
-        MetricTone.Normal -> DarkInk
+        MetricTone.Warning -> HabitatTheme.colors.warningAccent
+        MetricTone.Error -> HabitatTheme.colors.errorIcon
+        MetricTone.Normal -> HabitatTheme.colors.ink
     }
 
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
+        color = HabitatTheme.colors.surfaceContainerLowest,
         border = BorderStroke(1.dp, borderColor),
         shadowElevation = 1.dp,
     ) {
@@ -57,7 +57,7 @@ fun MetricCard(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = SlateMuted,
+                    tint = HabitatTheme.colors.textMuted,
                     modifier = Modifier.size(13.dp),
                 )
                 Text(
@@ -66,7 +66,7 @@ fun MetricCard(
                     lineHeight = 13.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 0.8.sp,
-                    color = SlateMuted,
+                    color = HabitatTheme.colors.textMuted,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )

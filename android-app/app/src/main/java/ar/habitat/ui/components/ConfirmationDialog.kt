@@ -55,7 +55,7 @@ fun ConfirmationDialog(
                     .fillMaxWidth()
                     .widthIn(max = 384.dp),
                 shape = RoundedCornerShape(28.dp),
-                color = MdSurface,
+                color = HabitatTheme.colors.surface,
                 shadowElevation = 12.dp,
             ) {
                 Column(
@@ -68,20 +68,20 @@ fun ConfirmationDialog(
                         fontSize = 20.sp,
                         lineHeight = 25.sp,
                         fontWeight = FontWeight.ExtraBold,
-                        color = MdOnSurface,
+                        color = HabitatTheme.colors.onSurface,
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = description,
                         fontSize = 14.sp,
                         lineHeight = 20.sp,
-                        color = SlateSubtle,
+                        color = HabitatTheme.colors.textSubtle,
                     )
                     if (command == Command.C01 && property != null) {
                         Spacer(modifier = Modifier.height(16.dp))
                         Surface(
                             shape = RoundedCornerShape(16.dp),
-                            color = Color.White,
+                            color = HabitatTheme.colors.surfaceContainerLowest,
                         ) {
                             Column(
                                 modifier = Modifier
@@ -104,7 +104,7 @@ fun ConfirmationDialog(
                         Spacer(modifier = Modifier.height(16.dp))
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = WarningCardBg,
+                            color = HabitatTheme.colors.warningCard,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable { onPresenceChange(!presenceChecked) },
@@ -116,13 +116,13 @@ fun ConfirmationDialog(
                                 Checkbox(
                                     checked = presenceChecked,
                                     onCheckedChange = onPresenceChange,
-                                    colors = CheckboxDefaults.colors(checkedColor = MdPrimary),
+                                    colors = CheckboxDefaults.colors(checkedColor = HabitatTheme.colors.primary),
                                 )
                                 Text(
                                     text = stringResource(R.string.dialog_c07_presence),
                                     fontSize = 12.sp,
                                     lineHeight = 16.sp,
-                                    color = MdOnSurface,
+                                    color = HabitatTheme.colors.onSurface,
                                 )
                             }
                         }
@@ -159,7 +159,7 @@ private fun SummaryRow(label: String, value: String) {
             text = label,
             fontSize = 12.sp,
             lineHeight = 16.sp,
-            color = SlateMuted,
+            color = HabitatTheme.colors.textMuted,
             modifier = Modifier.weight(1f),
         )
         Spacer(modifier = Modifier.width(12.dp))
@@ -168,7 +168,7 @@ private fun SummaryRow(label: String, value: String) {
             fontSize = 12.sp,
             lineHeight = 16.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = MdOnSurface,
+            color = HabitatTheme.colors.onSurface,
             textAlign = TextAlign.End,
             modifier = Modifier.weight(1.3f),
         )

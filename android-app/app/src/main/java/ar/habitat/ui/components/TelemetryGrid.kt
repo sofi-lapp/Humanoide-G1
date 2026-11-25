@@ -84,8 +84,8 @@ fun TelemetryGrid(uiState: HabitatUiState, modifier: Modifier = Modifier) {
     )
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, CardBorder),
+        color = HabitatTheme.colors.surfaceContainerLowest,
+        border = BorderStroke(1.dp, HabitatTheme.colors.cardBorder),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
@@ -115,7 +115,7 @@ private fun TelemetryCell(label: String, value: String, modifier: Modifier = Mod
             lineHeight = 15.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 0.6.sp,
-            color = SlateMuted,
+            color = HabitatTheme.colors.textMuted,
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
@@ -123,7 +123,7 @@ private fun TelemetryCell(label: String, value: String, modifier: Modifier = Mod
             fontSize = 14.sp,
             lineHeight = 18.sp,
             fontWeight = FontWeight.ExtraBold,
-            color = MdOnSurface,
+            color = HabitatTheme.colors.onSurface,
         )
     }
 }

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Igual a LightHabitatColors.surface -->
+    <color name="habitat_window_background">#FFF7F9FB</color>
+</resources>

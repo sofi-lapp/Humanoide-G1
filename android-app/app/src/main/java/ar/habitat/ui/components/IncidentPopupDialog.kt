@@ -47,10 +47,10 @@ fun IncidentPopupDialog(
     onViewAlert: () -> Unit,
 ) {
     val isCritical = alert.severity == AlertSeverity.Critical
-    val stripeColor = if (isCritical) ErrorStripe else WarningBannerBorder
-    val iconBoxBg = if (isCritical) ErrorIncident else WarningBannerBorder
-    val iconTint = if (isCritical) Color.White else Color(0xFF3A2800)
-    val labelColor = if (isCritical) ErrorPopupLabel else WarningBannerBorder
+    val stripeColor = if (isCritical) HabitatTheme.colors.errorStripe else HabitatTheme.colors.warning
+    val iconBoxBg = if (isCritical) HabitatTheme.colors.critical else HabitatTheme.colors.warning
+    val iconTint = if (isCritical) HabitatTheme.colors.onCritical else HabitatTheme.colors.onWarning
+    val labelColor = if (isCritical) HabitatTheme.colors.errorPopupLabel else HabitatTheme.colors.warning
     val haptics = LocalHapticFeedback.current
 
     // Alarma crítica: realimentación redundante (vibración + tono corto) además de lo visual
@@ -88,8 +88,8 @@ fun IncidentPopupDialog(
                     .fillMaxWidth()
                     .widthIn(max = 420.dp),
                 shape = RoundedCornerShape(26.dp),
-                color = PopupBg,
-                border = BorderStroke(1.dp, Color(0xFF5E676C)),
+                color = HabitatTheme.colors.popupSurface,
+                border = BorderStroke(1.dp, HabitatTheme.colors.popupOutline),
                 shadowElevation = 14.dp,
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
@@ -146,13 +146,13 @@ fun IncidentPopupDialog(
                                             modifier = Modifier
                                                 .size(32.dp)
                                                 .clip(CircleShape)
-                                                .background(Color.White.copy(alpha = 0.10f)),
+                                                .background(HabitatTheme.colors.onHero.copy(alpha = 0.10f)),
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.Close,
                                                 contentDescription = stringResource(R.string.cd_close),
-                                                tint = Color.White,
+                                                tint = HabitatTheme.colors.onHero,
                                                 modifier = Modifier.size(16.dp),
                                             )
                                         }
@@ -164,13 +164,13 @@ fun IncidentPopupDialog(
                                     fontSize = 20.sp,
                                     lineHeight = 25.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = Color.White,
+                                    color = HabitatTheme.colors.onHero,
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = alert.severity.label,
                                     fontSize = 12.sp,
-                                    color = Color.White.copy(alpha = 0.55f),
+                                    color = HabitatTheme.colors.onHero.copy(alpha = 0.55f),
                                 )
                             }
                         }
@@ -179,7 +179,7 @@ fun IncidentPopupDialog(
                             text = stringResource(R.string.alerts_popup_body),
                             fontSize = 14.sp,
                             lineHeight = 22.sp,
-                            color = Color.White.copy(alpha = 0.75f),
+                            color = HabitatTheme.colors.onHero.copy(alpha = 0.75f),
                         )
                         Spacer(modifier = Modifier.height(16.dp))
                         Row(
@@ -192,9 +192,9 @@ fun IncidentPopupDialog(
                                     .weight(1f)
                                     .defaultMinSize(minHeight = 44.dp),
                                 shape = RoundedCornerShape(16.dp),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.15f)),
+                                border = BorderStroke(1.dp, HabitatTheme.colors.onHero.copy(alpha = 0.15f)),
                                 colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = Color.White.copy(alpha = 0.75f),
+                                    contentColor = HabitatTheme.colors.onHero.copy(alpha = 0.75f),
                                 ),
                             ) {
                                 Text(

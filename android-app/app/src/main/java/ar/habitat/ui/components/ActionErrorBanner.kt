@@ -28,12 +28,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ar.habitat.R
-import ar.habitat.ui.theme.ErrorBannerBorder
-import ar.habitat.ui.theme.ErrorBannerText
-import ar.habitat.ui.theme.ErrorPillBg
-import ar.habitat.ui.theme.WarningBannerBg
-import ar.habitat.ui.theme.WarningBannerBorder
-import ar.habitat.ui.theme.WarningTextDark
+import ar.habitat.ui.theme.HabitatTheme
 
 /** Una orden que no llegó al robot. Queda visible hasta que el operador la descarta y se anuncia al lector de pantalla. */
 @Composable
@@ -43,16 +38,16 @@ fun ActionErrorBanner(message: String, onDismiss: () -> Unit, modifier: Modifier
             .fillMaxWidth()
             .semantics { liveRegion = LiveRegionMode.Assertive },
         shape = RoundedCornerShape(16.dp),
-        color = ErrorPillBg,
-        border = BorderStroke(1.dp, ErrorBannerBorder),
+        color = HabitatTheme.colors.errorContainer,
+        border = BorderStroke(1.dp, HabitatTheme.colors.errorBannerBorder),
         shadowElevation = 6.dp,
     ) {
         Row(modifier = Modifier.padding(start = 14.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.GppMaybe, contentDescription = null, tint = ErrorBannerText, modifier = Modifier.size(22.dp))
+            Icon(Icons.Outlined.GppMaybe, contentDescription = null, tint = HabitatTheme.colors.onErrorBanner, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(10.dp))
-            Text(message, color = ErrorBannerText, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
+            Text(message, color = HabitatTheme.colors.onErrorBanner, fontSize = 14.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
             IconButton(onClick = onDismiss) { // 48 dp de área táctil
-                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cd_dismiss_error), tint = ErrorBannerText)
+                Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.cd_dismiss_error), tint = HabitatTheme.colors.onErrorBanner)
             }
         }
     }
@@ -64,13 +59,13 @@ fun OfflineCacheBanner(modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = WarningBannerBg,
-        border = BorderStroke(1.dp, WarningBannerBorder),
+        color = HabitatTheme.colors.warningBanner,
+        border = BorderStroke(1.dp, HabitatTheme.colors.warning),
     ) {
         Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = WarningTextDark, modifier = Modifier.size(22.dp))
+            Icon(Icons.Outlined.CloudOff, contentDescription = null, tint = HabitatTheme.colors.onWarningBanner, modifier = Modifier.size(22.dp))
             Spacer(Modifier.width(10.dp))
-            Text(stringResource(R.string.offline_cache_banner), color = WarningTextDark, fontSize = 14.sp)
+            Text(stringResource(R.string.offline_cache_banner), color = HabitatTheme.colors.onWarningBanner, fontSize = 14.sp)
         }
     }
 }

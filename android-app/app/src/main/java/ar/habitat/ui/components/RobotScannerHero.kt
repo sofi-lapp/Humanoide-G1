@@ -30,10 +30,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ar.habitat.R
-import ar.habitat.ui.theme.DarkInk
-import ar.habitat.ui.theme.DeepNight
-import ar.habitat.ui.theme.DeepNightBottom
-import ar.habitat.ui.theme.SteelAccent
+import ar.habitat.ui.theme.HabitatTheme
 
 @Composable
 fun RobotScannerHero(
@@ -49,9 +46,11 @@ fun RobotScannerHero(
     )
     val easeOut = remember { CubicBezierEasing(0f, 0f, 0.58f, 1f) }
 
+    // El Canvas dibuja fuera de la composición: el color del tema se lee antes
+    val accent = HabitatTheme.colors.accent
     Box(
         modifier = modifier.background(
-            Brush.verticalGradient(listOf(DarkInk, DeepNightBottom)),
+            Brush.verticalGradient(listOf(HabitatTheme.colors.heroSurface, HabitatTheme.colors.heroBackgroundBottom)),
         ),
     ) {
         Canvas(modifier = Modifier.matchParentSize()) {
@@ -63,7 +62,7 @@ fun RobotScannerHero(
             // Radial ambient glow matching ConnectScreen
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(SteelAccent.copy(alpha = 0.16f), Color.Transparent),
+                    colors = listOf(accent.copy(alpha = 0.16f), Color.Transparent),
                     center = glowCenter,
                     radius = size.minDimension * 0.45f,
                 ),
@@ -73,7 +72,7 @@ fun RobotScannerHero(
             // Inner soft blur circle (h-36 w-36 bg-[#6D91A3]/10)
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(SteelAccent.copy(alpha = 0.14f), Color.Transparent),
+                    colors = listOf(accent.copy(alpha = 0.14f), Color.Transparent),
                     center = center,
                     radius = innerGlowRadius * 1.4f,
                 ),
@@ -82,7 +81,7 @@ fun RobotScannerHero(
             )
             // Fixed outer ring (h-64 w-64 border-[#6D91A3]/20)
             drawCircle(
-                color = SteelAccent.copy(alpha = 0.20f),
+                color = accent.copy(alpha = 0.20f),
                 radius = outerRadius,
                 center = center,
                 style = Stroke(width = 1.dp.toPx()),
@@ -95,7 +94,7 @@ fun RobotScannerHero(
             }
             val pulseRadius = 104.dp.toPx() * (0.8f + 0.55f * easeOut.transform(time))
             drawCircle(
-                color = SteelAccent.copy(alpha = 0.45f * pulseAlpha),
+                color = accent.copy(alpha = 0.45f * pulseAlpha),
                 radius = pulseRadius,
                 center = center,
                 style = Stroke(width = 1.2.dp.toPx()),
@@ -114,11 +113,11 @@ fun RobotScannerHero(
             Box(
                 modifier = Modifier
                     .size(8.dp)
-                    .background(SteelAccent, CircleShape),
+                    .background(HabitatTheme.colors.accent, CircleShape),
             )
             Text(
                 text = stringResource(R.string.brand_header),
-                color = Color.White.copy(alpha = 0.7f),
+                color = HabitatTheme.colors.onHero.copy(alpha = 0.7f),
                 fontWeight = FontWeight.ExtraBold,
                 fontSize = 12.sp,
                 letterSpacing = 2.16.sp,
@@ -153,14 +152,14 @@ fun RobotScannerHero(
                 Box(
                     modifier = Modifier
                         .size(44.dp)
-                        .background(SteelAccent, CircleShape)
-                        .border(2.dp, DeepNight, CircleShape),
+                        .background(HabitatTheme.colors.accent, CircleShape)
+                        .border(2.dp, HabitatTheme.colors.heroBackground, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Check,
                         contentDescription = stringResource(R.string.connect_found),
-                        tint = DarkInk,
+                        tint = HabitatTheme.colors.onAccent,
                         modifier = Modifier.size(22.dp),
                     )
                 }

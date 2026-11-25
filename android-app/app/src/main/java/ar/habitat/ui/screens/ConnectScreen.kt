@@ -1,5 +1,6 @@
 package ar.habitat.ui.screens
 
+import android.content.res.Configuration
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -107,7 +108,7 @@ fun ConnectScreen(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
-            .background(DeepNight),
+            .background(HabitatTheme.colors.heroBackground),
     ) {
         val heroHeight = maxHeight * 0.62f
 
@@ -128,7 +129,7 @@ fun ConnectScreen(
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = this@BoxWithConstraints.maxHeight - heroHeight)
                     .clip(RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp))
-                    .background(ConnectSheetBg)
+                    .background(HabitatTheme.colors.connectSheet)
                     .navigationBarsPadding()
                     .padding(horizontal = 20.dp, vertical = 24.dp),
             ) {
@@ -137,7 +138,7 @@ fun ConnectScreen(
                         .align(Alignment.CenterHorizontally)
                         .size(width = 48.dp, height = 6.dp)
                         .clip(CircleShape)
-                        .background(HandleGray),
+                        .background(HabitatTheme.colors.dragHandle),
                 )
                 Spacer(modifier = Modifier.height(20.dp))
 
@@ -149,13 +150,13 @@ fun ConnectScreen(
                         modifier = Modifier
                             .size(48.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(if (isScanning) ToggleTrackBg else IconBoxSoft),
+                            .background(if (isScanning) HabitatTheme.colors.toggleTrack else HabitatTheme.colors.iconContainerSoft),
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
                             imageVector = if (isScanning) Icons.Outlined.Sensors else Icons.Outlined.CheckCircle,
                             contentDescription = null,
-                            tint = if (isScanning) DarkInk else Color(0xFF315B70),
+                            tint = if (isScanning) HabitatTheme.colors.ink else HabitatTheme.colors.iconAccent,
                             modifier = Modifier
                                 .size(23.dp)
                                 .alpha(if (isScanning) pulseAlpha else 1f),
@@ -168,7 +169,7 @@ fun ConnectScreen(
                             lineHeight = 14.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = 1.54.sp,
-                            color = SlateMuted,
+                            color = HabitatTheme.colors.textMuted,
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
@@ -181,7 +182,7 @@ fun ConnectScreen(
                             lineHeight = 25.sp,
                             fontWeight = FontWeight.ExtraBold,
                             letterSpacing = (-0.7).sp,
-                            color = DarkInk,
+                            color = HabitatTheme.colors.ink,
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Row(
@@ -191,7 +192,7 @@ fun ConnectScreen(
                             Icon(
                                 imageVector = if (isScanning) Icons.Outlined.Sensors else Icons.Outlined.Wifi,
                                 contentDescription = null,
-                                tint = SlateMuted,
+                                tint = HabitatTheme.colors.textMuted,
                                 modifier = Modifier
                                     .size(13.dp)
                                     .alpha(if (isScanning) pulseAlpha else 1f),
@@ -205,7 +206,7 @@ fun ConnectScreen(
                                 fontSize = 11.sp,
                                 lineHeight = 14.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = SlateMuted,
+                                color = HabitatTheme.colors.textMuted,
                             )
                         }
                     }
@@ -217,7 +218,7 @@ fun ConnectScreen(
                         .fillMaxWidth()
                         .height(6.dp)
                         .clip(CircleShape)
-                        .background(CardBorder),
+                        .background(HabitatTheme.colors.cardBorder),
                 ) {
                     Box(
                         modifier = Modifier
@@ -226,7 +227,7 @@ fun ConnectScreen(
                             .alpha(if (isScanning) pulseAlpha else 1f)
                             .clip(CircleShape)
                             .background(
-                                Brush.horizontalGradient(listOf(Color(0xFF28566D), SteelAccent)),
+                                Brush.horizontalGradient(listOf(HabitatTheme.colors.accentDeep, HabitatTheme.colors.accent)),
                             ),
                     )
                 }
@@ -237,7 +238,7 @@ fun ConnectScreen(
                         text = stringResource(R.string.connect_scanning_hint),
                         fontSize = 11.sp,
                         lineHeight = 16.sp,
-                        color = SlateMuted,
+                        color = HabitatTheme.colors.textMuted,
                         textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -249,7 +250,7 @@ fun ConnectScreen(
                         lineHeight = 14.sp,
                         fontWeight = FontWeight.ExtraBold,
                         letterSpacing = 1.54.sp,
-                        color = SlateMuted,
+                        color = HabitatTheme.colors.textMuted,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     OutlinedTextField(
@@ -278,8 +279,8 @@ fun ConnectScreen(
                         },
                         enabled = !isEntering,
                         shape = RoundedCornerShape(16.dp),
-                        color = Color.White,
-                        border = BorderStroke(2.dp, MdPrimary),
+                        color = HabitatTheme.colors.surfaceContainerLowest,
+                        border = BorderStroke(2.dp, HabitatTheme.colors.primary),
                     ) {
                         Row(
                             modifier = Modifier
@@ -292,7 +293,7 @@ fun ConnectScreen(
                                 modifier = Modifier
                                     .size(48.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(DarkInk)
+                                    .background(HabitatTheme.colors.heroSurface)
                                     .padding(2.dp),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -309,19 +310,19 @@ fun ConnectScreen(
                                     fontSize = 14.sp,
                                     lineHeight = 19.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    color = DarkInk,
+                                    color = HabitatTheme.colors.ink,
                                 )
                                 Text(
                                     text = stringResource(R.string.connect_card_sub),
                                     fontSize = 11.sp,
                                     lineHeight = 15.sp,
-                                    color = SlateMuted,
+                                    color = HabitatTheme.colors.textMuted,
                                 )
                             }
                             Icon(
                                 imageVector = Icons.Outlined.ChevronRight,
                                 contentDescription = null,
-                                tint = DarkInk,
+                                tint = HabitatTheme.colors.ink,
                                 modifier = Modifier.size(18.dp),
                             )
                         }
@@ -348,7 +349,7 @@ fun ConnectScreen(
                         enabled = !isEntering,
                         modifier = Modifier.align(Alignment.CenterHorizontally),
                     ) {
-                        Text(stringResource(R.string.connect_demo), fontSize = 12.sp, color = SlateMuted)
+                        Text(stringResource(R.string.connect_demo), fontSize = 12.sp, color = HabitatTheme.colors.textMuted)
                     }
                 }
             }
@@ -367,6 +368,15 @@ private fun ConnectScanningPreview() {
 @Preview(name = "Robot encontrado", showBackground = true)
 @Composable
 private fun ConnectFoundPreview() {
+    HabitatTheme {
+        ConnectScreen(onConnect = { _ -> }, initialPhase = ConnectPhase.Found)
+    }
+}
+
+// Modo oscuro: verifica que la hoja inferior y el texto sigan la paleta oscura
+@Preview(name = "Robot encontrado · oscuro", showBackground = true, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun ConnectFoundDarkPreview() {
     HabitatTheme {
         ConnectScreen(onConnect = { _ -> }, initialPhase = ConnectPhase.Found)
     }

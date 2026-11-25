@@ -1,78 +1,555 @@
 package ar.habitat.ui.theme
 
+import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 
-// Material Design 3 tokens from Figma Make (src/index.css)
-val MdPrimary = Color(0xFF315D75)
-val MdPrimaryDark = Color(0xFF264C61)
-val MdOnPrimary = Color(0xFFFFFFFF)
-val MdPrimaryContainer = Color(0xFFCFE6F1)
-val MdOnPrimaryContainer = Color(0xFF0A3549)
+/**
+ * Paleta semántica de la app: cada campo se nombra por ROL (para qué se usa), no por tono.
+ * Las pantallas leen `HabitatTheme.colors.<rol>` y nunca un `Color(0x…)` suelto, así el modo
+ * oscuro es solo otra instancia de esta clase. Los valores claros salen de Figma Make
+ * (src/index.css, src/App.tsx y src/presentation.tsx).
+ */
+@Immutable
+class HabitatColors(
+    // Marca (Material 3)
+    val primary: Color,
+    val onPrimary: Color,
+    val primaryContainer: Color,
+    val onPrimaryContainer: Color,
+    val accent: Color,
+    val accentLight: Color,
+    val accentDeep: Color,
+    // Relleno fuerte de acento (barra de avance, tarjeta de estadística) y su contenido
+    val accentStrong: Color,
+    // Contenido sobre accent (check del robot encontrado)
+    val onAccent: Color,
+    val onAccentStrong: Color,
 
-val MdSurface = Color(0xFFF7F9FB)
-val MdSurfaceContainer = Color(0xFFEEF1F3)
-val MdSurfaceContainerHigh = Color(0xFFE7EAEC)
-val MdOnSurface = Color(0xFF191C1E)
-val MdOnSurfaceVariant = Color(0xFF43474A)
-val MdOutline = Color(0xFF73777A)
-val MdOutlineVariant = Color(0xFFC3C7CA)
+    // Superficies: surface es el fondo de pantalla; surfaceContainerLowest, el de las tarjetas
+    val surface: Color,
+    val surfaceContainerLowest: Color,
+    val surfaceContainer: Color,
+    val surfaceContainerHigh: Color,
+    val connectSheet: Color,
+    val navigationBar: Color,
+    val dragHandle: Color,
+    val simulatorSurface: Color,
+    val fieldSurfaceAlt: Color,
 
-// App-specific semantic & surface palette (src/App.tsx & src/presentation.tsx)
-val DarkInk = Color(0xFF101820)
-val DeepNight = Color(0xFF080D11)
-val DeepNightBottom = Color(0xFF05090C)
-val PopupBg = Color(0xFF0B1116)
-val ConnectSheetBg = Color(0xFFF2F3F3)
-val NavBarBg = Color(0xFFE9EEF1)
-val HandleGray = Color(0xFFB9C2C7)
-val SlateMuted = Color(0xFF56626A)
-// Oscurecido para ≥4,5:1 (WCAG AA) sobre blanco y MdSurfaceContainer
-val SlateSubtle = Color(0xFF5F6D74)
-val SteelAccent = Color(0xFF6D91A3)
-val SteelLight = Color(0xFF8BA8B6)
-val SteelCardBg = Color(0xFF456F84)
-// Pista de la barra de avance; el relleno (SteelCardBg) debe quedar ≥3:1 contra ella
-val ProgressTrack = Color(0xFFE0E5E2)
-val CardBorder = Color(0xFFCDD3D6)
-val DividerSoft = Color(0xFFDCE8F0)
-val DividerLight = Color(0xFFD9DEE1)
-val LabelBlue = Color(0xFF294F6A)
-val ScenarioBoxBg = Color(0xFFEAF2F6)
-val ScenarioBoxBorder = Color(0xFFC7D8E3)
-val ScenarioHelpText = Color(0xFF526E81)
-val IconBoxNeutral = Color(0xFFE5EAED)
-val IconBoxSoft = Color(0xFFE7ECEF)
-val ChipNeutralBg = Color(0xFFE5E8EA)
-val ToggleTrackBg = Color(0xFFE4E7E9)
-val DisabledBg = Color(0xFFE1E3E5)
-val DisabledText = Color(0xFF8D9194)
+    // Texto e íconos sobre superficies
+    val onSurface: Color,
+    val onSurfaceVariant: Color,
+    val ink: Color,
+    val textMuted: Color,
+    val textSubtle: Color,
+    val textLabel: Color,
+    val textHelp: Color,
+    val textHint: Color,
+    val placeholder: Color,
+    val onFieldAlt: Color,
+    val iconAccent: Color,
+    val iconSecondary: Color,
+    val iconMuted: Color,
+    val iconSoft: Color,
+    val iconNeutral: Color,
+    val chevron: Color,
+    val onSegmentUnselected: Color,
 
-// Status tones
-val SuccessPillBg = Color(0xFFD7E8F2)
-val SuccessPillText = Color(0xFF204E66)
-val OkBannerBg = Color(0xFFE3EEF4)
-val OkBannerBorder = Color(0xFFB9D3E0)
-val OkBannerText = Color(0xFF1F4558)
+    // Bordes y divisores
+    val outline: Color,
+    val outlineVariant: Color,
+    val cardBorder: Color,
+    val cardBorderAlt: Color,
+    val fieldBorder: Color,
+    val fieldBorderAlt: Color,
+    val simulatorBorder: Color,
+    val divider: Color,
+    val dividerSoft: Color,
 
-val WarningPillBg = Color(0xFFFFE7B2)
-val WarningPillText = Color(0xFF6C4A00)
-val WarningCardBg = Color(0xFFFFF2CC)
-val WarningBannerBg = Color(0xFFFFF1CC)
-val WarningBannerBorder = Color(0xFFE7B84B)
-val WarningTextDark = Color(0xFF5C4010)
-val WarningAccent = Color(0xFF8A5A00)
+    // Contenedores neutros
+    val progressTrack: Color,
+    val infoContainer: Color,
+    val infoBorder: Color,
+    val primarySoft: Color,
+    val iconContainer: Color,
+    val iconContainerSoft: Color,
+    val iconContainerMuted: Color,
+    val iconContainerAlt: Color,
+    val chipContainer: Color,
+    val toggleTrack: Color,
+    val disabledContainer: Color,
+    val onDisabled: Color,
+    val neutralBannerBorder: Color,
+    val onNeutralBanner: Color,
 
-val ErrorDanger = Color(0xFFBA1A1A)
-val ErrorDangerDark = Color(0xFF93000A)
-val ErrorIncident = Color(0xFF9F3029)
-val ErrorBadge = Color(0xFFC94338)
-val ErrorPillBg = Color(0xFFFFDAD6)
-val ErrorBannerText = Color(0xFF7A0008)
-val ErrorBannerBorder = Color(0xFFE5A39B)
-val ErrorSoftBg = Color(0xFFFFF4F2)
-val ErrorSoftBorder = Color(0xFFF1B8B2)
-val ErrorIconBg = Color(0xFFFFE3E0)
-val ErrorIconText = Color(0xFFB43229)
-val ErrorStripe = Color(0xFFFF604C)
-val ErrorCoral = Color(0xFFFF725E)
-val ErrorPopupLabel = Color(0xFFFF9B8F)
+    // Zona "hero": tarjetas oscuras a propósito en ambos modos (robot, estado, popups)
+    val heroSurface: Color,
+    val onHero: Color,
+    val heroBackground: Color,
+    val heroBackgroundBottom: Color,
+    val heroOutline: Color,
+    val heroOutlineSoft: Color,
+    val popupSurface: Color,
+    val popupOutline: Color,
+
+    // Estado: éxito
+    val successContainer: Color,
+    val onSuccessContainer: Color,
+    val successBanner: Color,
+    val successBannerBorder: Color,
+    val onSuccessBanner: Color,
+
+    // Estado: advertencia (warning es el ámbar fuerte: borde y relleno)
+    val warning: Color,
+    val onWarning: Color,
+    val warningAccent: Color,
+    // Relleno ámbar oscuro con texto onHero (veredicto desfavorable)
+    val warningStrong: Color,
+    val warningContainer: Color,
+    val onWarningContainer: Color,
+    val warningCard: Color,
+    val warningBanner: Color,
+    val onWarningBanner: Color,
+    val warningBorderSoft: Color,
+
+    // Estado: error y crítico
+    val error: Color,
+    val onError: Color,
+    val errorContainer: Color,
+    val onErrorContainer: Color,
+    val critical: Color,
+    val onCritical: Color,
+    val errorBadge: Color,
+    val onErrorBadge: Color,
+    val onErrorBanner: Color,
+    val errorBannerBorder: Color,
+    val errorSoft: Color,
+    val errorSoftBorder: Color,
+    val onErrorSoft: Color,
+    val onErrorSoftVariant: Color,
+    val errorIconContainer: Color,
+    val errorIcon: Color,
+    val errorBorderSoft: Color,
+    val errorStripe: Color,
+    val errorCoral: Color,
+    val errorPopupLabel: Color,
+
+    // Plano isométrico (FloorMap)
+    val map: MapColors,
+)
+
+/**
+ * Colores del plano isométrico. El dibujo es una "maqueta" clara sobre un marco oscuro en
+ * ambos modos, por eso las dos paletas comparten casi todo y solo cambia el marco.
+ */
+@Immutable
+class MapColors(
+    val frame: Color,
+    val frameBorder: Color,
+    val shadow: Color,
+    val floorLight: Color,
+    val floorMid: Color,
+    val floorDark: Color,
+    val grid: Color,
+    val baseLeft: Color,
+    val baseRight: Color,
+    val roomWarm: Color,
+    val roomCool: Color,
+    val riskStart: Color,
+    val riskEnd: Color,
+    val roomStart: Color,
+    val roomEnd: Color,
+    val hall: Color,
+    val wallFace: Color,
+    val wallShade: Color,
+    val wallBack: Color,
+    val wallTop: Color,
+    val wallTopSoft: Color,
+    val wallEdgeLeft: Color,
+    val wallEdgeRight: Color,
+    val wallInner: Color,
+    val wallPost: Color,
+    val bedTop: Color,
+    val bedSide: Color,
+    val bedFront: Color,
+    val pillow: Color,
+    val wood: Color,
+    val rug: Color,
+    val sofaTop: Color,
+    val sofaSide: Color,
+    val tableTop: Color,
+    val tableLeg: Color,
+    val counterTop: Color,
+    val counterSide: Color,
+    val counterFront: Color,
+    val burner: Color,
+    val sink: Color,
+    val bathTop: Color,
+    val bathSide: Color,
+    val basin: Color,
+    val bathFront: Color,
+    val route: Color,
+    val safePoint: Color,
+    val ink: Color,
+    val markerFill: Color,
+    val accent: Color,
+    val accentLight: Color,
+    val badge: Color,
+    val badgeBottom: Color,
+    val onBadge: Color,
+    val onBadgeStrong: Color,
+)
+
+// Valores claros: idénticos a los que usaba la app antes de tokenizar
+private val LightMapColors = MapColors(
+    frame = Color(0xFF1A252B),
+    frameBorder = Color(0xFF9BA6AC),
+    shadow = Color(0xFF030608),
+    floorLight = Color(0xFFE8DDD0),
+    floorMid = Color(0xFFCBBDAE),
+    floorDark = Color(0xFFA99888),
+    grid = Color(0xFFFFFFFF),
+    baseLeft = Color(0xFF7B6E63),
+    baseRight = Color(0xFF665D56),
+    roomWarm = Color(0xFFDFD3C5),
+    roomCool = Color(0xFFD8E0E2),
+    riskStart = Color(0xFFFFD2CB),
+    riskEnd = Color(0xFFD9978D),
+    roomStart = Color(0xFFD7E7EC),
+    roomEnd = Color(0xFFAFC5CE),
+    hall = Color(0xFFC8D7DA),
+    wallFace = Color(0xFFFFFFFF),
+    wallShade = Color(0xFFCFD5D8),
+    wallBack = Color(0xFFD8DDE0),
+    wallTop = Color(0xFFF7F8F8),
+    wallTopSoft = Color(0xFFF8F9F9),
+    wallEdgeLeft = Color(0xFF87939A),
+    wallEdgeRight = Color(0xFF66747B),
+    wallInner = Color(0xFF95A2A8),
+    wallPost = Color(0xFF8C989E),
+    bedTop = Color(0xFFF5F2ED),
+    bedSide = Color(0xFFA8B1B5),
+    bedFront = Color(0xFF7F8C92),
+    pillow = Color(0xFFCBD5D9),
+    wood = Color(0xFF765E4B),
+    rug = Color(0xFFB5C5CB),
+    sofaTop = Color(0xFF647984),
+    sofaSide = Color(0xFF3E535E),
+    tableTop = Color(0xFFA47F60),
+    tableLeg = Color(0xFF5A4638),
+    counterTop = Color(0xFFE9ECEC),
+    counterSide = Color(0xFF8D999F),
+    counterFront = Color(0xFF66757C),
+    burner = Color(0xFF38474E),
+    sink = Color(0xFFBBC5C9),
+    bathTop = Color(0xFFE9F0F2),
+    bathSide = Color(0xFF8EA0A8),
+    basin = Color(0xFFF5F7F7),
+    bathFront = Color(0xFFA5B2B8),
+    route = Color(0xFF527F95),
+    safePoint = Color(0xFFCFE6F1),
+    ink = Color(0xFF101820),
+    markerFill = Color(0xFFFFFFFF),
+    accent = Color(0xFF6D91A3),
+    accentLight = Color(0xFF8BA8B6),
+    badge = Color(0xFF080D11),
+    badgeBottom = Color(0xFF05090C),
+    onBadge = Color(0xFFFFFFFF),
+    onBadgeStrong = Color(0xFFFFFFFF),
+)
+
+// En oscuro solo se apaga el borde del marco: con el gris claro "brillaba" contra el fondo negro
+private val DarkMapColors = MapColors(
+    frame = LightMapColors.frame,
+    frameBorder = Color(0xFF4A565C),
+    shadow = LightMapColors.shadow,
+    floorLight = LightMapColors.floorLight,
+    floorMid = LightMapColors.floorMid,
+    floorDark = LightMapColors.floorDark,
+    grid = LightMapColors.grid,
+    baseLeft = LightMapColors.baseLeft,
+    baseRight = LightMapColors.baseRight,
+    roomWarm = LightMapColors.roomWarm,
+    roomCool = LightMapColors.roomCool,
+    riskStart = LightMapColors.riskStart,
+    riskEnd = LightMapColors.riskEnd,
+    roomStart = LightMapColors.roomStart,
+    roomEnd = LightMapColors.roomEnd,
+    hall = LightMapColors.hall,
+    wallFace = LightMapColors.wallFace,
+    wallShade = LightMapColors.wallShade,
+    wallBack = LightMapColors.wallBack,
+    wallTop = LightMapColors.wallTop,
+    wallTopSoft = LightMapColors.wallTopSoft,
+    wallEdgeLeft = LightMapColors.wallEdgeLeft,
+    wallEdgeRight = LightMapColors.wallEdgeRight,
+    wallInner = LightMapColors.wallInner,
+    wallPost = LightMapColors.wallPost,
+    bedTop = LightMapColors.bedTop,
+    bedSide = LightMapColors.bedSide,
+    bedFront = LightMapColors.bedFront,
+    pillow = LightMapColors.pillow,
+    wood = LightMapColors.wood,
+    rug = LightMapColors.rug,
+    sofaTop = LightMapColors.sofaTop,
+    sofaSide = LightMapColors.sofaSide,
+    tableTop = LightMapColors.tableTop,
+    tableLeg = LightMapColors.tableLeg,
+    counterTop = LightMapColors.counterTop,
+    counterSide = LightMapColors.counterSide,
+    counterFront = LightMapColors.counterFront,
+    burner = LightMapColors.burner,
+    sink = LightMapColors.sink,
+    bathTop = LightMapColors.bathTop,
+    bathSide = LightMapColors.bathSide,
+    basin = LightMapColors.basin,
+    bathFront = LightMapColors.bathFront,
+    route = LightMapColors.route,
+    safePoint = LightMapColors.safePoint,
+    ink = LightMapColors.ink,
+    markerFill = LightMapColors.markerFill,
+    accent = LightMapColors.accent,
+    accentLight = LightMapColors.accentLight,
+    badge = LightMapColors.badge,
+    badgeBottom = LightMapColors.badgeBottom,
+    onBadge = LightMapColors.onBadge,
+    onBadgeStrong = LightMapColors.onBadgeStrong,
+)
+
+val LightHabitatColors = HabitatColors(
+    primary = Color(0xFF315D75),
+    onPrimary = Color(0xFFFFFFFF),
+    primaryContainer = Color(0xFFCFE6F1),
+    onPrimaryContainer = Color(0xFF0A3549),
+    accent = Color(0xFF6D91A3),
+    accentLight = Color(0xFF8BA8B6),
+    accentDeep = Color(0xFF28566D),
+    // El relleno debe quedar ≥3:1 contra progressTrack (WCAG 1.4.11)
+    accentStrong = Color(0xFF456F84),
+    onAccent = Color(0xFF101820),
+    onAccentStrong = Color(0xFFFFFFFF), // antes texto oscuro: 3,15:1 sobre accentStrong
+
+    surface = Color(0xFFF7F9FB),
+    surfaceContainerLowest = Color(0xFFFFFFFF),
+    surfaceContainer = Color(0xFFEEF1F3),
+    surfaceContainerHigh = Color(0xFFE7EAEC),
+    connectSheet = Color(0xFFF2F3F3),
+    navigationBar = Color(0xFFE9EEF1),
+    dragHandle = Color(0xFFB9C2C7),
+    simulatorSurface = Color(0xFFF4F6F7),
+    fieldSurfaceAlt = Color(0xFFF9FAF8),
+
+    onSurface = Color(0xFF191C1E),
+    onSurfaceVariant = Color(0xFF43474A),
+    ink = Color(0xFF101820),
+    textMuted = Color(0xFF56626A),
+    // Oscurecido para ≥4,5:1 (WCAG AA) sobre blanco y surfaceContainer
+    textSubtle = Color(0xFF5F6D74),
+    textLabel = Color(0xFF294F6A),
+    textHelp = Color(0xFF526E81),
+    textHint = Color(0xFF7790A0),
+    placeholder = Color(0xFF5F7181), // antes 94A8B8: 2,46:1 sobre blanco, no llegaba a AA
+    onFieldAlt = Color(0xFF163D5C),
+    iconAccent = Color(0xFF315B70),
+    iconSecondary = Color(0xFF46667B),
+    iconMuted = Color(0xFF6D8798),
+    iconSoft = Color(0xFF6F899B),
+    iconNeutral = Color(0xFF858F95),
+    chevron = Color(0xFF899399),
+    onSegmentUnselected = Color(0xFF698396),
+
+    outline = Color(0xFF73777A),
+    outlineVariant = Color(0xFFC3C7CA),
+    cardBorder = Color(0xFFCDD3D6),
+    cardBorderAlt = Color(0xFFC9D0D4),
+    fieldBorder = Color(0xFFABC2D1),
+    fieldBorderAlt = Color(0xFFDCE2DF),
+    simulatorBorder = Color(0xFF9AA5AB),
+    divider = Color(0xFFD9DEE1),
+    dividerSoft = Color(0xFFDCE8F0),
+
+    progressTrack = Color(0xFFE0E5E2),
+    infoContainer = Color(0xFFEAF2F6),
+    infoBorder = Color(0xFFC7D8E3),
+    primarySoft = Color(0xFFE1ECF3),
+    iconContainer = Color(0xFFE5EAED),
+    iconContainerSoft = Color(0xFFE7ECEF),
+    iconContainerMuted = Color(0xFFE9EDEA),
+    iconContainerAlt = Color(0xFFE8EEEB),
+    chipContainer = Color(0xFFE5E8EA),
+    toggleTrack = Color(0xFFE4E7E9),
+    disabledContainer = Color(0xFFE1E3E5),
+    onDisabled = Color(0xFF8D9194),
+    neutralBannerBorder = Color(0xFFC9D3D9),
+    onNeutralBanner = Color(0xFF24323A),
+
+    heroSurface = Color(0xFF101820),
+    onHero = Color(0xFFFFFFFF),
+    heroBackground = Color(0xFF080D11),
+    heroBackgroundBottom = Color(0xFF05090C),
+    heroOutline = Color(0xFF56636A),
+    heroOutlineSoft = Color(0xFF33424A),
+    popupSurface = Color(0xFF0B1116),
+    popupOutline = Color(0xFF5E676C),
+
+    successContainer = Color(0xFFD7E8F2),
+    onSuccessContainer = Color(0xFF204E66),
+    successBanner = Color(0xFFE3EEF4),
+    successBannerBorder = Color(0xFFB9D3E0),
+    onSuccessBanner = Color(0xFF1F4558),
+
+    warning = Color(0xFFE7B84B),
+    onWarning = Color(0xFF3A2800),
+    warningAccent = Color(0xFF8A5A00),
+    warningStrong = Color(0xFF8A5A00),
+    warningContainer = Color(0xFFFFE7B2),
+    onWarningContainer = Color(0xFF6C4A00),
+    warningCard = Color(0xFFFFF2CC),
+    warningBanner = Color(0xFFFFF1CC),
+    onWarningBanner = Color(0xFF5C4010),
+    warningBorderSoft = Color(0xFFF3D88A),
+
+    error = Color(0xFFBA1A1A),
+    onError = Color(0xFFFFFFFF),
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF93000A),
+    critical = Color(0xFF9F3029),
+    onCritical = Color(0xFFFFFFFF),
+    errorBadge = Color(0xFFC94338),
+    onErrorBadge = Color(0xFFFFFFFF),
+    onErrorBanner = Color(0xFF7A0008),
+    errorBannerBorder = Color(0xFFE5A39B),
+    errorSoft = Color(0xFFFFF4F2),
+    errorSoftBorder = Color(0xFFF1B8B2),
+    onErrorSoft = Color(0xFF832D26),
+    onErrorSoftVariant = Color(0xFF7D5A56),
+    errorIconContainer = Color(0xFFFFE3E0),
+    errorIcon = Color(0xFFB43229),
+    errorBorderSoft = Color(0xFFF0B5AF),
+    errorStripe = Color(0xFFFF604C),
+    errorCoral = Color(0xFFFF725E),
+    errorPopupLabel = Color(0xFFFF9B8F),
+
+    map = LightMapColors,
+)
+
+/**
+ * Paleta oscura: fondos azul-pizarra casi negros, texto claro y tonos de estado "pastel"
+ * (claros sobre contenedores oscuros) para mantener AA: texto ≥4,5:1 y elementos no
+ * textuales ≥3:1. ContrastTest verifica los pares clave de ambas paletas.
+ */
+val DarkHabitatColors = HabitatColors(
+    primary = Color(0xFF9CCBE4),
+    onPrimary = Color(0xFF003548),
+    primaryContainer = Color(0xFF1F4A5F),
+    onPrimaryContainer = Color(0xFFCFE6F1),
+    accent = Color(0xFF7FA5B8),
+    accentLight = Color(0xFF9BB8C6),
+    accentDeep = Color(0xFF3F7690),
+    accentStrong = Color(0xFF7FA9BE),
+    onAccent = Color(0xFF0F1417),
+    onAccentStrong = Color(0xFF0F1417),
+
+    surface = Color(0xFF0F1417),
+    surfaceContainerLowest = Color(0xFF171D21),
+    surfaceContainer = Color(0xFF1E2529),
+    surfaceContainerHigh = Color(0xFF262E33),
+    connectSheet = Color(0xFF151B1F),
+    navigationBar = Color(0xFF1A2126),
+    dragHandle = Color(0xFF5A656B),
+    simulatorSurface = Color(0xFF1E2529),
+    fieldSurfaceAlt = Color(0xFF1E2529),
+
+    onSurface = Color(0xFFE1E4E6),
+    onSurfaceVariant = Color(0xFFC3C8CB),
+    ink = Color(0xFFE8ECEF),
+    textMuted = Color(0xFFAAB5BB),
+    textSubtle = Color(0xFFA3AFB5),
+    textLabel = Color(0xFFA9CBE0),
+    textHelp = Color(0xFF9FB8C8),
+    textHint = Color(0xFF8FA6B5),
+    placeholder = Color(0xFF8396A4),
+    onFieldAlt = Color(0xFFBFDBEE),
+    iconAccent = Color(0xFF9CCBE4),
+    iconSecondary = Color(0xFFA9C4D6),
+    iconMuted = Color(0xFF8FA6B5),
+    iconSoft = Color(0xFF8FA6B5),
+    iconNeutral = Color(0xFF959FA5),
+    chevron = Color(0xFF959FA5),
+    onSegmentUnselected = Color(0xFF9DB3C2),
+
+    outline = Color(0xFF8C9396),
+    outlineVariant = Color(0xFF41484C),
+    cardBorder = Color(0xFF353E44),
+    cardBorderAlt = Color(0xFF353E44),
+    fieldBorder = Color(0xFF55707F),
+    fieldBorderAlt = Color(0xFF353E44),
+    simulatorBorder = Color(0xFF5A656B),
+    divider = Color(0xFF2C343A),
+    dividerSoft = Color(0xFF2C343A),
+
+    progressTrack = Color(0xFF2E373C),
+    infoContainer = Color(0xFF16252E),
+    infoBorder = Color(0xFF2B4352),
+    primarySoft = Color(0xFF1F3442),
+    iconContainer = Color(0xFF263036),
+    iconContainerSoft = Color(0xFF263036),
+    iconContainerMuted = Color(0xFF263036),
+    iconContainerAlt = Color(0xFF263036),
+    chipContainer = Color(0xFF263036),
+    toggleTrack = Color(0xFF262E33),
+    disabledContainer = Color(0xFF2A3136),
+    onDisabled = Color(0xFF7D868B),
+    neutralBannerBorder = Color(0xFF3A454B),
+    onNeutralBanner = Color(0xFFD5DEE3),
+
+    // Las tarjetas hero siguen oscuras, apenas más claras que el fondo para separarse
+    heroSurface = Color(0xFF1B2731),
+    onHero = Color(0xFFFFFFFF),
+    heroBackground = Color(0xFF080D11),
+    heroBackgroundBottom = Color(0xFF05090C),
+    heroOutline = Color(0xFF56636A),
+    heroOutlineSoft = Color(0xFF3B4A53),
+    popupSurface = Color(0xFF111A21),
+    popupOutline = Color(0xFF5E676C),
+
+    successContainer = Color(0xFF1D3B4A),
+    onSuccessContainer = Color(0xFFBFE0F0),
+    successBanner = Color(0xFF16303C),
+    successBannerBorder = Color(0xFF2F5568),
+    onSuccessBanner = Color(0xFFCFE6F1),
+
+    warning = Color(0xFFE7B84B),
+    onWarning = Color(0xFF3A2800),
+    warningAccent = Color(0xFFF2C063),
+    warningStrong = Color(0xFF7A5000),
+    warningContainer = Color(0xFF4A3700),
+    onWarningContainer = Color(0xFFFFDF9E),
+    warningCard = Color(0xFF33290F),
+    warningBanner = Color(0xFF33290F),
+    onWarningBanner = Color(0xFFFFE2A8),
+    warningBorderSoft = Color(0xFF8A6A1F),
+
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF5C1A16),
+    onErrorContainer = Color(0xFFFFDAD6),
+    critical = Color(0xFF9F3029),
+    onCritical = Color(0xFFFFFFFF),
+    errorBadge = Color(0xFFC94338),
+    onErrorBadge = Color(0xFFFFFFFF),
+    onErrorBanner = Color(0xFFFFDAD6),
+    errorBannerBorder = Color(0xFF8C3A33),
+    errorSoft = Color(0xFF2B1715),
+    errorSoftBorder = Color(0xFF6B2A24),
+    onErrorSoft = Color(0xFFFFB4AB),
+    onErrorSoftVariant = Color(0xFFE0BFBB),
+    errorIconContainer = Color(0xFF4A1E1A),
+    errorIcon = Color(0xFFFF8A7E),
+    errorBorderSoft = Color(0xFF8C3A33),
+    errorStripe = Color(0xFFFF604C),
+    errorCoral = Color(0xFFFF725E),
+    errorPopupLabel = Color(0xFFFF9B8F),
+
+    map = DarkMapColors,
+)

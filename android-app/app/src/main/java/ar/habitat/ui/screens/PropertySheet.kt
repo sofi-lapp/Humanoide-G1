@@ -57,14 +57,14 @@ fun PropertySheet(
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
-        containerColor = MdSurface,
+        containerColor = HabitatTheme.colors.surface,
         dragHandle = {
             Box(
                 modifier = Modifier
                     .padding(top = 14.dp, bottom = 10.dp)
                     .size(width = 44.dp, height = 6.dp)
                     .clip(CircleShape)
-                    .background(HandleGray),
+                    .background(HabitatTheme.colors.dragHandle),
             )
         },
     ) {
@@ -125,7 +125,7 @@ private fun PropertySheetBody(
                     lineHeight = 14.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.65.sp,
-                    color = SlateSubtle,
+                    color = HabitatTheme.colors.textSubtle,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
@@ -136,20 +136,20 @@ private fun PropertySheetBody(
                     lineHeight = 29.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = (-0.8).sp,
-                    color = MdOnSurface,
+                    color = HabitatTheme.colors.onSurface,
                 )
             }
             Surface(
                 onClick = onClose,
                 shape = CircleShape,
-                color = Color(0xFFE9EDEA),
+                color = HabitatTheme.colors.iconContainerMuted,
                 modifier = Modifier.size(36.dp),
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
                         contentDescription = stringResource(R.string.cd_close),
-                        tint = Color(0xFF46667B),
+                        tint = HabitatTheme.colors.iconSecondary,
                         modifier = Modifier.size(18.dp),
                     )
                 }
@@ -181,7 +181,7 @@ private fun PropertySheetBody(
                 roomOptions.joinToString(", "),
             ),
             fontSize = 12.sp,
-            color = SlateMuted,
+            color = HabitatTheme.colors.textMuted,
         )
 
         if (isEditing) {
@@ -206,19 +206,19 @@ private fun PropertySheetBody(
                         text = stringResource(R.string.sheet_room_count_label),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Bold,
-                        color = LabelBlue,
+                        color = HabitatTheme.colors.textLabel,
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = stringResource(R.string.sheet_room_count_hint),
                         fontSize = 11.sp,
-                        color = SlateMuted,
+                        color = HabitatTheme.colors.textMuted,
                     )
                 }
                 Surface(
                     shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
-                    border = BorderStroke(1.dp, Color(0xFFC9D0D4)),
+                    color = HabitatTheme.colors.surfaceContainerLowest,
+                    border = BorderStroke(1.dp, HabitatTheme.colors.cardBorderAlt),
                 ) {
                     Row(
                         modifier = Modifier.padding(1.dp),
@@ -231,14 +231,14 @@ private fun PropertySheetBody(
                             icon = Icons.Outlined.Remove,
                             contentDescription = "Quitar ambiente",
                             enabled = canDec,
-                            color = DividerSoft,
+                            color = HabitatTheme.colors.dividerSoft,
                             onClick = { onRoomCountChange(roomCount - 1) },
                         )
                         Text(
                             text = roomCount.toString(),
                             fontSize = 14.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MdOnSurface,
+                            color = HabitatTheme.colors.onSurface,
                             textAlign = TextAlign.Center,
                             modifier = Modifier.width(22.dp),
                         )
@@ -246,7 +246,7 @@ private fun PropertySheetBody(
                             icon = Icons.Outlined.Add,
                             contentDescription = "Agregar ambiente",
                             enabled = canInc,
-                            color = SteelAccent,
+                            color = HabitatTheme.colors.accent,
                             onClick = { onRoomCountChange(roomCount + 1) },
                         )
                     }
@@ -265,7 +265,7 @@ private fun PropertySheetBody(
         if (error.isNotBlank()) {
             Surface(
                 shape = RoundedCornerShape(12.dp),
-                color = ErrorPillBg,
+                color = HabitatTheme.colors.errorContainer,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(
@@ -273,7 +273,7 @@ private fun PropertySheetBody(
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = ErrorDangerDark,
+                    color = HabitatTheme.colors.onErrorContainer,
                     modifier = Modifier.padding(12.dp),
                 )
             }
@@ -295,7 +295,7 @@ private fun PropertyField(
             text = label,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
-            color = LabelBlue,
+            color = HabitatTheme.colors.textLabel,
         )
         OutlinedTextField(
             value = value,
@@ -306,15 +306,15 @@ private fun PropertyField(
             shape = RoundedCornerShape(12.dp),
             placeholder = {
                 if (placeholder.isNotBlank()) {
-                    Text(text = placeholder, fontSize = 14.sp, color = Color(0xFF94A8B8))
+                    Text(text = placeholder, fontSize = 14.sp, color = HabitatTheme.colors.placeholder)
                 }
             },
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Color.White,
-                unfocusedContainerColor = Color.White,
-                disabledContainerColor = Color.White.copy(alpha = 0.7f),
-                focusedBorderColor = MdPrimary,
-                unfocusedBorderColor = MdOutline,
+                focusedContainerColor = HabitatTheme.colors.surfaceContainerLowest,
+                unfocusedContainerColor = HabitatTheme.colors.surfaceContainerLowest,
+                disabledContainerColor = HabitatTheme.colors.surfaceContainerLowest.copy(alpha = 0.7f),
+                focusedBorderColor = HabitatTheme.colors.primary,
+                unfocusedBorderColor = HabitatTheme.colors.outline,
             ),
             modifier = Modifier.fillMaxWidth(),
         )
@@ -347,7 +347,7 @@ private fun CounterButton(
             Icon(
                 imageVector = icon,
                 contentDescription = contentDescription,
-                tint = DarkInk,
+                tint = HabitatTheme.colors.ink,
                 modifier = Modifier.size(16.dp),
             )
         }
@@ -358,7 +358,7 @@ private fun CounterButton(
 @Composable
 private fun CreatePropertyPreview() {
     HabitatTheme {
-        Surface(color = MdSurface) {
+        Surface(color = HabitatTheme.colors.surface) {
             PropertySheetBody(
                 isEditing = false,
                 name = "",
@@ -384,7 +384,7 @@ private fun CreatePropertyPreview() {
 private fun EditPropertyPreview() {
     val prop = MockData.createDemoState().properties.first()
     HabitatTheme {
-        Surface(color = MdSurface) {
+        Surface(color = HabitatTheme.colors.surface) {
             PropertySheetBody(
                 isEditing = true,
                 name = prop.name,

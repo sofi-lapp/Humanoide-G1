@@ -16,9 +16,7 @@ import androidx.compose.ui.unit.sp
 import ar.habitat.R
 import ar.habitat.model.Command
 import ar.habitat.model.MissionStatus
-import ar.habitat.ui.theme.CardBorder
-import ar.habitat.ui.theme.MdSurface
-import ar.habitat.ui.theme.SlateMuted
+import ar.habitat.ui.theme.HabitatTheme
 
 @Composable
 fun OperatorControls(
@@ -40,7 +38,7 @@ fun OperatorControls(
             lineHeight = 14.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.32.sp,
-            color = SlateMuted,
+            color = HabitatTheme.colors.textMuted,
         )
         Spacer(modifier = Modifier.height(8.dp))
         Row(
@@ -109,7 +107,7 @@ private fun DisabledHint(text: String) {
         text = text,
         fontSize = 11.sp,
         lineHeight = 14.sp,
-        color = SlateMuted,
+        color = HabitatTheme.colors.textMuted,
         modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp),
     )
 }
@@ -130,8 +128,8 @@ fun OperatorQuickBar(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = MdSurface,
-        border = BorderStroke(1.dp, CardBorder),
+        color = HabitatTheme.colors.surface,
+        border = BorderStroke(1.dp, HabitatTheme.colors.cardBorder),
         shadowElevation = 6.dp,
     ) {
         Row(

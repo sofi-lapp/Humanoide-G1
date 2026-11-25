@@ -41,14 +41,14 @@ fun InspectionProgressHeader(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.32.sp,
-                    color = SlateMuted,
+                    color = HabitatTheme.colors.textMuted,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = currentPointLabel,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = MdOnSurface,
+                    color = HabitatTheme.colors.onSurface,
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
@@ -56,23 +56,23 @@ fun InspectionProgressHeader(
                     text = "$progress%",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.ExtraBold,
-                    color = MdOnSurface,
+                    color = HabitatTheme.colors.onSurface,
                 )
                 Text(
                     text = stringResource(R.string.mission_evaluated),
                     fontSize = 11.sp,
-                    color = SlateMuted,
+                    color = HabitatTheme.colors.textMuted,
                 )
             }
         }
         Spacer(modifier = Modifier.height(10.dp))
-        // Relleno SteelCardBg sobre ProgressTrack: ≥3:1 (WCAG 1.4.11); TalkBack lo lee como barra de progreso
+        // Relleno HabitatTheme.colors.accentStrong sobre HabitatTheme.colors.progressTrack: ≥3:1 (WCAG 1.4.11); TalkBack lo lee como barra de progreso
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(6.dp)
                 .clip(CircleShape)
-                .background(ProgressTrack)
+                .background(HabitatTheme.colors.progressTrack)
                 .semantics {
                     progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
                     contentDescription = progressDescription
@@ -83,7 +83,7 @@ fun InspectionProgressHeader(
                     .fillMaxHeight()
                     .fillMaxWidth(fraction)
                     .clip(CircleShape)
-                    .background(SteelCardBg),
+                    .background(HabitatTheme.colors.accentStrong),
             )
         }
     }

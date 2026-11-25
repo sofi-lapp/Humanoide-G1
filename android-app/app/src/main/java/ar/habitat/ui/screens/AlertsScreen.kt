@@ -2,6 +2,7 @@ package ar.habitat.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -32,6 +34,7 @@ import ar.habitat.ui.components.HabitatButton
 import ar.habitat.ui.components.StatusPill
 import ar.habitat.ui.components.TopBar
 import ar.habitat.ui.state.HabitatFormatters
+import ar.habitat.ui.state.orderAlertsForDisplay
 import ar.habitat.ui.theme.*
 
 @Composable
@@ -41,7 +44,8 @@ fun AlertsScreen(
     onSelectAlert: (AlertItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val reversed = alerts.asReversed()
+    // Críticas activas primero (material HMI: alarmas por prioridad)
+    val ordered = orderAlertsForDisplay(alerts)
 
     Column(
         modifier = modifier
@@ -146,7 +150,7 @@ fun AlertsScreen(
                 }
             }
 
-            if (reversed.isEmpty()) {
+            if (ordered.isEmpty()) {
                 item(key = "alerts_empty") {
                     Column(
                         modifier = Modifier
@@ -170,7 +174,7 @@ fun AlertsScreen(
                     }
                 }
             } else {
-                items(items = reversed, key = { it.id }) { alert ->
+                items(items = ordered, key = { it.id }) { alert ->
                     AlertCard(alert = alert, onClick = { onSelectAlert(alert) })
                 }
             }
@@ -226,7 +230,7 @@ private fun AlertCard(alert: AlertItem, onClick: () -> Unit) {
                     Icon(
                         imageVector = Icons.Outlined.ChevronRight,
                         contentDescription = "Ver detalle",
-                        tint = Color(0xFF899399),
+                        tint = MdOutline,
                         modifier = Modifier.size(16.dp),
                     )
                 }
@@ -336,17 +340,25 @@ private fun AlertDetailBody(
                 Text(
                     text = HabitatFormatters.formatDateTime(alert.occurredAtMs),
                     fontSize = 12.sp,
-                    color = Color(0xFF758FA0),
+                    color = ScenarioHelpText,
                 )
             }
             Spacer(modifier = Modifier.width(12.dp))
-            Surface(
-                onClick = onClose,
-                shape = CircleShape,
-                color = Color(0xFFE9EDEA),
-                modifier = Modifier.size(36.dp),
+            // Área táctil de 48dp con el círculo visible de 36dp
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(CircleShape)
+                    .clickable(role = Role.Button, onClick = onClose),
+                contentAlignment = Alignment.Center,
             ) {
-                Box(contentAlignment = Alignment.Center) {
+                Box(
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .background(Color(0xFFE9EDEA)),
+                    contentAlignment = Alignment.Center,
+                ) {
                     Icon(
                         imageVector = Icons.Outlined.Close,
                         contentDescription = stringResource(R.string.cd_close),

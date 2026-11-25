@@ -15,6 +15,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,8 +38,16 @@ fun NextActionBanner(
         NextActionTone.Error -> Quad(ErrorPillBg, ErrorBannerBorder, ErrorBannerText, Icons.Outlined.GppMaybe)
     }
 
+    // TalkBack anuncia los cambios: advertencias y errores interrumpen, el resto espera turno
+    val liveMode = when (action.tone) {
+        NextActionTone.Warning, NextActionTone.Error -> LiveRegionMode.Assertive
+        NextActionTone.Ok, NextActionTone.Info -> LiveRegionMode.Polite
+    }
+
     Surface(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = liveMode },
         shape = RoundedCornerShape(16.dp),
         color = bg,
         border = BorderStroke(1.dp, border),
@@ -47,7 +58,8 @@ fun NextActionBanner(
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = action.title,
+                // Decorativo: el título ya se lee como texto
+                contentDescription = null,
                 tint = textColor,
                 modifier = Modifier
                     .padding(top = 2.dp)

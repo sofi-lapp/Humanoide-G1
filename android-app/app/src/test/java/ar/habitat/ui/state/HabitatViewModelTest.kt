@@ -64,6 +64,13 @@ class HabitatViewModelTest {
         assertEquals(listOf("Living", "Comedor"), saved.rooms)
     }
 
+    @Test fun `sin acciones de prueba en el backend la app no ofrece el simulador`() = runTest(dispatcher) {
+        factory.remote.testActions = false
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        assertEquals(false, vm.uiState.value.testActionsEnabled)
+    }
+
     @Test fun `el motivo del servidor no queda con doble punto`() {
         val msg = HabitatViewModel.describeFailure(DomainAction.SimulateFall, IllegalStateException("HTTP 403: deshabilitadas."))
         assertTrue(msg, !msg.contains(".."))
@@ -110,11 +117,12 @@ class FakeRepository : HabitatRepository {
     var startError: String? = null
     var failNext: String? = null
     var available: List<String>? = null
+    var testActions = true
     val sent = mutableListOf<DomainAction>()
 
     override suspend fun start(): Result<DataSource> {
         startError?.let { return Result.failure(IllegalStateException(it)) }
-        flow.value = RepoSnapshot(MockData.createDemoState(1_000L).copy(availableRooms = available), 1_000L, source)
+        flow.value = RepoSnapshot(MockData.createDemoState(1_000L).copy(availableRooms = available), 1_000L, source, testActions = testActions)
         return Result.success(source)
     }
 

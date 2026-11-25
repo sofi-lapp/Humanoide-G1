@@ -50,6 +50,13 @@ class RemoteHabitatRepositoryTest {
         assertEquals("mujoco:depto_4_ambientes", repo.snapshots.value!!.robotAdapter)
     }
 
+    @Test fun `sabe si el backend tiene habilitadas las acciones de prueba`() = runTest(UnconfinedTestDispatcher()) {
+        server.enqueue(MockResponse().setBody(snapshotJson.replaceFirst("{", "{\"testActions\": false,")))
+        val repo = repo()
+        repo.start()
+        assertEquals(false, repo.snapshots.value!!.testActions)
+    }
+
     @Test fun `guarda propiedades e inspecciones terminadas para verlas sin conexion`() = runTest(UnconfinedTestDispatcher()) {
         server.enqueue(MockResponse().setBody(snapshotJson))
         val cache = FakeCache()

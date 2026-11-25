@@ -2,6 +2,7 @@ package ar.habitat.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -19,7 +20,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
@@ -218,28 +221,19 @@ private fun PropertySheetBody(
                     border = BorderStroke(1.dp, Color(0xFFC9D0D4)),
                 ) {
                     Row(
-                        modifier = Modifier.padding(6.dp),
+                        modifier = Modifier.padding(1.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp),
                     ) {
                         val canDec = !locked && roomCount > 1
                         val canInc = !locked && roomCount < roomOptions.size
-                        Surface(
-                            onClick = { onRoomCountChange(roomCount - 1) },
+                        CounterButton(
+                            icon = Icons.Outlined.Remove,
+                            contentDescription = "Quitar ambiente",
                             enabled = canDec,
-                            shape = RoundedCornerShape(12.dp),
-                            color = DividerSoft.copy(alpha = if (canDec) 1f else 0.35f),
-                            modifier = Modifier.size(34.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Remove,
-                                    contentDescription = "Quitar ambiente",
-                                    tint = DarkInk,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
+                            color = DividerSoft,
+                            onClick = { onRoomCountChange(roomCount - 1) },
+                        )
                         Text(
                             text = roomCount.toString(),
                             fontSize = 14.sp,
@@ -248,22 +242,13 @@ private fun PropertySheetBody(
                             textAlign = TextAlign.Center,
                             modifier = Modifier.width(22.dp),
                         )
-                        Surface(
-                            onClick = { onRoomCountChange(roomCount + 1) },
+                        CounterButton(
+                            icon = Icons.Outlined.Add,
+                            contentDescription = "Agregar ambiente",
                             enabled = canInc,
-                            shape = RoundedCornerShape(12.dp),
-                            color = SteelAccent.copy(alpha = if (canInc) 1f else 0.35f),
-                            modifier = Modifier.size(34.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Add,
-                                    contentDescription = "Agregar ambiente",
-                                    tint = DarkInk,
-                                    modifier = Modifier.size(16.dp),
-                                )
-                            }
-                        }
+                            color = SteelAccent,
+                            onClick = { onRoomCountChange(roomCount + 1) },
+                        )
                     }
                 }
             }
@@ -333,6 +318,39 @@ private fun PropertyField(
             ),
             modifier = Modifier.fillMaxWidth(),
         )
+    }
+}
+
+// Botón +/- del contador: área táctil de 48dp con el cuadro visible de 34dp
+@Composable
+private fun CounterButton(
+    icon: ImageVector,
+    contentDescription: String,
+    enabled: Boolean,
+    color: Color,
+    onClick: () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(color.copy(alpha = if (enabled) 1f else 0.35f)),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = DarkInk,
+                modifier = Modifier.size(16.dp),
+            )
+        }
     }
 }
 

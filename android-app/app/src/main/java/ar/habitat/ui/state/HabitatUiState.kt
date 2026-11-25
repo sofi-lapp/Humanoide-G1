@@ -65,6 +65,8 @@ data class HabitatUiState(
     val dataSource: DataSource = DataSource.Live,
     /** Orden o acción que no llegó; se muestra hasta que el operador la descarta. */
     val actionError: String? = null,
+    /** Si el backend acepta las acciones del «Simulador de pruebas»; si no, el panel no se muestra. */
+    val testActionsEnabled: Boolean = true,
     /** Última URL de backend usada, recordada entre sesiones. */
     val savedServerUrl: String = "",
 ) {
@@ -250,7 +252,7 @@ class HabitatViewModel(
         _uiState.update { current ->
             // Si el servidor reinició o cambió de historial, la lista de alertas puede achicarse: no hay popup.
             withDomain(current, snapshot.state, current.nowMs.coerceAtLeast(snapshot.serverNowMs))
-                .copy(dataSource = snapshot.source)
+                .copy(dataSource = snapshot.source, testActionsEnabled = snapshot.testActions)
         }
     }
 

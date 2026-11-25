@@ -1,6 +1,7 @@
 package ar.habitat.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -13,7 +14,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -57,20 +62,28 @@ fun TopBar(
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     if (onBack != null) {
-                        Surface(
-                            onClick = onBack,
-                            shape = CircleShape,
-                            color = Color.White,
-                            shadowElevation = 1.dp,
-                            modifier = Modifier.size(40.dp),
+                        // Área táctil de 48dp; el círculo visible sigue siendo de 40dp
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .clickable(role = Role.Button, onClick = onBack),
+                            contentAlignment = Alignment.Center,
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
-                                    contentDescription = stringResource(R.string.cd_back),
-                                    tint = DarkInk,
-                                    modifier = Modifier.size(19.dp),
-                                )
+                            Surface(
+                                shape = CircleShape,
+                                color = Color.White,
+                                shadowElevation = 1.dp,
+                                modifier = Modifier.size(40.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
+                                        contentDescription = stringResource(R.string.cd_back),
+                                        tint = DarkInk,
+                                        modifier = Modifier.size(19.dp),
+                                    )
+                                }
                             }
                         }
                     }
@@ -93,6 +106,7 @@ fun TopBar(
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.semantics { heading() },
                         )
                     }
                 }

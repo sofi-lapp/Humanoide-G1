@@ -1,7 +1,10 @@
 package ar.habitat.ui.components
 
+import android.media.AudioManager
+import android.media.ToneGenerator
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -16,11 +19,15 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -31,6 +38,7 @@ import ar.habitat.R
 import ar.habitat.model.AlertItem
 import ar.habitat.model.AlertSeverity
 import ar.habitat.ui.theme.*
+import kotlinx.coroutines.delay
 
 @Composable
 fun IncidentPopupDialog(
@@ -43,10 +51,30 @@ fun IncidentPopupDialog(
     val iconBoxBg = if (isCritical) ErrorIncident else WarningBannerBorder
     val iconTint = if (isCritical) Color.White else Color(0xFF3A2800)
     val labelColor = if (isCritical) ErrorPopupLabel else WarningBannerBorder
+    val haptics = LocalHapticFeedback.current
+
+    // Alarma crítica: realimentación redundante (vibración + tono corto) además de lo visual
+    LaunchedEffect(alert.id) {
+        if (isCritical) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            val tone = runCatching { ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80) }.getOrNull()
+            try {
+                tone?.startTone(ToneGenerator.TONE_PROP_BEEP2, 300)
+                delay(350)
+            } finally {
+                tone?.release()
+            }
+        }
+    }
 
     Dialog(
         onDismissRequest = onClose,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
+        // Una crítica no se descarta tocando afuera ni con "atrás": sólo con los botones explícitos
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            dismissOnBackPress = !isCritical,
+            dismissOnClickOutside = !isCritical,
+        ),
     ) {
         Box(
             modifier = Modifier
@@ -106,13 +134,21 @@ fun IncidentPopupDialog(
                                         letterSpacing = 1.76.sp,
                                         color = labelColor,
                                     )
-                                    Surface(
-                                        onClick = onClose,
-                                        shape = CircleShape,
-                                        color = Color.White.copy(alpha = 0.10f),
-                                        modifier = Modifier.size(32.dp),
+                                    // Área táctil de 48dp con el círculo visible de 32dp
+                                    Box(
+                                        modifier = Modifier
+                                            .size(48.dp)
+                                            .clip(CircleShape)
+                                            .clickable(role = Role.Button, onClick = onClose),
+                                        contentAlignment = Alignment.Center,
                                     ) {
-                                        Box(contentAlignment = Alignment.Center) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(32.dp)
+                                                .clip(CircleShape)
+                                                .background(Color.White.copy(alpha = 0.10f)),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.Close,
                                                 contentDescription = stringResource(R.string.cd_close),

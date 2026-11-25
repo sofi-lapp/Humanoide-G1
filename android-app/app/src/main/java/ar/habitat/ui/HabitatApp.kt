@@ -3,9 +3,15 @@ package ar.habitat.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ar.habitat.data.repository.DataSource
+import ar.habitat.ui.components.ActionErrorBanner
+import ar.habitat.ui.components.OfflineCacheBanner
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,13 +32,15 @@ import ar.habitat.ui.theme.MdSurface
 
 @Composable
 fun HabitatApp(viewModel: HabitatViewModel) {
-    val state by viewModel.uiState.collectAsState()
+    // Con lifecycle: la pantalla deja de colectar estados cuando la app no está visible.
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
 
     if (!state.connected) {
         ConnectScreen(
             onConnect = viewModel::connect,
             connecting = state.connecting,
             error = state.connectError,
+            initialServerUrl = state.savedServerUrl,
         )
         return
     }
@@ -180,6 +188,16 @@ fun HabitatApp(viewModel: HabitatViewModel) {
                 onClose = viewModel::dismissPopupAlert,
                 onViewAlert = viewModel::viewPopupAlert,
             )
+        }
+
+        Column(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+            if (state.dataSource == DataSource.Cache) OfflineCacheBanner()
+            state.actionError?.let { ActionErrorBanner(message = it, onDismiss = viewModel::dismissActionError) }
         }
 
         state.pendingDialog?.let { dialog ->

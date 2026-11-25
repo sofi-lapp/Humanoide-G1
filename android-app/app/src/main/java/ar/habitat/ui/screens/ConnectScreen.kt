@@ -53,10 +53,12 @@ fun ConnectScreen(
     initialPhase: ConnectPhase = ConnectPhase.Scanning,
     connecting: Boolean = false,
     error: String = "",
+    initialServerUrl: String = "",
     modifier: Modifier = Modifier,
 ) {
     var phase by rememberSaveable { mutableStateOf(initialPhase) }
-    var serverUrl by rememberSaveable { mutableStateOf("http://10.0.2.2:8000") }
+    // La última URL usada llega de DataStore; si todavía no hay ninguna, la del emulador.
+    var serverUrl by rememberSaveable(initialServerUrl) { mutableStateOf(initialServerUrl.ifBlank { "http://10.0.2.2:8000" }) }
     var demoMode by rememberSaveable { mutableStateOf(false) }
 
     // Si el intento de conexión falló, vuelve a la selección para corregir la dirección.

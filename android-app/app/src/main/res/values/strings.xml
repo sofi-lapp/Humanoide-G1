@@ -117,4 +117,6 @@
     <string name="cd_robot_menu">Abrir menú del robot</string>
     <string name="cd_unitree">Robot Unitree G1</string>
     <string name="cd_route_map">Representación esquemática del recorrido del robot</string>
+    <string name="cd_dismiss_error">Descartar aviso</string>
+    <string name="offline_cache_banner">Sin conexión con el robot. Ves las propiedades y el historial guardados en el teléfono; los comandos se habilitan cuando vuelva el enlace.</string>
 </resources>

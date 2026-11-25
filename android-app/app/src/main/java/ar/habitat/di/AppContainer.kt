@@ -1,0 +1,40 @@
+package ar.habitat.di
+
+import android.content.Context
+import ar.habitat.data.local.DataStoreSettings
+import ar.habitat.data.local.HabitatDatabase
+import ar.habitat.data.local.RoomHabitatCache
+import ar.habitat.data.remote.HabitatNetwork
+import ar.habitat.data.repository.DemoHabitatRepository
+import ar.habitat.data.repository.HabitatRepository
+import ar.habitat.data.repository.RemoteHabitatRepository
+import ar.habitat.data.repository.RepositoryFactory
+import ar.habitat.data.repository.SettingsStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+
+/**
+ * Inyección de dependencias manual: un único lugar crea las piezas con estado (red, bases, preferencias) y las
+ * reparte. Cada repositorio recibe su propio scope y lo cancela en `close()`.
+ */
+class AppContainer(context: Context) : RepositoryFactory {
+    private val network = HabitatNetwork()
+    private val demoDb by lazy { HabitatDatabase.open(context, "habitat-demo.db") }
+    private val remoteDb by lazy { HabitatDatabase.open(context, "habitat-remote-cache.db") }
+
+    val settings: SettingsStore = DataStoreSettings(context.applicationContext)
+
+    override fun demo(): HabitatRepository =
+        DemoHabitatRepository(RoomHabitatCache(demoDb.dao(), "demo"), newScope())
+
+    override fun remote(baseUrl: String): HabitatRepository = RemoteHabitatRepository(
+        baseUrl = baseUrl,
+        service = network.service(baseUrl),
+        telemetry = network,
+        cache = RoomHabitatCache(remoteDb.dao(), baseUrl),
+        scope = newScope(),
+    )
+
+    private fun newScope() = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+}

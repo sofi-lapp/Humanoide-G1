@@ -85,13 +85,16 @@ fun PlanningScreen(
                     }
                 }
             } else {
+                // weight(1f): la lista ocupa el alto libre y la barra de acción queda fija debajo
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
                     contentPadding = PaddingValues(
                         start = 20.dp,
                         end = 20.dp,
                         top = 20.dp,
-                        bottom = 210.dp,
+                        bottom = 24.dp,
                     ),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
@@ -317,46 +320,39 @@ fun PlanningScreen(
                         }
                     }
                 }
-            }
-        }
-
-        // Fixed bottom mission-action-bar directly above BottomNav (App.tsx:1067-1084)
-        if (property != null) {
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(bottom = 86.dp),
-                color = MdSurface.copy(alpha = 0.95f),
-                shadowElevation = 6.dp,
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    HorizontalDivider(color = MdOutlineVariant)
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        if (startDisabledReason.isNotBlank()) {
-                            Text(
-                                text = startDisabledReason,
-                                fontSize = 11.sp,
-                                lineHeight = 14.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = WarningPillText,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.padding(bottom = 6.dp),
+                // Barra de acción fija sobre la NavigationBar (App.tsx:1067-1084)
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MdSurface.copy(alpha = 0.95f),
+                    shadowElevation = 6.dp,
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        HorizontalDivider(color = MdOutlineVariant)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 20.dp, vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                        ) {
+                            if (startDisabledReason.isNotBlank()) {
+                                Text(
+                                    text = startDisabledReason,
+                                    fontSize = 11.sp,
+                                    lineHeight = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = WarningPillText,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(bottom = 6.dp),
+                                )
+                            }
+                            HabitatButton(
+                                text = stringResource(R.string.plan_start_cta),
+                                onClick = onStartInspection,
+                                enabled = startDisabledReason.isBlank(),
+                                icon = Icons.Outlined.PlayArrow,
+                                modifier = Modifier.fillMaxWidth(),
                             )
                         }
-                        HabitatButton(
-                            text = stringResource(R.string.plan_start_cta),
-                            onClick = onStartInspection,
-                            enabled = startDisabledReason.isBlank(),
-                            icon = Icons.Outlined.PlayArrow,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
                     }
                 }
             }

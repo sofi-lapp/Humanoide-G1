@@ -1,0 +1,131 @@
+package ar.habitat.ui.state
+
+import androidx.lifecycle.SavedStateHandle
+import ar.habitat.data.MockData
+import ar.habitat.data.repository.DataSource
+import ar.habitat.data.repository.HabitatRepository
+import ar.habitat.data.repository.RepoSnapshot
+import ar.habitat.data.repository.RepositoryFactory
+import ar.habitat.data.repository.SettingsStore
+import ar.habitat.domain.DomainAction
+import ar.habitat.model.Command
+import ar.habitat.model.CommandArgs
+import ar.habitat.model.Screen
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class HabitatViewModelTest {
+    private val dispatcher = StandardTestDispatcher()
+
+    @Before fun setUp() = Dispatchers.setMain(dispatcher)
+    @After fun tearDown() = Dispatchers.resetMain()
+
+    private val settings = FakeSettings()
+    private val factory = FakeFactory()
+
+    private fun TestScope.vm(handle: SavedStateHandle = SavedStateHandle()) =
+        HabitatViewModel(handle, factory, settings, uiClockMs = 0).also { runCurrent() }
+
+    @Test fun `una orden que no llega se muestra al operador con su nombre`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        factory.remote.failNext = "HTTP 503"
+        vm.dispatchDomain(DomainAction.SendCommand(Command.C06, CommandArgs(confirmed = true))); runCurrent()
+        val error = vm.uiState.value.actionError
+        assertNotNull(error)
+        assertTrue(error!!.contains(Command.C06.label) && error.contains("HTTP 503"))
+        vm.dismissActionError()
+        assertNull(vm.uiState.value.actionError)
+    }
+
+    @Test fun `el motivo del servidor no queda con doble punto`() {
+        val msg = HabitatViewModel.describeFailure(DomainAction.SimulateFall, IllegalStateException("HTTP 403: deshabilitadas."))
+        assertTrue(msg, !msg.contains(".."))
+    }
+
+    @Test fun `la pantalla y el modo sobreviven a que Android mate el proceso`() = runTest(dispatcher) {
+        val handle = SavedStateHandle()
+        val first = vm(handle)
+        first.connect("http://robot:8000"); runCurrent()
+        first.navigate(Screen.History)
+
+        val restored = vm(handle)
+        assertEquals(Screen.History, restored.uiState.value.screen)
+        assertTrue(restored.uiState.value.connected)
+        assertEquals("http://robot:8000", factory.lastRemoteUrl)
+    }
+
+    @Test fun `la url del backend se recuerda entre sesiones`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        assertEquals("http://robot:8000", settings.url.value)
+    }
+
+    @Test fun `sin conexion muestra los datos guardados y avisa que son guardados`() = runTest(dispatcher) {
+        factory.remote.source = DataSource.Cache
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        assertTrue(vm.uiState.value.connected)
+        assertEquals(DataSource.Cache, vm.uiState.value.dataSource)
+    }
+
+    @Test fun `si no hay servidor ni datos guardados explica por que no conecta`() = runTest(dispatcher) {
+        factory.remote.startError = "Connection refused"
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        assertTrue(!vm.uiState.value.connected && vm.uiState.value.connectError.contains("Connection refused"))
+    }
+}
+
+class FakeRepository : HabitatRepository {
+    private val flow = MutableStateFlow<RepoSnapshot?>(null)
+    override val snapshots: StateFlow<RepoSnapshot?> = flow
+    var source = DataSource.Live
+    var startError: String? = null
+    var failNext: String? = null
+    val sent = mutableListOf<DomainAction>()
+
+    override suspend fun start(): Result<DataSource> {
+        startError?.let { return Result.failure(IllegalStateException(it)) }
+        flow.value = RepoSnapshot(MockData.createDemoState(1_000L), 1_000L, source)
+        return Result.success(source)
+    }
+
+    override suspend fun dispatch(action: DomainAction): Result<Unit> {
+        failNext?.let { failNext = null; return Result.failure(IllegalStateException(it)) }
+        sent += action
+        return Result.success(Unit)
+    }
+
+    override fun close() = Unit
+}
+
+class FakeFactory : RepositoryFactory {
+    val remote = FakeRepository()
+    val demo = FakeRepository()
+    var lastRemoteUrl: String? = null
+    override fun demo(): HabitatRepository = demo
+    override fun remote(baseUrl: String): HabitatRepository = remote.also { lastRemoteUrl = baseUrl }
+}
+
+class FakeSettings : SettingsStore {
+    val url = MutableStateFlow("")
+    override val serverUrl = url
+    override suspend fun saveServerUrl(url: String) { this.url.value = url }
+}

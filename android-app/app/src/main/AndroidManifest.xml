@@ -3,6 +3,7 @@
 
     <!-- usesCleartextTraffic: solo desarrollo, el backend local va por http. Restringir a la red local o pasar a https antes de producción. -->
     <application
+        android:name=".HabitatApplication"
         android:usesCleartextTraffic="true"
         android:label="@string/app_name"
         android:supportsRtl="true"

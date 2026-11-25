@@ -5,12 +5,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.lifecycle.ViewModelProvider
+import androidx.activity.viewModels
 import ar.habitat.ui.HabitatApp
 import ar.habitat.ui.state.HabitatViewModel
 import ar.habitat.ui.theme.HabitatTheme
 
 class MainActivity : ComponentActivity() {
+    private val viewModel: HabitatViewModel by viewModels { HabitatViewModel.Factory }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(
@@ -23,7 +25,6 @@ class MainActivity : ComponentActivity() {
                 darkScrim = android.graphics.Color.TRANSPARENT,
             ),
         )
-        val viewModel = ViewModelProvider(this)[HabitatViewModel::class.java]
         setContent {
             HabitatTheme {
                 HabitatApp(viewModel = viewModel)

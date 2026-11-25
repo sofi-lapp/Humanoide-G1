@@ -1,24 +1,31 @@
 package ar.habitat.ui.state
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import ar.habitat.HabitatApplication
 import ar.habitat.data.MockData
-import ar.habitat.data.remote.RemoteApi
-import ar.habitat.data.remote.Snapshot
+import ar.habitat.data.remote.HabitatNetwork
+import ar.habitat.data.repository.DataSource
+import ar.habitat.data.repository.HabitatRepository
+import ar.habitat.data.repository.RepoSnapshot
+import ar.habitat.data.repository.RepositoryFactory
+import ar.habitat.data.repository.SettingsStore
 import ar.habitat.domain.DomainAction
 import ar.habitat.domain.HabitatDomain
 import ar.habitat.model.*
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.withContext
-import okhttp3.WebSocket
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -54,6 +61,12 @@ data class HabitatUiState(
     val remoteUrl: String = "",
     val connecting: Boolean = false,
     val connectError: String = "",
+    /** Live: estado en vivo. Cache: lo guardado en el teléfono, sin conexión (solo lectura). */
+    val dataSource: DataSource = DataSource.Live,
+    /** Orden o acción que no llegó; se muestra hasta que el operador la descarta. */
+    val actionError: String? = null,
+    /** Última URL de backend usada, recordada entre sesiones. */
+    val savedServerUrl: String = "",
 ) {
     val isRemote: Boolean
         get() = remoteUrl.isNotEmpty()
@@ -85,11 +98,14 @@ data class HabitatUiState(
     val telemetryAgeMs: Long
         get() = (nowMs - domain.lastUpdateMs).coerceAtLeast(0L)
 
+    /** Antes era una "latencia simulada" inventada con el reloj; ahora es la antigüedad real del último dato. */
     val latencyLabel: String
         get() = when {
+            dataSource == DataSource.Cache -> "Sin conexión · datos guardados"
             !domain.link || freshness == TelemetryFreshness.Disconnected -> "Sin señal"
             freshness == TelemetryFreshness.Stale -> "Antigüedad de datos: ${telemetryAgeMs} ms"
-            else -> "Latencia simulada: ${18 + ((nowMs / 500L) % 7L).toInt()} ms"
+            isRemote -> "Último dato hace ${telemetryAgeMs} ms"
+            else -> "Modo demo · sin red"
         }
 
     val activeRoom: RoomResult?
@@ -164,47 +180,49 @@ object HabitatFormatters {
     }
 }
 
-class HabitatViewModel : ViewModel() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+class HabitatViewModel(
+    private val saved: SavedStateHandle,
+    private val repositories: RepositoryFactory,
+    private val settings: SettingsStore,
+    /** Cada cuánto avanza el reloj de la interfaz; 0 lo apaga (los tests manejan el tiempo a mano). */
+    private val uiClockMs: Long = 500L,
+) : ViewModel() {
 
-    private val _uiState = MutableStateFlow(HabitatUiState())
+    // Lo mínimo para reconstruir la sesión si Android mata el proceso: modo, pantalla y selección.
+    private val _uiState = MutableStateFlow(
+        HabitatUiState(
+            screen = saved[KEY_SCREEN] ?: Screen.Properties,
+            selectedPropertyId = saved[KEY_PROPERTY] ?: "",
+            missionViewId = saved[KEY_MISSION_VIEW] ?: "",
+        ),
+    )
     val uiState: StateFlow<HabitatUiState> = _uiState.asStateFlow()
 
+    private var repository: HabitatRepository? = null
+    private var snapshotsJob: Job? = null
+
+    /** Diferencia entre el reloj del servidor y el del teléfono: la antigüedad del dato se mide con el del servidor. */
+    private var clockOffsetMs: Long = 0L
+
     init {
-        scope.launch {
+        if (uiClockMs > 0) viewModelScope.launch {
+            // Solo avanza el reloj de la interfaz: si dejan de llegar estados, la antigüedad crece sola.
             while (isActive) {
-                delay(500L)
-                tick()
+                delay(uiClockMs)
+                _uiState.update { it.copy(nowMs = System.currentTimeMillis() + clockOffsetMs) }
             }
+        }
+        viewModelScope.launch { settings.serverUrl.collect { url -> _uiState.update { it.copy(savedServerUrl = url) } } }
+        when (val mode = saved.get<String>(KEY_MODE).orEmpty()) {
+            "" -> Unit
+            MODE_DEMO -> open(null, restoring = true)
+            else -> open(mode, restoring = true)
         }
     }
 
     override fun onCleared() {
-        closeRemote()
-        scope.cancel()
+        repository?.close()
         super.onCleared()
-    }
-
-    // ---- Conexión con el backend ----
-    private var api: RemoteApi? = null
-    private var socket: WebSocket? = null
-    private var reconnectJob: Job? = null
-
-    /** Diferencia entre el reloj del servidor y el del teléfono: la antigüedad del dato se mide con el reloj del servidor. */
-    @Volatile
-    private var clockOffsetMs: Long = 0L
-
-    private fun serverNow(): Long = System.currentTimeMillis() + clockOffsetMs
-
-    private fun tick() {
-        if (_uiState.value.isRemote) {
-            // Con backend, el estado lo decide el servidor. Aquí solo avanza el reloj: si dejan de llegar
-            // instantáneas, la antigüedad crece y la interfaz pasa a «datos antiguos» y «desconectado».
-            _uiState.update { it.copy(nowMs = serverNow()) }
-            return
-        }
-        val now = System.currentTimeMillis()
-        _uiState.update { current -> withDomain(current, HabitatDomain.transition(current.domain, DomainAction.Tick, now), now) }
     }
 
     private fun withDomain(current: HabitatUiState, nextDomain: DomainState, now: Long): HabitatUiState {
@@ -223,107 +241,96 @@ class HabitatViewModel : ViewModel() {
         )
     }
 
-    private fun applySnapshot(snapshot: Snapshot) {
-        clockOffsetMs = snapshot.serverNowMs - System.currentTimeMillis()
+    private fun applySnapshot(snapshot: RepoSnapshot) {
+        clockOffsetMs = if (snapshot.source == DataSource.Live) snapshot.serverNowMs - System.currentTimeMillis() else 0L
         _uiState.update { current ->
             // Si el servidor reinició o cambió de historial, la lista de alertas puede achicarse: no hay popup.
-            withDomain(current, snapshot.state, snapshot.serverNowMs)
+            withDomain(current, snapshot.state, current.nowMs.coerceAtLeast(snapshot.serverNowMs))
+                .copy(dataSource = snapshot.source)
         }
     }
 
+    /** Toda intención pasa por el repositorio. Si no llega, el operador se entera: no se descarta en silencio. */
     fun dispatchDomain(action: DomainAction) {
-        val remote = api
-        if (_uiState.value.isRemote && remote != null) {
-            scope.launch {
-                val snapshot = withContext(Dispatchers.IO) { runCatching { remote.send(action) }.getOrNull() }
-                if (snapshot != null) applySnapshot(snapshot)
-            }
-            return
+        val repo = repository ?: return
+        viewModelScope.launch {
+            repo.dispatch(action).onFailure { error -> _uiState.update { it.copy(actionError = describeFailure(action, error)) } }
         }
-        val now = System.currentTimeMillis()
-        _uiState.update { current -> withDomain(current, HabitatDomain.transition(current.domain, action, now), now) }
+    }
+
+    fun dismissActionError() {
+        _uiState.update { it.copy(actionError = null) }
     }
 
     /** `serverUrl` vacío o nulo = modo demo, sin backend. */
-    fun connect(serverUrl: String?) {
-        if (serverUrl.isNullOrBlank()) {
-            onConnect()
-            return
-        }
-        val remote = RemoteApi(serverUrl)
+    fun connect(serverUrl: String?) = open(serverUrl, restoring = false)
+
+    private fun open(serverUrl: String?, restoring: Boolean) {
+        val url = serverUrl?.takeIf { it.isNotBlank() }?.let(HabitatNetwork::normalize)
+        val repo = if (url == null) repositories.demo() else repositories.remote(url)
         _uiState.update { it.copy(connecting = true, connectError = "") }
-        scope.launch {
-            val result = withContext(Dispatchers.IO) { runCatching { remote.fetchState() } }
-            val snapshot = result.getOrNull()
-            if (snapshot == null) {
-                val reason = result.exceptionOrNull()?.message.orEmpty()
+        viewModelScope.launch {
+            val started = repo.start()
+            started.exceptionOrNull()?.let { error ->
+                repo.close()
+                saved[KEY_MODE] = ""
                 _uiState.update {
-                    it.copy(connecting = false, connectError = "No se pudo conectar con ${remote.baseUrl}. $reason".trim())
+                    it.copy(connecting = false, connected = false, connectError = "No se pudo conectar con $url. ${error.message.orEmpty()}".trim())
                 }
                 return@launch
             }
-            api = remote
-            applySnapshot(snapshot)
-            _uiState.update {
-                it.copy(
+            repository?.close()
+            repository = repo
+            saved[KEY_MODE] = url ?: MODE_DEMO
+            if (url != null) settings.saveServerUrl(url)
+            snapshotsJob?.cancel()
+            snapshotsJob = launch { repo.snapshots.filterNotNull().collect(::applySnapshot) }
+            _uiState.update { state ->
+                state.copy(
                     connecting = false,
                     connected = true,
-                    screen = Screen.Properties,
-                    remoteUrl = remote.baseUrl,
-                    selectedPropertyId = snapshot.state.properties.firstOrNull()?.id.orEmpty(),
+                    remoteUrl = url.orEmpty(),
+                    screen = if (restoring) state.screen else Screen.Properties,
+                    selectedPropertyId = state.selectedPropertyId.ifBlank {
+                        repo.snapshots.value?.state?.properties?.firstOrNull()?.id.orEmpty()
+                    },
                 )
             }
-            openTelemetry(remote)
+            persistNavigation()
         }
     }
 
-    private fun openTelemetry(remote: RemoteApi) {
-        socket?.cancel()
-        socket = remote.openTelemetry(
-            onSnapshot = ::applySnapshot,
-            onClosed = {
-                // Reintenta mientras siga el modo remoto. Sin datos nuevos, la interfaz ya muestra la desconexión.
-                reconnectJob?.cancel()
-                reconnectJob = scope.launch {
-                    delay(2000L)
-                    if (api === remote && _uiState.value.isRemote) openTelemetry(remote)
-                }
-            },
-        )
-    }
-
-    private fun closeRemote() {
-        reconnectJob?.cancel()
-        socket?.cancel()
-        socket = null
-        api = null
-    }
-
-    fun onConnect() {
-        _uiState.update { it.copy(connected = true, screen = Screen.Properties) }
-    }
-
     fun onDisconnectToScan() {
-        val wasRemote = _uiState.value.isRemote
-        closeRemote()
+        repository?.close()
+        repository = null
+        snapshotsJob?.cancel()
+        saved[KEY_MODE] = ""
         _uiState.update {
             it.copy(
                 connected = false,
                 remoteUrl = "",
                 connecting = false,
-                // Al salir de un backend, vuelve el estado de demostración local.
-                domain = if (wasRemote) MockData.createDemoState() else it.domain,
-                checkItems = if (wasRemote) List(MockData.prechecks.size) { false } else it.checkItems,
+                dataSource = DataSource.Live,
+                checkItems = List(MockData.prechecks.size) { false },
             )
         }
     }
 
     fun navigate(screen: Screen) {
         _uiState.update { it.copy(screen = screen) }
+        persistNavigation()
     }
 
     fun selectPropertyForPlan(propertyId: String) {
         _uiState.update { it.copy(selectedPropertyId = propertyId, screen = Screen.Plan) }
+        persistNavigation()
+    }
+
+    private fun persistNavigation() {
+        val state = _uiState.value
+        saved[KEY_SCREEN] = state.screen
+        saved[KEY_PROPERTY] = state.selectedPropertyId
+        saved[KEY_MISSION_VIEW] = state.missionViewId
     }
 
     fun openCreatePropertySheet() {
@@ -367,13 +374,17 @@ class HabitatViewModel : ViewModel() {
         val validationError = HabitatDomain.validateProperty(property)
         if (validationError.isNotBlank()) return validationError
 
-        dispatchDomain(DomainAction.SaveProperty(property))
-        _uiState.update {
-            it.copy(
-                selectedPropertyId = property.id,
-                propertySheetMode = PropertySheetMode.Closed,
-                editingProperty = null,
-            )
+        val repo = repository ?: return ""
+        viewModelScope.launch {
+            // El formulario se cierra solo si el guardado llegó; si no, queda abierto con el aviso.
+            repo.dispatch(DomainAction.SaveProperty(property))
+                .onSuccess {
+                    _uiState.update {
+                        it.copy(selectedPropertyId = property.id, propertySheetMode = PropertySheetMode.Closed, editingProperty = null)
+                    }
+                    persistNavigation()
+                }
+                .onFailure { error -> _uiState.update { it.copy(actionError = describeFailure(DomainAction.SaveProperty(property), error)) } }
         }
         return ""
     }
@@ -417,9 +428,6 @@ class HabitatViewModel : ViewModel() {
             return
         }
         dispatchDomain(DomainAction.SendCommand(command, args))
-        if (command == Command.C01) {
-            _uiState.update { it.copy(missionViewId = "", screen = Screen.Mission) }
-        }
     }
 
     fun setDialogPresence(checked: Boolean) {
@@ -444,10 +452,12 @@ class HabitatViewModel : ViewModel() {
                 screen = if (dialog.command == Command.C01) Screen.Mission else state.screen,
             )
         }
+        persistNavigation()
     }
 
     fun selectViewedMission(missionId: String) {
         _uiState.update { it.copy(missionViewId = missionId) }
+        persistNavigation()
     }
 
     fun toggleSimulator() {
@@ -485,6 +495,7 @@ class HabitatViewModel : ViewModel() {
                 screen = Screen.Alerts,
             )
         }
+        persistNavigation()
     }
 
     fun openMissionReport(missionId: String) {
@@ -493,5 +504,35 @@ class HabitatViewModel : ViewModel() {
 
     fun closeMissionReport() {
         _uiState.update { it.copy(reportMissionId = null) }
+    }
+
+    companion object {
+        private const val KEY_MODE = "mode"
+        private const val KEY_SCREEN = "screen"
+        private const val KEY_PROPERTY = "selected_property"
+        private const val KEY_MISSION_VIEW = "mission_view"
+        private const val MODE_DEMO = "demo"
+
+        val Factory: ViewModelProvider.Factory = viewModelFactory {
+            initializer {
+                val container = (this[APPLICATION_KEY] as HabitatApplication).container
+                HabitatViewModel(createSavedStateHandle(), container, container.settings)
+            }
+        }
+
+        internal fun describeFailure(action: DomainAction, error: Throwable): String {
+            val what = when (action) {
+                is DomainAction.SendCommand -> "«${action.command.label}»"
+                is DomainAction.SaveProperty -> "la propiedad «${action.property.name}»"
+                else -> "la acción"
+            }
+            val reason = (error.message?.takeIf { it.isNotBlank() } ?: error::class.java.simpleName).trimEnd('.')
+            val stopWarning = if (action is DomainAction.SendCommand && action.command == Command.C06) {
+                " El robot puede NO haberse detenido: acudí al lugar y usá medios físicos."
+            } else {
+                ""
+            }
+            return "No se pudo enviar $what: $reason.$stopWarning"
+        }
     }
 }

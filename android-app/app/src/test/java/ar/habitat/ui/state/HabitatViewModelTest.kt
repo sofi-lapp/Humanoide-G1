@@ -61,6 +61,41 @@ class HabitatViewModelTest {
         assertTrue(vm.uiState.value.connected)
     }
 
+    @Test fun `sin nombre de operador no conecta y lo pide`() = runTest(dispatcher) {
+        settings.name.value = ""
+        val vm = vm()
+        vm.connect("http://robot:8000", operatorName = "   "); runCurrent()
+        assertTrue(!vm.uiState.value.connected)
+        assertEquals("Escribí tu nombre para operar el robot.", vm.uiState.value.connectError)
+        assertEquals(null, factory.lastRemoteUrl) // ni siquiera se intentó abrir la sesión
+    }
+
+    @Test fun `el nombre del operador se recuerda y llega al repositorio`() = runTest(dispatcher) {
+        settings.name.value = ""
+        val vm = vm()
+        vm.connect("http://robot:8000", operatorName = " Lucas ", pairingCode = "4242"); runCurrent()
+        assertTrue(vm.uiState.value.connected)
+        assertEquals("Lucas", settings.name.value)
+        assertEquals("4242", settings.code.value)
+        assertEquals("Lucas" to "4242", factory.lastOperator to factory.lastCode)
+        assertEquals("Lucas", vm.uiState.value.operatorName) // el encabezado muestra quién opera
+    }
+
+    @Test fun `el nombre guardado precarga la conexion`() = runTest(dispatcher) {
+        settings.name.value = "Martina"
+        val vm = vm()
+        assertEquals("Martina", vm.uiState.value.operatorName)
+        vm.connect("http://robot:8000"); runCurrent()
+        assertEquals("Martina", factory.lastOperator)
+    }
+
+    @Test fun `si otro operador tiene el robot se explica al conectar`() = runTest(dispatcher) {
+        factory.remote.startError = "HTTP 409: El robot lo está operando Lucas desde otro dispositivo."
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        assertTrue(!vm.uiState.value.connected && vm.uiState.value.connectError.contains("Lucas"))
+    }
+
     @Test fun `si en unos segundos no aparece ningun robot lo dice`() = runTest(dispatcher) {
         val vm = vm()
         assertTrue(vm.uiState.value.discovering)
@@ -210,14 +245,23 @@ class FakeFactory : RepositoryFactory {
     val remote = FakeRepository()
     val demo = FakeRepository()
     var lastRemoteUrl: String? = null
-    override fun demo(): HabitatRepository = demo
-    override fun remote(baseUrl: String): HabitatRepository = remote.also { lastRemoteUrl = baseUrl }
+    var lastOperator: String? = null
+    var lastCode: String? = null
+    override fun demo(operator: String): HabitatRepository = demo.also { lastOperator = operator }
+    override fun remote(baseUrl: String, operator: String, pairingCode: String?): HabitatRepository =
+        remote.also { lastRemoteUrl = baseUrl; lastOperator = operator; lastCode = pairingCode }
 }
 
 class FakeSettings : SettingsStore {
     val url = MutableStateFlow("")
+    val name = MutableStateFlow("Martina") // la mayoría de los tests ya tienen un operador guardado
+    val code = MutableStateFlow("")
     override val serverUrl = url
+    override val operatorName = name
+    override val pairingCode = code
     override suspend fun saveServerUrl(url: String) { this.url.value = url }
+    override suspend fun saveOperatorName(name: String) { this.name.value = name }
+    override suspend fun savePairingCode(code: String) { this.code.value = code }
 }
 
 class FakeDiscovery : RobotDiscovery {

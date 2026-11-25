@@ -34,11 +34,13 @@ class AppContainer(context: Context) : RepositoryFactory {
         ProbeRobotDiscovery(network, settings.serverUrl.map { saved -> listOf(saved, ProbeRobotDiscovery.EMULATOR_URL) }),
     )
 
-    override fun demo(): HabitatRepository =
-        DemoHabitatRepository(RoomHabitatCache(demoDb.dao(), "demo"), newScope())
+    override fun demo(operator: String): HabitatRepository =
+        DemoHabitatRepository(RoomHabitatCache(demoDb.dao(), "demo"), newScope(), operator = operator)
 
-    override fun remote(baseUrl: String): HabitatRepository = RemoteHabitatRepository(
+    override fun remote(baseUrl: String, operator: String, pairingCode: String?): HabitatRepository = RemoteHabitatRepository(
         baseUrl = baseUrl,
+        operator = operator,
+        pairingCode = pairingCode,
         service = network.service(baseUrl),
         telemetry = network,
         cache = RoomHabitatCache(remoteDb.dao(), baseUrl),

@@ -2,12 +2,17 @@
 
 REST:
   GET  /api/health                       estado del servicio y del adaptador de robot
-  GET  /api/state                        instantánea completa
-  POST /api/actions                      enviar una intención (comando del operador o acción del simulador)
+  GET  /api/state                        instantánea completa (incluye `operator`: quién tiene el robot, o null)
+  POST /api/session                      abrir la sesión del operador {operator, code?} -> {token, operator}
+  DELETE /api/session                    liberarla (header X-Habitat-Session)
+  POST /api/actions                      enviar una intención; exige el header X-Habitat-Session del operador
   GET  /api/missions/{id}/report         informe por ambiente y resultado
   GET  /api/missions/{id}/log            registro horario de la inspección
 WebSocket:
-  /ws/telemetry                          instantánea cada 500 ms (la respuesta de POST /api/actions trae la del momento)
+  /ws/telemetry[?session=<token>]        instantánea cada 500 ms (la respuesta de POST /api/actions trae la del momento)
+
+Operador único: un solo dispositivo manda órdenes; los demás pueden mirar (lecturas y WebSocket abiertos). Otra persona
+recién puede tomar el robot si la sesión vigente no dio señales de vida por SESSION_TTL_MS.
 
 Variables de entorno (ver README.md):
   HABITAT_DB             ruta del SQLite (por defecto backend/data/habitat.db)
@@ -15,6 +20,7 @@ Variables de entorno (ver README.md):
   HABITAT_CORS_ORIGINS   orígenes web permitidos, separados por coma (por defecto ninguno: la app Android no lo necesita)
   HABITAT_ANNOUNCE       0 deja de anunciar el backend en la red local (mDNS `_habitat._tcp`); HABITAT_PORT = puerto anunciado
   HABITAT_ROBOT          mujoco para usar el G1 del simulador (con HABITAT_ESCENARIO y HABITAT_VISOR=1)
+  HABITAT_PAIRING_CODE   si está definido, abrir la sesión exige este código de emparejamiento
 """
 from __future__ import annotations
 
@@ -22,14 +28,15 @@ import asyncio
 import contextlib
 import logging
 import os
+import secrets
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Header, HTTPException, Response, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import domain
 from .models import (
-    Command, DomainState, MissionStatus, RobotState, Scenario, args_from_json, now_ms,
+    Command, DomainState, MissionStatus, OperatorSession, RobotState, Scenario, args_from_json, now_ms,
     property_from_json, to_json,
 )
 from .robot import Incident, RobotAdapter, SimulatedRobot
@@ -39,7 +46,10 @@ from .store import Store
 TICK_S = 0.5
 SAVE_EVERY_S = 5.0
 MAX_EVENTS = 2_000
-CLIENT_TIMEOUT_MS = 10_000  # sin la app del operador por este tiempo, el enlace se da por perdido  # el registro horario crece con cada inspección: se conservan los más recientes
+CLIENT_TIMEOUT_MS = 10_000  # sin la app del operador por este tiempo, el enlace se da por perdido
+SESSION_TTL_MS = 60_000  # sin señales del operador por este tiempo, otra persona puede tomar el robot
+SESSION_HEADER = "X-Habitat-Session"
+NO_SESSION = "Sesión de operador requerida: conectate desde la app."
 
 log = logging.getLogger(__name__)
 
@@ -55,8 +65,10 @@ class Runtime:
         self.dirty = False
         # Watchdog del operador: el enlace no es solo el del robot, también el de la app que lo supervisa.
         self.last_client_ms = now_ms()
-        self.ws_clients = 0
+        self.ws_clients = 0  # solo los WebSocket del operador: quien mira no lo mantiene vivo
         self.watchdog_tripped = False
+        self.session: OperatorSession | None = None
+        self.pairing_code = os.environ.get("HABITAT_PAIRING_CODE") or None
         loaded = store.load()
         if loaded is None:
             self.state = demo_state()
@@ -90,12 +102,50 @@ class Runtime:
 
     def snapshot(self) -> dict[str, Any]:
         return {"serverNowMs": now_ms(), "robotAdapter": self.robot.name, "testActions": self.allow_test_actions,
-                "state": to_json(self.state)}
+                "operator": self.session.operator if self.session else None, "state": to_json(self.state)}
+
+    def _session_alive(self, now: int) -> bool:
+        return self.session is not None and now - self.session.last_seen_ms < SESSION_TTL_MS
+
+    def _taken_by(self) -> HTTPException:
+        return HTTPException(409, f"El robot lo está operando {self.session.operator} desde otro dispositivo.")
+
+    def open_session(self, operator: Any, code: Any = None) -> OperatorSession:
+        name = operator.strip() if isinstance(operator, str) else ""
+        if not 2 <= len(name) <= 40:
+            raise HTTPException(422, "El nombre del operador tiene que tener entre 2 y 40 caracteres.")
+        if self.pairing_code and not (isinstance(code, str) and secrets.compare_digest(code, self.pairing_code)):
+            raise HTTPException(401, "Código de emparejamiento incorrecto.")
+        now = now_ms()
+        # El mismo operador que vuelve (p. ej. reinició la app) reemplaza su sesión; otro tiene que esperar el TTL.
+        if self._session_alive(now) and self.session.operator.casefold() != name.casefold():
+            raise self._taken_by()
+        self.session = OperatorSession(secrets.token_urlsafe(24), name, now)
+        log.info("Sesión de operador abierta: %s", name)
+        return self.session
+
+    def is_operator(self, token: str | None) -> bool:
+        return bool(token) and self.session is not None and secrets.compare_digest(token, self.session.token)
+
+    def require_operator(self, token: str | None) -> None:
+        if self.is_operator(token):
+            return
+        if token and self._session_alive(now_ms()):
+            raise self._taken_by()  # su sesión venció o la reemplazó otro dispositivo
+        raise HTTPException(401, NO_SESSION)
+
+    def close_session(self, token: str | None) -> None:
+        if not self.is_operator(token):
+            raise HTTPException(401, NO_SESSION)
+        log.info("Sesión de operador cerrada: %s", self.session.operator)
+        self.session = None
 
     def client_seen(self) -> None:
         """La app del operador dio señales de vida. Si el watchdog había cortado el enlace, se reconecta (el dominio
         reconcilia y deja la inspección en pausa: nada se mueve sin una orden nueva)."""
         self.last_client_ms = now_ms()
+        if self.session is not None:
+            self.session.last_seen_ms = self.last_client_ms
         if self.watchdog_tripped and not self.state.link:
             self.state = domain.transition(self.state, domain.SetNetwork(True), now_ms(), self.robot)
             self.robot.sync(self.state)
@@ -226,16 +276,9 @@ def create_app(db_path: str | None = None, robot: RobotAdapter | None = None,
     app = FastAPI(title="Habitat Inspection API", version="0.1.0", lifespan=lifespan)
     origins = [o.strip() for o in os.environ.get("HABITAT_CORS_ORIGINS", "").split(",") if o.strip()]
     if origins:  # solo para clientes web; la app Android no pasa por CORS
-        app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
+        app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST", "DELETE"],
+                           allow_headers=["Content-Type", SESSION_HEADER])
     app.state.runtime = runtime
-
-    @app.middleware("http")
-    async def operator_heartbeat(request, call_next):
-        # Señal de vida del operador: sus órdenes (y el WebSocket de telemetría, más abajo). Una lectura no cuenta:
-        # un curl, un monitoreo o el sondeo de descubrimiento mantendrían "vivo" a un operador que ya no está.
-        if request.method == "POST" and request.url.path == "/api/actions":
-            runtime.client_seen()
-        return await call_next(request)
 
     @app.get("/api/health")
     async def health():
@@ -245,8 +288,24 @@ def create_app(db_path: str | None = None, robot: RobotAdapter | None = None,
     async def get_state():
         return runtime.snapshot()
 
+    @app.post("/api/session")
+    async def open_session(body: dict[str, Any]):
+        async with runtime.lock:
+            s = runtime.open_session(body.get("operator"), body.get("code"))
+        return {"token": s.token, "operator": s.operator}
+
+    @app.delete("/api/session", status_code=204)
+    async def close_session(x_habitat_session: str | None = Header(None)):
+        async with runtime.lock:
+            runtime.close_session(x_habitat_session)
+        return Response(status_code=204)
+
     @app.post("/api/actions")
-    async def post_action(body: dict[str, Any]):
+    async def post_action(body: dict[str, Any], x_habitat_session: str | None = Header(None)):
+        runtime.require_operator(x_habitat_session)
+        # Señal de vida del operador: sus órdenes (y su WebSocket, más abajo). Una lectura no cuenta: un curl, un
+        # monitoreo o el sondeo de descubrimiento mantendrían "vivo" a un operador que ya no está.
+        runtime.client_seen()
         return await runtime.dispatch(parse_action(body, runtime.allow_test_actions))
 
     def _mission(mission_id: str):
@@ -266,18 +325,25 @@ def create_app(db_path: str | None = None, robot: RobotAdapter | None = None,
     @app.websocket("/ws/telemetry")
     async def telemetry(ws: WebSocket):
         await ws.accept()
-        runtime.ws_clients += 1
-        runtime.client_seen()
+        token = ws.query_params.get("session")
+        counted = False  # solo el WebSocket del operador cuenta como presencia; el resto solo mira
         try:
             while True:
+                if runtime.is_operator(token) != counted:  # su sesión pudo cerrarse o reemplazarse
+                    counted = not counted
+                    runtime.ws_clients += 1 if counted else -1
+                if counted:
+                    runtime.client_seen()
                 await ws.send_json(runtime.snapshot())
-                runtime.client_seen()  # el envío no falló: la app sigue conectada
+                if counted:
+                    runtime.client_seen()  # el envío no falló: la app sigue conectada
                 await asyncio.sleep(TICK_S)
         except (WebSocketDisconnect, RuntimeError):
             return
         finally:
-            runtime.ws_clients -= 1
-            runtime.last_client_ms = now_ms()  # el plazo del watchdog corre desde que se fue
+            if counted:
+                runtime.ws_clients -= 1
+                runtime.last_client_ms = now_ms()  # el plazo del watchdog corre desde que se fue
 
     return app
 

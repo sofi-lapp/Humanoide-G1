@@ -1,7 +1,7 @@
 <resources>
     <string name="app_name">Habitat Inspection</string>
     <string name="brand_header">HABITAT / INSPECTION</string>
-    <string name="operator_panel_eyebrow">Panel operativo · Martina</string>
+    <string name="operator_panel_eyebrow">Panel operativo · %1$s</string>
     <string name="nav_properties">Propiedades</string>
     <string name="nav_inspection">Inspección</string>
     <string name="nav_alerts">Alertas</string>
@@ -15,6 +15,10 @@
     <string name="connect_server_hint">En el emulador, la PC es 10.0.2.2. En un teléfono, la IP de la PC en la red local.</string>
     <string name="connect_demo">Entrar en modo demo (sin servidor)</string>
     <string name="connect_cta_loading">Conectando…</string>
+    <string name="connect_operator_label">Tu nombre (operador)</string>
+    <string name="connect_operator_hint">Un solo operador por vez puede mandarle órdenes al robot.</string>
+    <string name="connect_pairing_label">Código de emparejamiento (opcional)</string>
+    <string name="connect_pairing_hint">Solo si el servidor lo pide.</string>
 
     <string name="properties_hero_title">Seleccione una propiedad para iniciar la inspección</string>
     <string name="properties_saved_title">Propiedades guardadas</string>

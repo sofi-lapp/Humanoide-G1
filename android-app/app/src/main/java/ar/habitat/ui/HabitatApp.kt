@@ -61,6 +61,8 @@ fun HabitatApp(viewModel: HabitatViewModel) {
             connecting = state.connecting,
             error = state.connectError,
             initialServerUrl = state.savedServerUrl,
+            initialOperatorName = state.operatorName,
+            initialPairingCode = state.pairingCode,
             discoveredRobots = state.discoveredRobots,
             discovering = state.discovering,
         )
@@ -101,6 +103,7 @@ fun HabitatApp(viewModel: HabitatViewModel) {
             when (state.screen) {
                 Screen.Properties -> PropertiesScreen(
                     properties = state.domain.properties,
+                    operatorName = state.operatorName,
                     battery = state.domain.battery,
                     linkOnline = state.domain.link,
                     freshness = state.freshness,

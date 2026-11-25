@@ -19,7 +19,9 @@ import okhttp3.WebSocketListener
 import retrofit2.Retrofit
 import retrofit2.converter.moshi.MoshiConverterFactory
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
+import retrofit2.http.Header
 import retrofit2.http.POST
 import java.util.concurrent.TimeUnit
 
@@ -29,8 +31,16 @@ data class Snapshot(
     val robotAdapter: String = "",
     /** El backend publica si acepta las acciones del «Simulador de pruebas»; los anteriores a esto siempre las aceptaban. */
     val testActions: Boolean = true,
+    /** Quién tiene la sesión de operador en el backend (null: nadie, o un backend anterior a las sesiones). */
+    val operator: String? = null,
     val state: DomainState,
 )
+
+/** Pedido y respuesta de `POST /api/session`: un solo operador manda órdenes; el token va en cada una. */
+data class SessionRequest(val operator: String, val code: String? = null)
+data class Session(val token: String, val operator: String)
+
+const val SESSION_HEADER = "X-Habitat-Session"
 
 /** Respuesta de `/api/health`: alcanza para saber que del otro lado hay un backend de Habitat. */
 data class Health(val ok: Boolean, val robotAdapter: String = "", val testActions: Boolean = false)
@@ -43,13 +53,21 @@ interface HabitatService {
     @GET("api/state")
     suspend fun state(): Snapshot
 
+    @POST("api/session")
+    suspend fun openSession(@Body body: SessionRequest): Session
+
+    @DELETE("api/session")
+    suspend fun closeSession(@Header(SESSION_HEADER) token: String): retrofit2.Response<Unit>
+
+    /** Sin el token de la sesión vigente el backend responde 401 (o 409 si el robot lo opera otro). */
     @POST("api/actions")
-    suspend fun send(@Body action: Map<String, @JvmSuppressWildcards Any?>): Snapshot
+    suspend fun send(@Header(SESSION_HEADER) token: String?, @Body action: Map<String, @JvmSuppressWildcards Any?>): Snapshot
 }
 
 /** Telemetría en vivo. Separada de Retrofit porque es un WebSocket, no REST. */
 interface TelemetrySource {
-    fun open(baseUrl: String): Flow<Snapshot>
+    /** Con [token], el socket cuenta como presencia del operador (watchdog); sin él, solo mira. */
+    fun open(baseUrl: String, token: String?): Flow<Snapshot>
 }
 
 /**
@@ -79,8 +97,9 @@ class HabitatNetwork : TelemetrySource {
         .create(HabitatService::class.java)
 
     /** El flujo termina (con error o sin él) cuando se cierra el socket; quien lo colecta decide si reintenta. */
-    override fun open(baseUrl: String): Flow<Snapshot> = callbackFlow {
-        val url = normalize(baseUrl).replaceFirst("http", "ws") + "/ws/telemetry"
+    override fun open(baseUrl: String, token: String?): Flow<Snapshot> = callbackFlow {
+        val query = token?.let { "?session=" + java.net.URLEncoder.encode(it, "UTF-8") }.orEmpty()
+        val url = normalize(baseUrl).replaceFirst("http", "ws") + "/ws/telemetry" + query
         val socket = wsClient.newWebSocket(Request.Builder().url(url).build(), object : WebSocketListener() {
             override fun onMessage(webSocket: WebSocket, text: String) {
                 runCatching { snapshotAdapter.fromJson(text) }.getOrNull()?.let { trySend(it) }

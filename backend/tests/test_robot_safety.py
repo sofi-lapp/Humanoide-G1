@@ -10,6 +10,7 @@ from habitat.robot import SimulatedRobot
 from habitat.seed import demo_state
 from habitat.server import Runtime, create_app
 from habitat.store import Store
+from tests.conftest import operator
 
 T = 1_700_000_000_000
 
@@ -34,7 +35,7 @@ def test_stop_is_available_even_with_another_order_pending():
 
 def test_rejected_command_is_an_explicit_error_not_a_silent_200():
     with TestClient(create_app(db_path=":memory:", run_loop=False)) as c:
-        r = c.post("/api/actions", json={"type": "SendCommand", "command": "C02", "args": {}})
+        r = c.post("/api/actions", json={"type": "SendCommand", "command": "C02", "args": {}}, headers=operator(c))
         assert r.status_code == 409
         assert "inspección" in r.json()["detail"]
 
@@ -42,7 +43,7 @@ def test_rejected_command_is_an_explicit_error_not_a_silent_200():
 def test_invalid_property_is_an_explicit_error():
     with TestClient(create_app(db_path=":memory:", run_loop=False)) as c:
         bad = {"id": "p-x", "name": "X", "address": "Calle 1", "rooms": [], "route": []}
-        r = c.post("/api/actions", json={"type": "SaveProperty", "property": bad})
+        r = c.post("/api/actions", json={"type": "SaveProperty", "property": bad}, headers=operator(c))
         assert r.status_code == 409 and r.json()["detail"]
 
 
@@ -83,8 +84,10 @@ def test_only_the_operator_counts_as_heartbeat_not_any_reader():
     app = create_app(db_path=":memory:", run_loop=False)
     runtime = app.state.runtime
     with TestClient(app) as c:
+        h = operator(c)
         runtime.last_client_ms = 0
         c.get("/api/state")  # un curl, un monitoreo o el sondeo de descubrimiento no son el operador
+        c.post("/api/actions", json={"type": "SetChecks", "value": True})  # ni una orden sin sesión (401)
         assert runtime.last_client_ms == 0
-        c.post("/api/actions", json={"type": "SetChecks", "value": True})  # una orden sí
+        c.post("/api/actions", json={"type": "SetChecks", "value": True}, headers=h)  # la del operador sí
         assert runtime.last_client_ms > 0

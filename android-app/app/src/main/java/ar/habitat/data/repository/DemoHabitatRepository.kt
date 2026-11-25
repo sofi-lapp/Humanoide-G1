@@ -24,6 +24,8 @@ class DemoHabitatRepository(
     private val clock: () -> Long = System::currentTimeMillis,
     private val seed: (Long) -> DomainState = MockData::createDemoState,
     private val tickMs: Long = 500L,
+    /** Sin backend no hay sesión: el nombre solo se muestra. */
+    private val operator: String = "",
 ) : HabitatRepository {
     private val _snapshots = MutableStateFlow<RepoSnapshot?>(null)
     override val snapshots: StateFlow<RepoSnapshot?> = _snapshots.asStateFlow()
@@ -61,7 +63,7 @@ class DemoHabitatRepository(
     }
 
     private suspend fun publish(state: DomainState, now: Long) {
-        _snapshots.value = RepoSnapshot(state, now, DataSource.Live, robotAdapter = "demo")
+        _snapshots.value = RepoSnapshot(state, now, DataSource.Live, robotAdapter = "demo", operator = operator.ifBlank { null })
         history.save(state)
     }
 

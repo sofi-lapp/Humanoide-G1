@@ -10,16 +10,17 @@ from habitat.models import InspectionEvent
 from habitat.robot import SimulatedRobot
 from habitat.server import Runtime, create_app
 from habitat.store import SCHEMA_VERSION, Store
+from tests.conftest import operator
 
 
 def test_test_actions_are_off_unless_enabled(monkeypatch):
     monkeypatch.delenv("HABITAT_SIM_ENDPOINTS", raising=False)
     with TestClient(create_app(db_path=":memory:", run_loop=False)) as c:
-        assert c.post("/api/actions", json={"type": "SimulateFall"}).status_code == 403
+        assert c.post("/api/actions", json={"type": "SimulateFall"}, headers=operator(c)).status_code == 403
         assert c.get("/api/state").json()["testActions"] is False  # la app esconde el panel de pruebas
     monkeypatch.setenv("HABITAT_SIM_ENDPOINTS", "1")
     with TestClient(create_app(db_path=":memory:", run_loop=False)) as c:
-        assert c.post("/api/actions", json={"type": "SimulateFall"}).status_code == 200
+        assert c.post("/api/actions", json={"type": "SimulateFall"}, headers=operator(c)).status_code == 200
         assert c.get("/api/state").json()["testActions"] is True
 
 

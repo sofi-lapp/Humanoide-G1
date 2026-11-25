@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -75,6 +76,10 @@ data class HabitatUiState(
     val testActionsEnabled: Boolean = true,
     /** Última URL de backend usada, recordada entre sesiones. */
     val savedServerUrl: String = "",
+    /** Quién opera desde este teléfono: se pide al conectar, se recuerda y encabeza el panel. */
+    val operatorName: String = "",
+    /** Código de emparejamiento guardado (opcional). */
+    val pairingCode: String = "",
 ) {
     val isRemote: Boolean
         get() = remoteUrl.isNotEmpty()
@@ -244,6 +249,8 @@ class HabitatViewModel(
             }
         }
         viewModelScope.launch { settings.serverUrl.collect { url -> _uiState.update { it.copy(savedServerUrl = url) } } }
+        viewModelScope.launch { settings.operatorName.collect { name -> _uiState.update { it.copy(operatorName = name) } } }
+        viewModelScope.launch { settings.pairingCode.collect { code -> _uiState.update { it.copy(pairingCode = code) } } }
         when (val mode = saved.get<String>(KEY_MODE).orEmpty()) {
             "" -> startDiscovery()
             MODE_DEMO -> open(null, restoring = true)
@@ -295,7 +302,12 @@ class HabitatViewModel(
         _uiState.update { current ->
             // Si el servidor reinició o cambió de historial, la lista de alertas puede achicarse: no hay popup.
             withDomain(current, snapshot.state, clock() + clockOffsetMs)
-                .copy(dataSource = snapshot.source, testActionsEnabled = snapshot.testActions)
+                .copy(
+                    dataSource = snapshot.source,
+                    testActionsEnabled = snapshot.testActions,
+                    // Quién opera según el backend (la sesión es la fuente de verdad); si no informa, el nombre local.
+                    operatorName = snapshot.operator ?: current.operatorName,
+                )
         }
     }
 
@@ -311,8 +323,26 @@ class HabitatViewModel(
         _uiState.update { it.copy(actionError = null) }
     }
 
-    /** `serverUrl` vacío o nulo = modo demo, sin backend. */
-    fun connect(serverUrl: String?) = open(serverUrl, restoring = false)
+    /**
+     * `serverUrl` vacío o nulo = modo demo, sin backend. Sin nombre no se conecta: el backend acepta órdenes de un
+     * solo operador identificado, y el nombre es el que ven los demás si intentan tomar el robot.
+     * Sin [operatorName]/[pairingCode] se usan los guardados (la pantalla siempre pasa lo que hay en sus campos).
+     */
+    fun connect(serverUrl: String?, operatorName: String? = null, pairingCode: String? = null) {
+        viewModelScope.launch {
+            // Lo guardado se lee de DataStore: recién creado el ViewModel, puede no haber llegado todavía al estado.
+            val name = (operatorName ?: settings.operatorName.first()).trim()
+            val code = (pairingCode ?: settings.pairingCode.first()).trim()
+            if (name.isBlank()) {
+                _uiState.update { it.copy(connectError = "Escribí tu nombre para operar el robot.") }
+                return@launch
+            }
+            _uiState.update { it.copy(operatorName = name, pairingCode = code) }
+            settings.saveOperatorName(name)
+            settings.savePairingCode(code)
+            open(serverUrl, restoring = false)
+        }
+    }
 
     private fun open(serverUrl: String?, restoring: Boolean) {
         val wantsRemote = !serverUrl.isNullOrBlank()
@@ -328,9 +358,13 @@ class HabitatViewModel(
             }
             return
         }
-        val repo = if (url == null) repositories.demo() else repositories.remote(url)
         _uiState.update { it.copy(connecting = true, connectError = "") }
         viewModelScope.launch {
+            // Al restaurar el proceso, el nombre todavía no llegó de DataStore: se espera el guardado.
+            val name = _uiState.value.operatorName.ifBlank { settings.operatorName.first() }
+            val code = _uiState.value.pairingCode.ifBlank { settings.pairingCode.first() }
+            if (restoring) _uiState.update { it.copy(operatorName = name, pairingCode = code) }
+            val repo = if (url == null) repositories.demo(name) else repositories.remote(url, name, code.ifBlank { null })
             val started = repo.start()
             started.exceptionOrNull()?.let { error ->
                 repo.close()

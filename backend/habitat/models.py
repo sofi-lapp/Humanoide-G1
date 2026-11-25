@@ -91,6 +91,14 @@ def now_ms() -> int:
 
 
 @dataclass
+class OperatorSession:
+    """Quien tiene la autoridad sobre el robot. Vive en memoria: si el servidor se reinicia, la app la vuelve a abrir."""
+    token: str
+    operator: str
+    last_seen_ms: int
+
+
+@dataclass
 class Property:
     id: str
     name: str

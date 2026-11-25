@@ -42,7 +42,7 @@ def demo_state(now: int | None = None) -> DomainState:
                     reason="Enlace interrumpido durante la inspección", effect="sin ejecución restaurada", mission_id="m-3"),
     ]
     alerts = [
-        AlertItem("a-1", "Obstáculo alto detectado en cocina", AlertSeverity.Warning, False, True, ago(165), None, "m-1"),
+        AlertItem("a-1", "Obstáculo alto detectado en cocina", AlertSeverity.Warning, True, False, ago(165), ago(160), "m-1"),
         AlertItem("a-2", "Exceso de obstáculos en cocina", AlertSeverity.Warning, True, False, ago(1581), ago(1575), "m-2"),
         AlertItem("a-3", "Pérdida de enlace durante inspección", AlertSeverity.Critical, True, False, ago(3017), ago(3010), "m-3"),
     ]

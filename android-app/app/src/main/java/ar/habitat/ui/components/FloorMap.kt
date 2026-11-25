@@ -30,6 +30,8 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -105,10 +107,35 @@ fun FloorMap(
 
     val shape = RoundedCornerShape(28.dp)
 
+    // El Canvas no es accesible: TalkBack lee un resumen del recorrido, la posición y el estado
+    val robotText = if (
+        status == MapStatus.Idle || status == MapStatus.Complete || rooms.isEmpty()
+    ) {
+        stringResource(R.string.cd_route_map_robot_safe)
+    } else {
+        val idx = activeIndex.coerceIn(0, rooms.lastIndex)
+        stringResource(R.string.cd_route_map_robot_room, rooms[idx], idx + 1, rooms.size)
+    }
+    val statusText = stringResource(
+        when (status) {
+            MapStatus.Idle -> R.string.map_status_idle
+            MapStatus.Running -> R.string.map_status_running
+            MapStatus.Paused -> R.string.map_status_paused
+            MapStatus.Error -> R.string.map_status_error
+            MapStatus.Complete -> R.string.map_status_complete
+        },
+    )
+    val mapDescription = if (rooms.isEmpty()) {
+        stringResource(R.string.cd_route_map_empty)
+    } else {
+        stringResource(R.string.cd_route_map, rooms.joinToString(", "), robotText, statusText)
+    }
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .aspectRatio(1.12f),
+            .aspectRatio(1.12f)
+            .clearAndSetSemantics { contentDescription = mapDescription },
         shape = shape,
         color = Color(0xFF1A252B),
         border = BorderStroke(1.dp, Color(0xFF9BA6AC)),

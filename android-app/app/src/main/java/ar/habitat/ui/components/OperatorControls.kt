@@ -1,8 +1,11 @@
 package ar.habitat.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -13,6 +16,8 @@ import androidx.compose.ui.unit.sp
 import ar.habitat.R
 import ar.habitat.model.Command
 import ar.habitat.model.MissionStatus
+import ar.habitat.ui.theme.CardBorder
+import ar.habitat.ui.theme.MdSurface
 import ar.habitat.ui.theme.SlateMuted
 
 @Composable
@@ -107,4 +112,48 @@ private fun DisabledHint(text: String) {
         color = SlateMuted,
         modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp),
     )
+}
+
+// Barra fija con la acción principal y la detención (Fitts): siempre al alcance aunque se desplace la lista.
+// Los motivos de deshabilitado se ven en OperatorControls; la confirmación la pide el ViewModel.
+@Composable
+fun OperatorQuickBar(
+    missionStatus: MissionStatus,
+    pauseOrResumeReason: String,
+    stopReason: String,
+    onRequestCommand: (Command) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val primaryCmd = if (missionStatus == MissionStatus.Running) Command.C02 else Command.C03
+    val primaryIcon = if (primaryCmd == Command.C02) Icons.Outlined.Pause else Icons.Outlined.PlayArrow
+
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = MdSurface,
+        border = BorderStroke(1.dp, CardBorder),
+        shadowElevation = 6.dp,
+    ) {
+        Row(
+            modifier = Modifier.padding(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            HabitatButton(
+                text = primaryCmd.label,
+                onClick = { onRequestCommand(primaryCmd) },
+                modifier = Modifier.weight(1f),
+                tone = ButtonTone.Secondary,
+                enabled = pauseOrResumeReason.isBlank(),
+                icon = primaryIcon,
+            )
+            HabitatButton(
+                text = Command.C06.label,
+                onClick = { onRequestCommand(Command.C06) },
+                modifier = Modifier.weight(1f),
+                tone = ButtonTone.Danger,
+                enabled = stopReason.isBlank(),
+                icon = Icons.Outlined.GppMaybe,
+            )
+        }
+    }
 }

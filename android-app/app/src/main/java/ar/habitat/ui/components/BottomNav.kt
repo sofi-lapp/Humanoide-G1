@@ -1,7 +1,8 @@
 package ar.habitat.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -20,6 +21,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,6 +68,7 @@ fun BottomNav(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .selectableGroup()
                     .padding(horizontal = 10.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically,
@@ -78,7 +81,12 @@ fun BottomNav(
                         modifier = Modifier
                             .weight(1f)
                             .clip(RoundedCornerShape(12.dp))
-                            .clickable { onNavigate(dest.screen) }
+                            // Pestaña con estado seleccionado; selectable fusiona ícono, etiqueta y badge
+                            .selectable(
+                                selected = active,
+                                role = Role.Tab,
+                                onClick = { onNavigate(dest.screen) },
+                            )
                             .padding(vertical = 4.dp),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -95,7 +103,8 @@ fun BottomNav(
                             ) {
                                 Icon(
                                     imageVector = dest.icon,
-                                    contentDescription = label,
+                                    // Decorativo: la etiqueta visible ya nombra el destino
+                                    contentDescription = null,
                                     tint = if (active) SuccessPillText else MdOnSurfaceVariant,
                                     modifier = Modifier.size(19.dp),
                                 )

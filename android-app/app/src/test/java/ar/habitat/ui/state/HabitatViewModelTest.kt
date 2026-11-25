@@ -97,6 +97,15 @@ class HabitatViewModelTest {
         }
     }
 
+    @Test fun `una direccion invalida se explica y no tira la app`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.connect("hola mundo"); runCurrent()
+        val state = vm.uiState.value
+        assertTrue(!state.connected && !state.connecting)
+        assertTrue(state.connectError, state.connectError.contains("hola mundo") && state.connectError.contains("http://"))
+        assertEquals(null, factory.lastRemoteUrl) // ni siquiera se intentó crear el cliente de red
+    }
+
     @Test fun `el motivo del servidor no queda con doble punto`() {
         val msg = HabitatViewModel.describeFailure(DomainAction.SimulateFall, IllegalStateException("HTTP 403: deshabilitadas."))
         assertTrue(msg, !msg.contains(".."))

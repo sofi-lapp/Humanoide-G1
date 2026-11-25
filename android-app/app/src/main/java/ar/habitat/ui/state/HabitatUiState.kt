@@ -289,7 +289,19 @@ class HabitatViewModel(
     fun connect(serverUrl: String?) = open(serverUrl, restoring = false)
 
     private fun open(serverUrl: String?, restoring: Boolean) {
-        val url = serverUrl?.takeIf { it.isNotBlank() }?.let(HabitatNetwork::normalize)
+        val wantsRemote = !serverUrl.isNullOrBlank()
+        val url = serverUrl?.let(HabitatNetwork::validUrl)
+        if (wantsRemote && url == null) {
+            saved[KEY_MODE] = ""
+            _uiState.update {
+                it.copy(
+                    connecting = false,
+                    connected = false,
+                    connectError = "La dirección «${serverUrl.orEmpty().trim()}» no es válida. Ejemplo: http://10.0.2.2:8000",
+                )
+            }
+            return
+        }
         val repo = if (url == null) repositories.demo() else repositories.remote(url)
         _uiState.update { it.copy(connecting = true, connectError = "") }
         viewModelScope.launch {

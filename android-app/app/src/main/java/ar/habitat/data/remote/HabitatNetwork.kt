@@ -10,6 +10,7 @@ import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -92,8 +93,24 @@ class HabitatNetwork : TelemetrySource {
 
     companion object {
         fun normalize(raw: String): String {
-            val trimmed = raw.trim().trimEnd('/')
-            return if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) trimmed else "http://$trimmed"
+            // Primero el esquema y después las barras finales: al revés, "http://" quedaba "http:" y se volvía "http://http:".
+            val trimmed = raw.trim()
+            val withScheme = if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) trimmed else "http://$trimmed"
+            return withScheme.trimEnd('/')
+        }
+
+        /**
+         * La dirección normalizada si Retrofit la puede usar; null si no. Hay que validar ANTES de crear el cliente:
+         * `Retrofit.Builder().baseUrl()` lanza una excepción con una URL inválida y tiraba la app.
+         */
+        fun validUrl(raw: String): String? {
+            if (raw.isBlank()) return null
+            val trimmed = raw.trim()
+            // Otro esquema (ftp://, ws://…) no se completa con http://: quedaría un host absurdo como "ftp".
+            if ("://" in trimmed && !trimmed.startsWith("http://") && !trimmed.startsWith("https://")) return null
+            val url = normalize(trimmed)
+            val parsed = url.toHttpUrlOrNull() ?: return null
+            return url.takeIf { parsed.host.isNotBlank() && parsed.host.none(Char::isWhitespace) }
         }
     }
 }

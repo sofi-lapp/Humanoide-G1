@@ -8,15 +8,9 @@
     <string name="nav_history">Historial</string>
 
     <string name="connect_eyebrow">Selección del robot</string>
-    <string name="connect_scanning">Localizando el robot</string>
-    <string name="connect_found">Robot encontrado</string>
     <string name="connect_entering">Ingresando al sistema</string>
-    <string name="connect_scanning_sub">Escaneando el entorno</string>
     <string name="connect_robot_name">Unitree G1 · robot simulado</string>
-    <string name="connect_scanning_hint">Buscando robots disponibles en la red local simulada.</string>
-    <string name="connect_available">Robots disponibles</string>
-    <string name="connect_card_sub">Conexión simulada · batería inicial 92%</string>
-    <string name="connect_cta">Seleccionar y conectar</string>
+    <string name="connect_cta">Conectar con el robot</string>
     <string name="connect_server_label">Servidor del backend</string>
     <string name="connect_server_hint">En el emulador, la PC es 10.0.2.2. En un teléfono, la IP de la PC en la red local.</string>
     <string name="connect_demo">Entrar en modo demo (sin servidor)</string>
@@ -131,4 +125,9 @@
     <string name="offline_cache_banner">Sin conexión con el robot. Ves las propiedades y el historial guardados en el teléfono; los comandos se habilitan cuando vuelva el enlace.</string>
     <string name="sheet_rooms_available_new">Se usan en este orden los ambientes del plano: %1$s.</string>
     <string name="sheet_rooms_available_edit">Ambientes del plano cargado: %1$s. Uno por línea; otros nombres no se podrán inspeccionar.</string>
+    <string name="connect_title">Conectar con el robot</string>
+    <string name="connect_body">La app se conecta al servidor que controla el robot. Si no tenés uno a mano, probala en modo demo.</string>
+    <string name="connect_server_section">Servidor del backend</string>
+    <string name="cd_expanded">desplegado</string>
+    <string name="cd_collapsed">colapsado</string>
 </resources>

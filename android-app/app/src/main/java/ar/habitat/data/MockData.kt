@@ -158,6 +158,7 @@ object MockData {
                 active = false,
                 occurredAtMs = minutesAgo(165),
                 missionId = "m-1",
+                kind = AlertKind.OBSTACLES,
             ),
             AlertItem(
                 id = "a-2",
@@ -168,6 +169,7 @@ object MockData {
                 active = false,
                 occurredAtMs = minutesAgo(1_581),
                 missionId = "m-2",
+                kind = AlertKind.OBSTACLES,
             ),
             AlertItem(
                 id = "a-3",
@@ -178,6 +180,7 @@ object MockData {
                 active = false,
                 occurredAtMs = minutesAgo(3_017),
                 missionId = "m-3",
+                kind = AlertKind.LINK_LOST,
             ),
         )
 

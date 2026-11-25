@@ -59,7 +59,7 @@ fun AlertsScreen(
             action = {
                 StatusPill(
                     text = if (activeCausesCount > 0) {
-                        "$activeCausesCount activas"
+                        stringResource(R.string.alerts_active_count, activeCausesCount)
                     } else {
                         stringResource(R.string.alerts_no_causes)
                     },
@@ -103,15 +103,13 @@ fun AlertsScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = stringResource(R.string.alerts_attention_title),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    style = MaterialTheme.typography.titleSmall,
                                     color = HabitatTheme.colors.onErrorSoft,
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = stringResource(R.string.alerts_attention_body),
-                                    fontSize = 12.sp,
-                                    lineHeight = 18.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = HabitatTheme.colors.onErrorSoftVariant,
                                 )
                             }
@@ -131,21 +129,19 @@ fun AlertsScreen(
                     Column {
                         Text(
                             text = stringResource(R.string.alerts_history_title),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.titleSmall,
                             color = HabitatTheme.colors.onSurface,
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = stringResource(R.string.alerts_history_sub),
-                            fontSize = 11.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             color = HabitatTheme.colors.textMuted,
                         )
                     }
                     Text(
-                        text = "${alerts.size} eventos",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = stringResource(R.string.alerts_events_count, alerts.size),
+                        style = MaterialTheme.typography.labelSmall,
                         color = HabitatTheme.colors.iconMuted,
                     )
                 }
@@ -168,8 +164,7 @@ fun AlertsScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = stringResource(R.string.alerts_empty),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.titleSmall,
                             color = HabitatTheme.colors.onSurface,
                         )
                     }
@@ -221,16 +216,14 @@ private fun AlertCard(alert: AlertItem, onClick: () -> Unit) {
                 ) {
                     Text(
                         text = alert.text,
-                        fontSize = 12.sp,
-                        lineHeight = 17.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
                         color = HabitatTheme.colors.onSurface,
                         modifier = Modifier.weight(1f),
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Icon(
                         imageVector = Icons.Outlined.ChevronRight,
-                        contentDescription = "Ver detalle",
+                        contentDescription = stringResource(R.string.cd_alert_detail),
                         tint = HabitatTheme.colors.outline,
                         modifier = Modifier.size(16.dp),
                     )
@@ -238,7 +231,7 @@ private fun AlertCard(alert: AlertItem, onClick: () -> Unit) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = HabitatFormatters.formatDateTime(alert.occurredAtMs),
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = HabitatTheme.colors.textMuted,
                 )
                 Spacer(modifier = Modifier.height(12.dp))
@@ -250,16 +243,14 @@ private fun AlertCard(alert: AlertItem, onClick: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = (if (alert.active) "Causa activa" else "Resuelta").uppercase(),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = stringResource(if (alert.active) R.string.alerts_cause_active else R.string.alerts_resolved).uppercase(),
+                        style = MaterialTheme.typography.labelSmall,
                         letterSpacing = 0.88.sp,
                         color = HabitatTheme.colors.textMuted,
                     )
                     Text(
-                        text = if (alert.acknowledged) "Reconocida" else "Pendiente",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        text = stringResource(if (alert.acknowledged) R.string.alerts_acknowledged else R.string.alerts_pending),
+                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.ExtraBold),
                         color = HabitatTheme.colors.primary,
                     )
                 }
@@ -323,24 +314,19 @@ private fun AlertDetailBody(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.alerts_detail_eyebrow).uppercase(),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.65.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = HabitatTheme.colors.textSubtle,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = alert.text,
-                    fontSize = 23.sp,
-                    lineHeight = 28.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.7).sp,
+                    style = MaterialTheme.typography.headlineMedium,
                     color = HabitatTheme.colors.onSurface,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = HabitatFormatters.formatDateTime(alert.occurredAtMs),
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = HabitatTheme.colors.textHelp,
                 )
             }
@@ -386,9 +372,8 @@ private fun AlertDetailBody(
                     tone = if (isCritical) PillTone.Error else PillTone.Warning,
                 )
                 Text(
-                    text = if (alert.active) "Causa activa" else "Causa resuelta",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    text = stringResource(if (alert.active) R.string.alerts_cause_active else R.string.alerts_cause_resolved),
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
                     color = if (isCritical) HabitatTheme.colors.onErrorContainer else HabitatTheme.colors.onWarningContainer,
                 )
             }
@@ -405,21 +390,19 @@ private fun AlertDetailBody(
             Column(modifier = Modifier.padding(16.dp)) {
                 Text(
                     text = stringResource(R.string.alerts_event_status),
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.titleSmall,
                     color = HabitatTheme.colors.onSurface,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 val ackText = if (alert.acknowledged) {
                     val whenStr = alert.acknowledgedAtMs?.let { HabitatFormatters.formatDateTime(it) }.orEmpty()
-                    "Reconocida $whenStr. Reconocer no resuelve la causa."
+                    stringResource(R.string.alerts_ack_done, whenStr)
                 } else {
-                    "Aún no fue reconocida. Las alertas críticas requieren comprobación presencial simulada."
+                    stringResource(R.string.alerts_ack_pending)
                 }
                 Text(
                     text = ackText,
-                    fontSize = 12.sp,
-                    lineHeight = 19.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = HabitatTheme.colors.textSubtle,
                 )
             }
@@ -437,7 +420,7 @@ private fun AlertDetailBody(
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = disabledReason,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.bodySmall,
                 color = HabitatTheme.colors.textMuted,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth(),

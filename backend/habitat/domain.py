@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from .models import (
-    AlertItem, AlertSeverity, Command, CommandArgs, DomainOrder, DomainState, InspectionEvent,
+    AlertItem, AlertKind, AlertSeverity, Command, CommandArgs, DomainOrder, DomainState, InspectionEvent,
     Mission, MissionStatus, OrderStatus, Property, RobotState, RoomResult, Scenario,
 )
 from .robot import RobotAdapter, SimulatedRobot
@@ -21,7 +21,10 @@ STALE_AFTER_S = 3.0
 DISCONNECTED_AFTER_S = 10.0
 ORDER_TIMEOUT_MS = 5000
 ORDER_DECISION_MS = 1000
+UNFAVORABLE_OBSTACLES = 6  # obstáculos únicos en UN ambiente para que sea desfavorable
 _UNSET: Any = object()
+# Alertas cuya causa no se resuelve en el lugar (batería, enlace): «Resolver causa» no las apaga.
+_CAUSE_OUTSIDE_SITE = (AlertKind.BATTERY_LOW, AlertKind.BATTERY_CRITICAL, AlertKind.LINK_LOST)
 
 
 # ---------- consultas ----------
@@ -69,7 +72,7 @@ def validate_property(p: Property) -> str:
 
 
 def room_verdict(room: RoomResult) -> str:
-    if len(set(room.ids)) >= 6:
+    if len(set(room.ids)) >= UNFAVORABLE_OBSTACLES:
         return "desfavorable"
     if room.blocked:
         return "intervención por paso bloqueado"
@@ -89,7 +92,7 @@ def compute_report(mission: Mission) -> dict[str, Any]:
             "blocked": room.blocked, "verdict": room_verdict(room),
         })
     progress = 0 if not items else round(sum(i["coverage"] for i in items) / len(items) * 100)
-    if any(len(i["uniqueIds"]) >= 6 for i in items):
+    if any(len(i["uniqueIds"]) >= UNFAVORABLE_OBSTACLES for i in items):
         verdict = "desfavorable"
     elif any(i["blocked"] for i in items):
         verdict = "requiere intervención"
@@ -101,7 +104,7 @@ def compute_report(mission: Mission) -> dict[str, Any]:
         "rooms": items, "progress": progress,
         "totalObstacles": sum(len(i["uniqueIds"]) for i in items),
         "verdict": verdict,
-        "favorable": all(len(i["uniqueIds"]) < 6 and not i["blocked"] for i in items),
+        "favorable": all(len(i["uniqueIds"]) < UNFAVORABLE_OBSTACLES and not i["blocked"] for i in items),
     }
 
 
@@ -128,7 +131,7 @@ def disabled_reason(state: DomainState, command: Command, now_ms: int, args: Opt
     if command == Command.C07:
         alert = next((a for a in state.alerts if a.id == args.alert_id), None)
         if alert is None:
-            return "Seleccione una alerta existente."
+            return "Seleccioná una alerta existente."
         if alert.acknowledged:
             return "Alerta ya reconocida; la causa puede seguir activa."
         if alert.severity == AlertSeverity.Critical and not args.presence:
@@ -137,7 +140,7 @@ def disabled_reason(state: DomainState, command: Command, now_ms: int, args: Opt
 
     if not state.link or freshness(state, now_ms) != "Recent":
         if command == Command.C06:
-            return "Sin garantía de detención: sin enlace reciente. Acudir al lugar y utilizar medios físicos."
+            return "Sin garantía de detención: sin enlace reciente. Acudí al lugar y usá medios físicos."
         return "Requiere enlace y telemetría reciente."
     # La detención nunca espera a otra orden: es la salida ante un riesgo (material de robótica: detener siempre).
     if command != Command.C06 and any(o.command != Command.C07 and o.status == OrderStatus.Pending for o in state.orders):
@@ -153,9 +156,9 @@ def disabled_reason(state: DomainState, command: Command, now_ms: int, args: Opt
         if state.battery <= 10:
             return "Batería crítica: debe superar 10 %."
         if not state.checks:
-            return "Complete las comprobaciones previas explícitas."
+            return "Completá las comprobaciones previas explícitas."
         if args.property is None:
-            return "Seleccione una vivienda válida."
+            return "Seleccioná una vivienda válida."
         invalid = validate_property(args.property)
         if invalid:
             return invalid
@@ -177,10 +180,10 @@ def disabled_reason(state: DomainState, command: Command, now_ms: int, args: Opt
             return "Solo se reanuda una inspección pausada o trabada."
         if state.battery <= 10:
             return "Batería crítica: debe superar 10 %."
-        blocking_alert = any(a.active and a.mission_id == active.id and not a.text.startswith("Batería baja") for a in state.alerts)
+        blocking_alert = any(a.active and a.mission_id == active.id and a.kind != AlertKind.BATTERY_LOW for a in state.alerts)
         blocked_room = any(r.blocked or r.time_ratio > 2.0 for r in active.rooms.values())
         if blocking_alert or blocked_room:
-            return "Resuelva la causa; reconocer no basta."
+            return "Resolvé la causa; reconocer no basta."
         return ""
     if active.status not in (MissionStatus.Running, MissionStatus.Paused, MissionStatus.Stuck):
         return "No disponible durante el regreso."
@@ -257,12 +260,12 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
             mission_id = am.id if am else None
         s.events.append(InspectionEvent(next_id("e"), now_ms, text, mission_id))
 
-    def add_alert(text: str, severity: AlertSeverity) -> None:
+    def add_alert(text: str, severity: AlertSeverity, kind: AlertKind) -> None:
         am = active_mission(s)
         mission_id = am.id if am else None
         if any(a.active and a.text == text and a.mission_id == mission_id for a in s.alerts):
             return
-        s.alerts.append(AlertItem(next_id("a"), text, severity, False, True, now_ms, None, mission_id))
+        s.alerts.append(AlertItem(next_id("a"), text, severity, False, True, now_ms, None, mission_id, kind))
         add_event(text, mission_id)
 
     def finish_mission(status: MissionStatus) -> None:
@@ -282,16 +285,17 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
             add_alert(
                 "Batería crítica (≤10 %)" if v <= 10 else "Batería baja (≤20 %): regreso disponible",
                 AlertSeverity.Critical if v <= 10 else AlertSeverity.Warning,
+                AlertKind.BATTERY_CRITICAL if v <= 10 else AlertKind.BATTERY_LOW,
             )
         if v == 0:
             finish_mission(MissionStatus.Aborted)
         if v > 20:
             for a in s.alerts:
-                if a.text.startswith("Batería"):
+                if a.kind in (AlertKind.BATTERY_LOW, AlertKind.BATTERY_CRITICAL):
                     a.active = False
         elif v > 10:
             for a in s.alerts:
-                if a.text.startswith("Batería crítica"):
+                if a.kind == AlertKind.BATTERY_CRITICAL:
                     a.active = False
 
     def trigger_block() -> None:
@@ -299,8 +303,8 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
         if am is not None and am.status == MissionStatus.Returning:
             # Ya no hay ambiente que trabar ni comando que lo destrabe (solo C06): se cierra con lo recorrido y el
             # robot queda detenido fuera de P hasta la recuperación presencial.
-            add_alert("Regreso bloqueado: el robot quedó fuera del punto seguro. Retirarlo presencialmente",
-                      AlertSeverity.Critical)
+            add_alert("Regreso bloqueado: el robot quedó fuera del punto seguro. Retiralo presencialmente",
+                      AlertSeverity.Critical, AlertKind.RETURN_BLOCKED)
             finish_mission(MissionStatus.Incomplete)
             s.robot = RobotState.Stopped
             s.location = "Fuera del punto seguro"
@@ -313,7 +317,8 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
         am.status = MissionStatus.Stuck
         room.blocked = True
         s.movement = False
-        add_alert("Paso bloqueado: requiere intervención independiente del conteo", AlertSeverity.Warning)
+        add_alert("Paso bloqueado: requiere intervención independiente del conteo", AlertSeverity.Warning,
+                  AlertKind.BLOCKED_PATH)
 
     def current_room() -> tuple[Optional[Mission], Optional[RoomResult]]:
         am = active_mission(s)
@@ -429,7 +434,7 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
             for o in s.orders:
                 if o.status == OrderStatus.Pending:
                     o.interrupted = True
-            add_alert("Enlace interrumpido: movimiento físico no verificable", AlertSeverity.Warning)
+            add_alert("Enlace interrumpido: movimiento físico no verificable", AlertSeverity.Warning, AlertKind.LINK_LOST)
         elif action.online and not was_online:
             for o in s.orders:
                 if o.status == OrderStatus.Pending:
@@ -440,7 +445,7 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
             s.last_update_ms = now_ms
             s.reconciled = True
             for a in s.alerts:
-                if a.text.startswith("Enlace"):
+                if a.kind == AlertKind.LINK_LOST:
                     a.active = False
             am = active_mission(s)
             if am is not None:
@@ -455,7 +460,8 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
         set_battery_level(action.value)
 
     elif isinstance(action, SimulateFall):
-        add_alert("Caída del robot: inspección abortada. Requiere comprobación presencial simulada", AlertSeverity.Critical)
+        add_alert("Caída del robot: inspección abortada. Requiere comprobación presencial simulada",
+                  AlertSeverity.Critical, AlertKind.FALL)
         finish_mission(MissionStatus.Aborted)
         s.robot = RobotState.Fallen
 
@@ -466,7 +472,7 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
             s.movement = False
             s.checks = False
             for a in s.alerts:
-                if a.text.startswith(("Caída", "Regreso bloqueado")):
+                if a.kind in (AlertKind.FALL, AlertKind.RETURN_BLOCKED):
                     a.active = False
             add_event("Recuperación presencial simulada: solo robot listo; iniciar una inspección nueva.")
 
@@ -481,7 +487,8 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
             if stuck:
                 am.status = MissionStatus.Stuck
                 s.movement = False
-                add_alert("El tramo tarda más del doble de lo previsto: el robot quedó trabado", AlertSeverity.Warning)
+                add_alert("El tramo tarda más del doble de lo previsto: el robot quedó trabado", AlertSeverity.Warning,
+                          AlertKind.DELAY)
 
     elif isinstance(action, RequestStabilization):
         am, room = current_room()
@@ -493,7 +500,8 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
             add_event("Pedido de estabilización del tramo")
             if count >= 2:
                 s.movement = False
-                add_alert("Segundo pedido de estabilización: pausa obligatoria", AlertSeverity.Warning)
+                add_alert("Segundo pedido de estabilización: pausa obligatoria", AlertSeverity.Warning,
+                          AlertKind.STABILIZATION)
 
     elif isinstance(action, ResolveCause):
         am = active_mission(s)
@@ -502,7 +510,7 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
                 r.blocked = False
                 r.time_ratio = 1.0
             for a in s.alerts:
-                if (a.mission_id == am.id and not a.text.startswith("Batería") and not a.text.startswith("Enlace")
+                if (a.mission_id == am.id and a.kind not in _CAUSE_OUTSIDE_SITE
                         and a.severity != AlertSeverity.Critical):
                     a.active = False
             add_event("Causa de paso/demora/estabilización resuelta simuladamente; no reanuda.")
@@ -605,7 +613,7 @@ def _tick(s, now_ms, robot, add_event, accept_order, reject, finish_mission, set
         elif live.scenario == Scenario.Disconnect:
             s.link = False
             s.reconciled = False
-            add_alert("Enlace interrumpido: movimiento físico no verificable", AlertSeverity.Warning)
+            add_alert("Enlace interrumpido: movimiento físico no verificable", AlertSeverity.Warning, AlertKind.LINK_LOST)
 
     if step.coverage >= 1.0:
         add_event(f"Ambiente {room_name}: {len(room.ids)} obstáculos únicos; cobertura completa.")

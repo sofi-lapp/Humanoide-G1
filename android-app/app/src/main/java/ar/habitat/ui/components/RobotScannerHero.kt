@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -117,8 +118,7 @@ fun RobotScannerHero(
             Text(
                 text = stringResource(R.string.brand_header),
                 color = HabitatTheme.colors.onHero.copy(alpha = 0.7f),
-                fontWeight = FontWeight.ExtraBold,
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
                 letterSpacing = 2.16.sp,
             )
         }

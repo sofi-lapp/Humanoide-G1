@@ -16,39 +16,40 @@ import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import ar.habitat.R
-import ar.habitat.ui.theme.HabitatTheme
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import ar.habitat.data.repository.DataSource
-import ar.habitat.ui.components.ActionErrorBanner
-import ar.habitat.ui.components.OfflineCacheBanner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ar.habitat.R
 import ar.habitat.data.MockData
+import ar.habitat.data.repository.DataSource
 import ar.habitat.domain.HabitatDomain
 import ar.habitat.model.Command
 import ar.habitat.model.CommandArgs
 import ar.habitat.model.Screen
+import ar.habitat.ui.components.ActionErrorBanner
 import ar.habitat.ui.components.ConfirmationDialog
 import ar.habitat.ui.components.IncidentPopupDialog
+import ar.habitat.ui.components.OfflineCacheBanner
 import ar.habitat.ui.screens.*
 import ar.habitat.ui.state.HabitatViewModel
 import ar.habitat.ui.state.PropertySheetMode
+import ar.habitat.ui.theme.HabitatTheme
 
 @Composable
 fun HabitatApp(viewModel: HabitatViewModel) {
@@ -317,9 +318,10 @@ private fun HabitatNavigationBar(
                     Text(
                         text = stringResource(dest.labelRes),
                         // 11sp y sin tracking (como antes) para que "Propiedades" entre en 4 pestañas
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.labelSmall.copy(
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        ),
                         letterSpacing = 0.sp,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

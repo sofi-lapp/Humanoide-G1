@@ -3,6 +3,7 @@ package ar.habitat.ui.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -15,7 +16,6 @@ import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ar.habitat.R
 import ar.habitat.ui.theme.*
 
@@ -38,29 +38,25 @@ fun InspectionProgressHeader(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.mission_current_point).uppercase(),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.32.sp,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = HabitatTheme.colors.textMuted,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = currentPointLabel,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.headlineSmall,
                     color = HabitatTheme.colors.onSurface,
                 )
             }
             Column(horizontalAlignment = Alignment.End) {
                 Text(
-                    text = "$progress%",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    text = stringResource(R.string.percent_value, progress),
+                    style = MaterialTheme.typography.headlineSmall,
                     color = HabitatTheme.colors.onSurface,
                 )
                 Text(
                     text = stringResource(R.string.mission_evaluated),
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = HabitatTheme.colors.textMuted,
                 )
             }

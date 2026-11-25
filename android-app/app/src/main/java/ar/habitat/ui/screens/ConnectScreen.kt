@@ -1,19 +1,21 @@
 package ar.habitat.ui.screens
 
 import android.content.res.Configuration
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.ExpandMore
-import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.CircularProgressIndicator
@@ -27,21 +29,18 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ar.habitat.R
 import ar.habitat.data.remote.DiscoveredRobot
 import ar.habitat.ui.components.HabitatButton
@@ -135,27 +134,19 @@ fun ConnectScreen(
                     Column {
                         Text(
                             text = stringResource(R.string.connect_eyebrow).uppercase(),
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.54.sp,
+                            style = MaterialTheme.typography.labelMedium,
                             color = HabitatTheme.colors.textMuted,
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
                             text = stringResource(if (connecting) R.string.connect_entering else R.string.connect_title),
-                            fontSize = 20.sp,
-                            lineHeight = 25.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = (-0.7).sp,
+                            style = MaterialTheme.typography.headlineSmall,
                             color = HabitatTheme.colors.ink,
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = stringResource(R.string.connect_robot_name),
-                            fontSize = 12.sp,
-                            lineHeight = 15.sp,
-                            fontWeight = FontWeight.Bold,
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                             color = HabitatTheme.colors.textMuted,
                         )
                     }
@@ -164,8 +155,7 @@ fun ConnectScreen(
                 Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = stringResource(R.string.connect_body),
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = HabitatTheme.colors.textMuted,
                 )
 
@@ -173,6 +163,7 @@ fun ConnectScreen(
                 OutlinedTextField(
                     value = operatorName,
                     onValueChange = { operatorName = it.take(40) },
+                    textStyle = FieldTextStyle,
                     label = { Text(stringResource(R.string.connect_operator_label)) },
                     singleLine = true,
                     enabled = !connecting,
@@ -180,8 +171,7 @@ fun ConnectScreen(
                     supportingText = {
                         Text(
                             text = if (operatorError) error else stringResource(R.string.connect_operator_hint),
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
+                            style = MaterialTheme.typography.bodySmall,
                         )
                     },
                     modifier = Modifier.fillMaxWidth(),
@@ -198,7 +188,7 @@ fun ConnectScreen(
                 // Un error sin desplegar la configuración igual se ve: el motivo nunca queda escondido.
                 if (error.isNotBlank() && !showServer && !operatorError) {
                     Spacer(modifier = Modifier.height(12.dp))
-                    Text(text = error, fontSize = 13.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.error)
+                    Text(text = error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))
@@ -214,7 +204,7 @@ fun ConnectScreen(
                     enabled = !connecting,
                     modifier = Modifier.align(Alignment.CenterHorizontally),
                 ) {
-                    Text(stringResource(R.string.connect_demo), fontSize = 13.sp, color = HabitatTheme.colors.textMuted)
+                    Text(stringResource(R.string.connect_demo), style = MaterialTheme.typography.bodyMedium, color = HabitatTheme.colors.textMuted)
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
@@ -245,9 +235,7 @@ private fun DiscoveredRobots(
         robots.isNotEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 text = stringResource(R.string.connect_found_in_network).uppercase(),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 1.54.sp,
+                style = MaterialTheme.typography.labelMedium,
                 color = HabitatTheme.colors.textMuted,
             )
             robots.forEach { robot ->
@@ -266,10 +254,10 @@ private fun DiscoveredRobots(
                     ) {
                         Icon(Icons.Outlined.Wifi, contentDescription = null, tint = HabitatTheme.colors.iconAccent)
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(robot.name, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, color = HabitatTheme.colors.ink)
+                            Text(robot.name, style = MaterialTheme.typography.titleSmall, color = HabitatTheme.colors.ink)
                             Text(
                                 text = listOf(robot.robot, robot.url.removePrefix("http://")).filter { it.isNotBlank() }.joinToString(" · "),
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = HabitatTheme.colors.textMuted,
                             )
                         }
@@ -280,9 +268,9 @@ private fun DiscoveredRobots(
         }
         discovering -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = HabitatTheme.colors.iconAccent)
-            Text(stringResource(R.string.connect_searching), fontSize = 13.sp, color = HabitatTheme.colors.textMuted)
+            Text(stringResource(R.string.connect_searching), style = MaterialTheme.typography.bodyMedium, color = HabitatTheme.colors.textMuted)
         }
-        else -> Text(stringResource(R.string.connect_none_found), fontSize = 13.sp, lineHeight = 18.sp, color = HabitatTheme.colors.textMuted)
+        else -> Text(stringResource(R.string.connect_none_found), style = MaterialTheme.typography.bodyMedium, color = HabitatTheme.colors.textMuted)
     }
 }
 
@@ -321,12 +309,11 @@ private fun ServerSettings(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = stringResource(R.string.connect_server_section),
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                         color = HabitatTheme.colors.ink,
                     )
                     if (!expanded) {
-                        Text(text = serverUrl, fontSize = 12.sp, color = HabitatTheme.colors.textMuted, maxLines = 1)
+                        Text(text = serverUrl, style = MaterialTheme.typography.bodySmall, color = HabitatTheme.colors.textMuted, maxLines = 1)
                     }
                 }
                 Icon(
@@ -341,6 +328,7 @@ private fun ServerSettings(
                 OutlinedTextField(
                     value = serverUrl,
                     onValueChange = onServerUrlChange,
+                    textStyle = FieldTextStyle,
                     label = { Text(stringResource(R.string.connect_server_label)) },
                     singleLine = true,
                     enabled = enabled,
@@ -348,8 +336,7 @@ private fun ServerSettings(
                     supportingText = {
                         Text(
                             text = error.ifBlank { stringResource(R.string.connect_server_hint) },
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
+                            style = MaterialTheme.typography.bodySmall,
                         )
                     },
                     modifier = Modifier
@@ -360,10 +347,11 @@ private fun ServerSettings(
                 OutlinedTextField(
                     value = pairingCode,
                     onValueChange = onPairingCodeChange,
+                    textStyle = FieldTextStyle,
                     label = { Text(stringResource(R.string.connect_pairing_label)) },
                     singleLine = true,
                     enabled = enabled,
-                    supportingText = { Text(stringResource(R.string.connect_pairing_hint), fontSize = 12.sp, lineHeight = 16.sp) },
+                    supportingText = { Text(stringResource(R.string.connect_pairing_hint), style = MaterialTheme.typography.bodySmall) },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),

@@ -9,16 +9,18 @@ import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import ar.habitat.R
 import ar.habitat.ui.theme.*
 
 @Composable
@@ -54,9 +56,7 @@ fun ChoiceField(
             ) {
                 Text(
                     text = value,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
                     color = if (enabled) textColor else textColor.copy(alpha = 0.6f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -64,7 +64,7 @@ fun ChoiceField(
                 )
                 Icon(
                     imageVector = Icons.Outlined.ExpandMore,
-                    contentDescription = "Mostrar opciones",
+                    contentDescription = stringResource(R.string.cd_show_options),
                     tint = HabitatTheme.colors.textMuted,
                     modifier = Modifier.size(18.dp),
                 )
@@ -80,8 +80,7 @@ fun ChoiceField(
                     text = {
                         Text(
                             text = option,
-                            fontSize = 13.sp,
-                            fontWeight = if (option == value) FontWeight.Bold else FontWeight.Normal,
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = if (option == value) FontWeight.Bold else FontWeight.Normal),
                             color = HabitatTheme.colors.ink,
                         )
                     },

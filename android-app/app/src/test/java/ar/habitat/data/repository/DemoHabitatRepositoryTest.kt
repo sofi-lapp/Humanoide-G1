@@ -4,12 +4,14 @@ import ar.habitat.data.MockData
 import ar.habitat.domain.DomainAction
 import ar.habitat.model.MissionStatus
 import ar.habitat.model.Property
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class DemoHabitatRepositoryTest {
     private val seed = MockData.createDemoState(1_000L)
 

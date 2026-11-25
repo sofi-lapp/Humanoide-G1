@@ -21,7 +21,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ar.habitat.R
 import ar.habitat.data.MockData
 import ar.habitat.model.PillTone
@@ -57,7 +56,7 @@ fun PlanningScreen(
                 onBack = onBack,
                 action = {
                     StatusPill(
-                        text = "${property?.route?.size ?: 0} puntos",
+                        text = stringResource(R.string.plan_points_count, property?.route?.size ?: 0),
                         tone = PillTone.Neutral,
                     )
                 },
@@ -78,8 +77,7 @@ fun PlanningScreen(
                         Spacer(modifier = Modifier.height(14.dp))
                         Text(
                             text = stringResource(R.string.plan_empty),
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.titleMedium,
                             color = HabitatTheme.colors.onSurface,
                         )
                     }
@@ -98,7 +96,7 @@ fun PlanningScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    // 2-col mode toggle: Ruta normal vs Con incidente (App.tsx:964-991)
+                    // 2-col mode toggle: Ruta normal vs Con incidente
                     item(key = "scenario_toggle") {
                         Surface(
                             shape = RoundedCornerShape(20.dp),
@@ -136,7 +134,7 @@ fun PlanningScreen(
                         }
                     }
 
-                    // Scenario selector box (App.tsx:992-1011)
+                    // Scenario selector box
                     item(key = "scenario_selector") {
                         Surface(
                             shape = RoundedCornerShape(22.dp),
@@ -147,10 +145,7 @@ fun PlanningScreen(
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
                                     text = stringResource(R.string.plan_scenario_label).uppercase(),
-                                    fontSize = 11.sp,
-                                    lineHeight = 14.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 1.1.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                     color = HabitatTheme.colors.primary,
                                 )
                                 Spacer(modifier = Modifier.height(8.dp))
@@ -166,15 +161,14 @@ fun PlanningScreen(
                                 Spacer(modifier = Modifier.height(8.dp))
                                 Text(
                                     text = scenario.help,
-                                    fontSize = 11.sp,
-                                    lineHeight = 16.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = HabitatTheme.colors.textHelp,
                                 )
                             }
                         }
                     }
 
-                    // Isometric FloorMap (App.tsx:1012)
+                    // Isometric FloorMap
                     item(key = "floor_map") {
                         FloorMap(
                             rooms = property.route,
@@ -182,7 +176,7 @@ fun PlanningScreen(
                         )
                     }
 
-                    // Puntos de parada (App.tsx:1013-1038)
+                    // Puntos de parada
                     item(key = "route_points") {
                         Surface(
                             shape = RoundedCornerShape(22.dp),
@@ -199,14 +193,12 @@ fun PlanningScreen(
                                 ) {
                                     Text(
                                         text = stringResource(R.string.plan_stops_title),
-                                        fontSize = 14.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        style = MaterialTheme.typography.titleSmall,
                                         color = HabitatTheme.colors.onSurface,
                                     )
                                     Text(
                                         text = stringResource(R.string.plan_stops_editable),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.labelSmall,
                                         color = HabitatTheme.colors.textHint,
                                     )
                                 }
@@ -231,8 +223,7 @@ fun PlanningScreen(
                                         ) {
                                             Text(
                                                 text = "${index + 1}",
-                                                fontSize = 12.sp,
-                                                fontWeight = FontWeight.ExtraBold,
+                                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
                                                 color = HabitatTheme.colors.onAccent,
                                             )
                                         }
@@ -261,7 +252,7 @@ fun PlanningScreen(
                         }
                     }
 
-                    // Comprobaciones previas (5 items, App.tsx:1039-1062)
+                    // Comprobaciones previas (5 items)
                     item(key = "prechecks") {
                         Surface(
                             shape = RoundedCornerShape(16.dp),
@@ -271,15 +262,13 @@ fun PlanningScreen(
                             Column(modifier = Modifier.padding(16.dp)) {
                                 Text(
                                     text = stringResource(R.string.plan_prechecks_title),
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    style = MaterialTheme.typography.titleSmall,
                                     color = HabitatTheme.colors.onWarningBanner,
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = stringResource(R.string.plan_prechecks_body),
-                                    fontSize = 12.sp,
-                                    lineHeight = 18.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = HabitatTheme.colors.onWarningBanner,
                                 )
                                 Spacer(modifier = Modifier.height(10.dp))
@@ -309,8 +298,7 @@ fun PlanningScreen(
                                         )
                                         Text(
                                             text = text,
-                                            fontSize = 12.sp,
-                                            lineHeight = 18.sp,
+                                            style = MaterialTheme.typography.bodySmall,
                                             color = HabitatTheme.colors.onWarningBanner,
                                             modifier = Modifier.weight(1f),
                                         )
@@ -320,7 +308,7 @@ fun PlanningScreen(
                         }
                     }
                 }
-                // Barra de acción fija sobre la NavigationBar (App.tsx:1067-1084)
+                // Barra de acción fija sobre la NavigationBar
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     color = HabitatTheme.colors.surface.copy(alpha = 0.95f),
@@ -337,9 +325,7 @@ fun PlanningScreen(
                             if (startDisabledReason.isNotBlank()) {
                                 Text(
                                     text = startDisabledReason,
-                                    fontSize = 11.sp,
-                                    lineHeight = 14.sp,
-                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = HabitatTheme.colors.onWarningContainer,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.padding(bottom = 6.dp),
@@ -394,15 +380,14 @@ private fun ModeToggleCard(
                 )
                 Text(
                     text = title,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
                     color = fg,
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = subtitle,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.bodySmall,
                 color = fg.copy(alpha = 0.7f),
             )
         }
@@ -420,7 +405,7 @@ private fun PlanningPendingPreview() {
             prechecks = MockData.prechecks,
             checkItems = List(MockData.prechecks.size) { false },
             locked = false,
-            startDisabledReason = "Complete las comprobaciones previas explícitas.",
+            startDisabledReason = "Completá las comprobaciones previas explícitas.",
             onBack = {},
             onSelectScenario = {},
             onSwapRoutePoint = { _, _ -> },

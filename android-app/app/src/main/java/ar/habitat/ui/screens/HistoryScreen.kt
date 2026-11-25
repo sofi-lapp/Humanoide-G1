@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,7 +25,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ar.habitat.R
 import ar.habitat.data.MockData
 import ar.habitat.domain.HabitatDomain
@@ -74,7 +74,7 @@ fun HistoryScreen(
                     )
                     HistoryStatCard(
                         label = stringResource(R.string.history_completed),
-                        value = "$completionRate%",
+                        value = stringResource(R.string.percent_value, completionRate),
                         subtitle = stringResource(R.string.history_completion_rate),
                         containerColor = HabitatTheme.colors.accentStrong,
                         labelColor = HabitatTheme.colors.onAccentStrong,
@@ -88,15 +88,13 @@ fun HistoryScreen(
                 Column(modifier = Modifier.padding(top = 12.dp)) {
                     Text(
                         text = stringResource(R.string.history_recent_title),
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.titleSmall,
                         color = HabitatTheme.colors.onSurface,
                     )
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = stringResource(R.string.history_recent_sub),
-                        fontSize = 11.sp,
-                        lineHeight = 16.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         color = HabitatTheme.colors.textMuted,
                     )
                 }
@@ -119,8 +117,7 @@ fun HistoryScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = stringResource(R.string.history_empty),
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.titleSmall,
                             color = HabitatTheme.colors.onSurface,
                         )
                     }
@@ -156,22 +153,20 @@ private fun HistoryStatCard(
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = label.uppercase(),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.1.sp,
+                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                 color = labelColor,
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = value,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.ExtraBold,
+                style = MaterialTheme.typography.headlineMedium,
                 color = valueColor,
             )
             Spacer(modifier = Modifier.height(4.dp))
+            // Rótulo corto de la tarjeta (no es texto de lectura): queda en 11 sp para no partirse en dos líneas
             Text(
                 text = subtitle,
-                fontSize = 11.sp,
+                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
                 color = labelColor,
             )
         }
@@ -220,8 +215,7 @@ private fun HistoryMissionCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = mission.property.name,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold,
+                        style = MaterialTheme.typography.titleSmall,
                         color = HabitatTheme.colors.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -229,21 +223,20 @@ private fun HistoryMissionCard(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = HabitatFormatters.formatDateTime(mission.startedAtMs),
-                        fontSize = 11.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         color = HabitatTheme.colors.textMuted,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = "${mission.status.label} · $progress%",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = stringResource(R.string.history_mission_status, mission.status.label, progress),
+                        style = MaterialTheme.typography.labelSmall,
                         color = HabitatTheme.colors.textMuted,
                     )
                 }
             }
             Icon(
                 imageVector = Icons.Outlined.ChevronRight,
-                contentDescription = "Abrir informe",
+                contentDescription = stringResource(R.string.cd_open_report),
                 tint = HabitatTheme.colors.chevron,
                 modifier = Modifier
                     .padding(top = 4.dp)

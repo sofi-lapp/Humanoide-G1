@@ -21,6 +21,11 @@ import ar.habitat.data.repository.SettingsStore
 import ar.habitat.domain.DomainAction
 import ar.habitat.domain.HabitatDomain
 import ar.habitat.model.*
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,11 +36,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
-import java.util.UUID
-import kotlin.math.roundToInt
 
 enum class PropertySheetMode {
     Closed,
@@ -164,8 +164,8 @@ data class HabitatUiState(
             }
         }
 
-    val totalObstacles: Int
-        get() = latestMission?.rooms?.values?.sumOf { it.ids.distinct().size } ?: 0
+    val roomObstacles: RoomObstacles
+        get() = HabitatDomain.roomObstacles(latestMission)
 
     val mapStatus: MapStatus
         get() = when {

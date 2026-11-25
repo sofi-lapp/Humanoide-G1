@@ -15,6 +15,7 @@ import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -31,11 +32,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import ar.habitat.R
 import ar.habitat.model.AlertItem
+import ar.habitat.model.AlertKind
 import ar.habitat.model.AlertSeverity
 import ar.habitat.ui.theme.*
 import kotlinx.coroutines.delay
@@ -93,7 +94,7 @@ fun IncidentPopupDialog(
                 shadowElevation = 14.dp,
             ) {
                 Column(modifier = Modifier.fillMaxWidth()) {
-                    // 4dp colored top bar matching App.tsx:1678
+                    // 4dp colored top bar
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -128,10 +129,7 @@ fun IncidentPopupDialog(
                                 ) {
                                     Text(
                                         text = stringResource(R.string.alerts_popup_eyebrow).uppercase(),
-                                        fontSize = 11.sp,
-                                        lineHeight = 14.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = 1.76.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                         color = labelColor,
                                     )
                                     // Área táctil de 48dp con el círculo visible de 32dp
@@ -161,15 +159,13 @@ fun IncidentPopupDialog(
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = alert.text,
-                                    fontSize = 20.sp,
-                                    lineHeight = 25.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    style = MaterialTheme.typography.headlineSmall,
                                     color = HabitatTheme.colors.onHero,
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = alert.severity.label,
-                                    fontSize = 12.sp,
+                                    style = MaterialTheme.typography.bodySmall,
                                     color = HabitatTheme.colors.onHero.copy(alpha = 0.55f),
                                 )
                             }
@@ -177,8 +173,7 @@ fun IncidentPopupDialog(
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
                             text = stringResource(R.string.alerts_popup_body),
-                            fontSize = 14.sp,
-                            lineHeight = 22.sp,
+                            style = MaterialTheme.typography.bodyLarge,
                             color = HabitatTheme.colors.onHero.copy(alpha = 0.75f),
                         )
                         Spacer(modifier = Modifier.height(16.dp))
@@ -199,8 +194,7 @@ fun IncidentPopupDialog(
                             ) {
                                 Text(
                                     text = stringResource(R.string.alerts_popup_close),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
                                 )
                             }
                             Button(
@@ -216,8 +210,7 @@ fun IncidentPopupDialog(
                             ) {
                                 Text(
                                     text = stringResource(R.string.alerts_popup_view),
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.ExtraBold,
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
                                 )
                             }
                         }
@@ -240,6 +233,7 @@ private fun IncidentWarningPreview() {
                 acknowledged = false,
                 active = true,
                 occurredAtMs = System.currentTimeMillis(),
+                kind = AlertKind.BLOCKED_PATH,
             ),
             onClose = {},
             onViewAlert = {},

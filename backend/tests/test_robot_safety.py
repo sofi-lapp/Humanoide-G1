@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from habitat import domain, server
 from habitat.domain import SendCommand, Tick
-from habitat.models import Command, CommandArgs, MissionStatus, OrderStatus, Property, now_ms
+from habitat.models import AlertKind, Command, CommandArgs, MissionStatus, OrderStatus, Property, now_ms
 from habitat.robot import SimulatedRobot
 from habitat.seed import demo_state
 from habitat.server import Runtime, create_app
@@ -63,7 +63,7 @@ def test_watchdog_stops_the_robot_when_the_operator_app_disappears(monkeypatch):
     asyncio.run(runtime.tick())
     assert runtime.state.link is False
     assert robot.last_link is False  # el adaptador recibe el enlace caído y frena (MuJoCoRobot pasa a "quieto")
-    assert any(a.active and a.text.startswith("Enlace") for a in runtime.state.alerts)
+    assert any(a.active and a.kind == AlertKind.LINK_LOST for a in runtime.state.alerts)
 
     runtime.client_seen()  # la app vuelve: se reconcilia y la inspección queda en pausa, sin moverse sola
     assert runtime.state.link is True

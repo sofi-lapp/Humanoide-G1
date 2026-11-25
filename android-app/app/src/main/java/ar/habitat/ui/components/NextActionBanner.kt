@@ -9,6 +9,7 @@ import androidx.compose.material.icons.outlined.GppMaybe
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,7 +21,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ar.habitat.R
 import ar.habitat.model.NextAction
 import ar.habitat.model.NextActionTone
@@ -68,25 +68,19 @@ fun NextActionBanner(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.mission_next_action).uppercase(),
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 1.1.sp,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = textColor.copy(alpha = 0.8f),
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = action.title,
-                    fontSize = 16.sp,
-                    lineHeight = 20.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.titleMedium,
                     color = textColor,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = action.body,
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
+                    style = MaterialTheme.typography.bodyMedium,
                     color = textColor,
                 )
             }

@@ -38,6 +38,8 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt        # robo
 | `GET /api/missions/{id}/log` | registro horario |
 | `WS /ws/telemetry` | instantánea cada 500 ms. Con `?session=<token>` cuenta como presencia del operador (watchdog y sesión); sin él, solo mira |
 
+**Informe y registro.** `/report` y `/log` son API pública para otros clientes (por ejemplo, un tablero o un export). La app no los llama: arma el informe y el registro localmente con las mismas reglas del dominio (`HabitatDomain.kt`, espejo de `domain.py`), así también funcionan sin conexión y en modo demo.
+
 **Operador único.** Un solo dispositivo manda órdenes: el que abrió la sesión. Los demás pueden leer el estado y la telemetría, pero no comandar. Si el operador deja de dar señales (órdenes o su WebSocket) por 60 s, otra persona puede tomar el robot.
 
 ## Estructura

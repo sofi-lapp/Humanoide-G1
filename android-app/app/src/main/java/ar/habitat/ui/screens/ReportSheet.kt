@@ -21,7 +21,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ar.habitat.R
 import ar.habitat.data.MockData
 import ar.habitat.domain.HabitatDomain
@@ -87,16 +86,13 @@ private fun ReportSheetBody(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(R.string.report_eyebrow).uppercase(),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.65.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = HabitatTheme.colors.textSubtle,
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = propertyName,
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.ExtraBold,
+                    style = MaterialTheme.typography.headlineSmall,
                     color = HabitatTheme.colors.onSurface,
                 )
             }
@@ -119,7 +115,7 @@ private fun ReportSheetBody(
 
         Spacer(modifier = Modifier.height(20.dp))
 
-        // Verdict header card (App.tsx:534-549)
+        // Verdict header card
         Surface(
             shape = RoundedCornerShape(28.dp),
             color = if (report.favorable) HabitatTheme.colors.heroSurface else HabitatTheme.colors.warningStrong,
@@ -143,24 +139,19 @@ private fun ReportSheetBody(
                 Spacer(modifier = Modifier.height(20.dp))
                 Text(
                     text = stringResource(R.string.report_result_label).uppercase(),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.76.sp,
+                    style = MaterialTheme.typography.labelMedium,
                     color = HabitatTheme.colors.onHero.copy(alpha = 0.65f),
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = report.verdict,
-                    fontSize = 25.sp,
-                    lineHeight = 30.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = (-0.9).sp,
+                    style = MaterialTheme.typography.headlineMedium,
                     color = HabitatTheme.colors.onHero,
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    text = "Cobertura evaluada ${report.progress}% · ${report.totalObstacles} obstáculos únicos",
-                    fontSize = 14.sp,
+                    text = stringResource(R.string.report_summary, report.progress, report.totalObstacles),
+                    style = MaterialTheme.typography.bodyLarge,
                     color = HabitatTheme.colors.onHero.copy(alpha = 0.72f),
                 )
             }
@@ -184,21 +175,19 @@ private fun ReportSheetBody(
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = room.name,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
                                 color = HabitatTheme.colors.onSurface,
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = room.verdict,
-                                fontSize = 11.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = HabitatTheme.colors.textMuted,
                             )
                         }
                         Text(
-                            text = "${(room.coverage * 100f).roundToInt()}% · ${room.uniqueIds.size}",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
+                            text = stringResource(R.string.report_room_summary, (room.coverage * 100f).roundToInt(), room.uniqueIds.size),
+                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                             color = HabitatTheme.colors.primary,
                         )
                     }
@@ -209,14 +198,13 @@ private fun ReportSheetBody(
         Spacer(modifier = Modifier.height(20.dp))
         Text(
             text = stringResource(R.string.report_log_title),
-            fontSize = 14.sp,
-            fontWeight = FontWeight.ExtraBold,
+            style = MaterialTheme.typography.titleSmall,
             color = HabitatTheme.colors.onSurface,
         )
         Spacer(modifier = Modifier.height(4.dp))
         Text(
             text = stringResource(R.string.report_log_sub),
-            fontSize = 12.sp,
+            style = MaterialTheme.typography.bodySmall,
             color = HabitatTheme.colors.textMuted,
         )
         Spacer(modifier = Modifier.height(12.dp))
@@ -224,7 +212,7 @@ private fun ReportSheetBody(
         if (log.isEmpty()) {
             Text(
                 text = stringResource(R.string.report_log_empty),
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.bodySmall,
                 color = HabitatTheme.colors.textMuted,
             )
         } else {
@@ -241,14 +229,12 @@ private fun ReportSheetBody(
                         ) {
                             Text(
                                 text = HabitatFormatters.formatTime(entry.atMs),
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                                 color = HabitatTheme.colors.primary,
                             )
                             Text(
                                 text = entry.text,
-                                fontSize = 12.sp,
-                                lineHeight = 18.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = HabitatTheme.colors.onSurface,
                                 modifier = Modifier.weight(1f),
                             )

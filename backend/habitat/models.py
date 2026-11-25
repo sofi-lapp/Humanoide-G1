@@ -79,6 +79,20 @@ class AlertSeverity(enum.Enum):
     Critical = "crítica"
 
 
+class AlertKind(enum.Enum):
+    """Qué causó la alerta. Las reglas comparan esto, nunca el texto que se muestra (que puede cambiar)."""
+    BATTERY_LOW = "batería baja"
+    BATTERY_CRITICAL = "batería crítica"
+    FALL = "caída"
+    BLOCKED_PATH = "paso bloqueado"
+    RETURN_BLOCKED = "regreso bloqueado"
+    LINK_LOST = "enlace interrumpido"
+    OBSTACLES = "obstáculos"
+    STABILIZATION = "estabilización"
+    DELAY = "demora"
+    OTHER = "otra"
+
+
 class RobotState(enum.Enum):
     Ready = "listo"
     Busy = "ocupado"
@@ -164,6 +178,7 @@ class AlertItem:
     occurred_at_ms: int
     acknowledged_at_ms: Optional[int] = None
     mission_id: Optional[str] = None
+    kind: AlertKind = AlertKind.OTHER
 
 
 @dataclass
@@ -270,6 +285,8 @@ def state_from_json(d: dict[str, Any]) -> DomainState:
             acknowledged=bool(a["acknowledged"]), active=bool(a["active"]),
             occurred_at_ms=int(a["occurredAtMs"]), acknowledged_at_ms=a.get("acknowledgedAtMs"),
             mission_id=a.get("missionId"),
+            # Los estados guardados antes de `kind` no lo traen: quedan como OTHER.
+            kind=AlertKind.__members__.get(a.get("kind") or "OTHER", AlertKind.OTHER),
         )
 
     return DomainState(

@@ -6,8 +6,8 @@ import androidx.compose.ui.graphics.Color
 /**
  * Paleta semántica de la app: cada campo se nombra por ROL (para qué se usa), no por tono.
  * Las pantallas leen `HabitatTheme.colors.<rol>` y nunca un `Color(0x…)` suelto, así el modo
- * oscuro es solo otra instancia de esta clase. Los valores claros salen de Figma Make
- * (src/index.css, src/App.tsx y src/presentation.tsx).
+ * oscuro es solo otra instancia de esta clase. Los valores claros salen del prototipo
+ * de Figma Make.
  */
 @Immutable
 class HabitatColors(

@@ -1,7 +1,7 @@
 from habitat import domain
 from habitat.domain import SendCommand, Tick
 from habitat.models import (
-    AlertSeverity, Command, CommandArgs, MissionStatus, OrderStatus, RobotState, Scenario,
+    AlertKind, AlertSeverity, Command, CommandArgs, MissionStatus, OrderStatus, RobotState, Scenario,
     state_from_json, to_json,
 )
 from habitat.seed import demo_state
@@ -119,3 +119,34 @@ def test_json_roundtrip():
     s, t = start()
     s, t = run(s, t, 5)
     assert to_json(state_from_json(to_json(s))) == to_json(s)
+
+
+def test_alert_kind_round_trips_and_defaults_to_other():
+    s, t = start(Scenario.LowBattery)
+    s, t = run(s, t, 3)
+    low = next(a for a in s.alerts if a.kind == AlertKind.BATTERY_LOW)
+    data = to_json(s)
+    assert any(a["kind"] == "BATTERY_LOW" for a in data["alerts"])
+    for a in data["alerts"]:  # estado guardado antes de `kind`
+        del a["kind"]
+    assert all(a.kind == AlertKind.OTHER for a in state_from_json(data).alerts)
+    assert state_from_json(to_json(s)).alerts == s.alerts and low.active
+
+
+def test_rules_use_the_alert_kind_not_its_text():
+    s, t = start(Scenario.LowBattery)
+    s, t = run(s, t, 3)
+    s = domain.transition(s, SendCommand(Command.C02), t)
+    s, t = run(s, t, 2)
+    for a in s.alerts:  # el texto puede cambiar sin tocar las reglas
+        a.text = "otro texto"
+    # La batería baja no bloquea reanudar; se recarga y se apaga por su tipo.
+    assert domain.disabled_reason(s, Command.C03, t) == ""
+    s = domain.transition(s, domain.SetBattery(80), t)
+    assert not any(a.active and a.kind == AlertKind.BATTERY_LOW for a in s.alerts)
+
+
+def test_reasons_use_voseo_with_the_same_text_as_the_app():
+    s = demo_state(T0)  # mismos textos que HabitatDomainParityTest
+    assert domain.disabled_reason(s, Command.C01, T0) == "Completá las comprobaciones previas explícitas."
+    assert domain.disabled_reason(s, Command.C07, T0) == "Seleccioná una alerta existente."

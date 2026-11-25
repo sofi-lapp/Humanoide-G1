@@ -6,16 +6,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ar.habitat.ui.theme.*
 
 enum class ButtonTone {
@@ -91,10 +90,7 @@ private fun RowScope.ButtonLabel(text: String, icon: ImageVector?) {
     }
     Text(
         text = text,
-        fontSize = 13.sp,
-        lineHeight = 16.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.1.sp,
+        style = MaterialTheme.typography.labelLarge,
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         maxLines = 2,
         overflow = TextOverflow.Ellipsis,

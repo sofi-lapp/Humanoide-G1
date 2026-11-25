@@ -3,7 +3,7 @@ import asyncio
 
 from habitat import domain
 from habitat.domain import SendCommand, Tick
-from habitat.models import Command, CommandArgs, MissionStatus, RobotState, now_ms
+from habitat.models import AlertKind, Command, CommandArgs, MissionStatus, RobotState, now_ms
 from habitat.robot import Incident, SimulatedRobot
 from habitat.seed import demo_state
 from habitat.server import Runtime
@@ -128,7 +128,7 @@ def test_blocked_while_returning_ends_incomplete_with_robot_stopped_out_of_p():
     mission = s.missions[-1]
     assert domain.active_mission(s) is None and mission.status == MissionStatus.Incomplete
     assert s.robot == RobotState.Stopped and s.location != "P"
-    assert any(a.active and a.text.startswith("Regreso bloqueado") for a in s.alerts)
+    assert any(a.active and a.kind == AlertKind.RETURN_BLOCKED for a in s.alerts)
     s = domain.transition(s, domain.Recover(presence=True), t)
     assert s.robot == RobotState.Ready
 

@@ -28,7 +28,6 @@ import java.util.concurrent.TimeUnit
 /** Instantánea que publica el backend: el estado completo y su reloj. El JSON espeja los modelos del dominio. */
 data class Snapshot(
     val serverNowMs: Long,
-    val robotAdapter: String = "",
     /** El backend publica si acepta las acciones del «Simulador de pruebas»; los anteriores a esto siempre las aceptaban. */
     val testActions: Boolean = true,
     /** Quién tiene la sesión de operador en el backend (null: nadie, o un backend anterior a las sesiones). */

@@ -1,6 +1,7 @@
 package ar.habitat.domain
 
 import ar.habitat.data.MockData
+import ar.habitat.model.AlertKind
 import ar.habitat.model.AlertSeverity
 import ar.habitat.model.Command
 import ar.habitat.model.CommandArgs
@@ -77,12 +78,12 @@ class HabitatDomainParityTest {
         assertEquals(MissionStatus.Incomplete, s.missions.last().status)
         assertEquals(RobotState.Stopped, s.robot)
         assertEquals("Fuera del punto seguro", s.location)
-        assertTrue(s.alerts.any { it.active && it.severity == AlertSeverity.Critical && it.text.startsWith("Regreso bloqueado") })
+        assertTrue(s.alerts.any { it.active && it.severity == AlertSeverity.Critical && it.kind == AlertKind.RETURN_BLOCKED })
 
         val recovered = HabitatDomain.transition(s, DomainAction.Recover(presence = true), t)
         assertEquals(RobotState.Ready, recovered.robot)
         assertEquals("P", recovered.location)
-        assertTrue(recovered.alerts.none { it.active && it.text.startsWith("Regreso bloqueado") })
+        assertTrue(recovered.alerts.none { it.active && it.kind == AlertKind.RETURN_BLOCKED })
     }
 
     @Test fun `la recuperacion presencial deja el robot en P`() {
@@ -100,5 +101,25 @@ class HabitatDomainParityTest {
         s = HabitatDomain.transition(s, DomainAction.SetNetwork(true), t + 3_000)
         assertEquals(MissionStatus.Incomplete, s.missions.last().status)
         assertEquals("P", s.location) // el robot simulado del teléfono vuelve a P al instante, como SimulatedRobot
+    }
+    @Test fun `las reglas usan el tipo de alerta y no su texto`() {
+        var s = ready(null)
+        s = HabitatDomain.transition(s, DomainAction.SendCommand(Command.C01, CommandArgs(property = s.properties.first())), t0)
+        repeat(4) { s = HabitatDomain.transition(s, DomainAction.Tick, t0 + 500L * (it + 1)) }
+        s = HabitatDomain.transition(s, DomainAction.SetBattery(20), t0 + 2_000)
+        assertTrue(s.alerts.any { it.active && it.kind == AlertKind.BATTERY_LOW })
+        s = HabitatDomain.transition(s, DomainAction.SendCommand(Command.C02), t0 + 2_000)
+        repeat(4) { s = HabitatDomain.transition(s, DomainAction.Tick, t0 + 2_000 + 500L * (it + 1)) }
+        // El texto puede cambiar sin tocar las reglas: la batería baja no bloquea reanudar.
+        s = s.copy(alerts = s.alerts.map { it.copy(text = "otro texto") })
+        assertEquals("", HabitatDomain.disabledReason(s, Command.C03, t0 + 4_000))
+        s = HabitatDomain.transition(s, DomainAction.SetBattery(80), t0 + 4_000)
+        assertTrue(s.alerts.none { it.active && it.kind == AlertKind.BATTERY_LOW })
+    }
+
+    @Test fun `los motivos usan voseo, con el mismo texto que el backend`() {
+        val s = MockData.createDemoState(t0)
+        assertEquals("Completá las comprobaciones previas explícitas.", HabitatDomain.disabledReason(s, Command.C01, t0))
+        assertEquals("Seleccioná una alerta existente.", HabitatDomain.disabledReason(s, Command.C07, t0))
     }
 }

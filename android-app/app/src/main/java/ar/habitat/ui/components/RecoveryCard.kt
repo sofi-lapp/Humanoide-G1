@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -14,11 +15,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ar.habitat.R
 import ar.habitat.ui.theme.*
 
-// Tarjeta de recuperación cuando el robot está caído o detenido (App.tsx:1407-1428)
+// Tarjeta de recuperación cuando el robot está caído o detenido
 @Composable
 fun RecoveryCard(
     presenceChecked: Boolean,
@@ -46,7 +46,7 @@ fun RecoveryCard(
                 )
                 Text(
                     text = stringResource(R.string.mission_presence_check),
-                    fontSize = 12.sp,
+                    style = MaterialTheme.typography.bodySmall,
                     color = HabitatTheme.colors.onSurface,
                 )
             }

@@ -23,7 +23,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import ar.habitat.R
 import ar.habitat.data.MockData
 import ar.habitat.model.PillTone
@@ -103,19 +102,16 @@ fun PropertiesScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = stringResource(R.string.connect_robot_name),
-                                        fontSize = 12.sp,
-                                        lineHeight = 15.sp,
-                                        fontWeight = FontWeight.ExtraBold,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
                                         color = HabitatTheme.colors.onSurface,
                                     )
                                     Text(
                                         text = if (freshness == TelemetryFreshness.Recent) {
-                                            "Conectado · $battery%"
+                                            stringResource(R.string.properties_connected_battery, battery)
                                         } else {
-                                            "Enlace sin datos recientes"
+                                            stringResource(R.string.properties_link_stale)
                                         },
-                                        fontSize = 11.sp,
-                                        lineHeight = 14.sp,
+                                        style = MaterialTheme.typography.bodySmall,
                                         color = HabitatTheme.colors.textMuted,
                                     )
                                 }
@@ -135,8 +131,7 @@ fun PropertiesScreen(
                                     )
                                     Text(
                                         text = stringResource(R.string.properties_repeat_scan),
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                                         color = HabitatTheme.colors.errorIcon,
                                     )
                                 }
@@ -187,8 +182,7 @@ fun PropertiesScreen(
                             )
                             Text(
                                 text = warning,
-                                fontSize = 12.sp,
-                                lineHeight = 17.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = HabitatTheme.colors.onWarningContainer,
                             )
                         }
@@ -207,16 +201,13 @@ fun PropertiesScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = stringResource(R.string.properties_saved_title),
-                            fontSize = 16.sp,
-                            lineHeight = 20.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.titleMedium,
                             color = HabitatTheme.colors.onSurface,
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "${properties.size} configuraciones disponibles",
-                            fontSize = 11.sp,
-                            lineHeight = 15.sp,
+                            text = stringResource(R.string.properties_count, properties.size),
+                            style = MaterialTheme.typography.bodySmall,
                             color = HabitatTheme.colors.textMuted,
                         )
                     }
@@ -239,9 +230,7 @@ fun PropertiesScreen(
                             )
                             Text(
                                 text = stringResource(R.string.properties_new_button).uppercase(),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 1.1.sp,
+                                style = MaterialTheme.typography.labelMedium,
                                 color = HabitatTheme.colors.onHero,
                             )
                         }
@@ -271,14 +260,13 @@ fun PropertiesScreen(
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
                                 text = stringResource(R.string.properties_empty_title),
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                style = MaterialTheme.typography.titleSmall,
                                 color = HabitatTheme.colors.onSurface,
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
                                 text = stringResource(R.string.properties_empty_body),
-                                fontSize = 12.sp,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = HabitatTheme.colors.textSubtle,
                                 textAlign = TextAlign.Center,
                             )
@@ -308,9 +296,9 @@ private fun ConnectionHeroCard(
     robotState: RobotState,
 ) {
     val (pillText, pillTone) = when (freshness) {
-        TelemetryFreshness.Recent -> "Robot conectado" to PillTone.Success
-        TelemetryFreshness.Stale -> "Datos antiguos" to PillTone.Warning
-        TelemetryFreshness.Disconnected -> "Sin enlace" to PillTone.Error
+        TelemetryFreshness.Recent -> stringResource(R.string.properties_pill_connected) to PillTone.Success
+        TelemetryFreshness.Stale -> stringResource(R.string.properties_pill_stale) to PillTone.Warning
+        TelemetryFreshness.Disconnected -> stringResource(R.string.properties_pill_disconnected) to PillTone.Error
     }
 
     Box(
@@ -342,10 +330,7 @@ private fun ConnectionHeroCard(
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
                         text = stringResource(R.string.properties_hero_title),
-                        fontSize = 23.sp,
-                        lineHeight = 29.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = (-0.46).sp,
+                        style = MaterialTheme.typography.headlineMedium,
                         color = HabitatTheme.colors.onHero,
                     )
                 }
@@ -361,7 +346,7 @@ private fun ConnectionHeroCard(
             ) {
                 TelemetryChip(
                     icon = Icons.Outlined.BatteryChargingFull,
-                    text = "$battery%",
+                    text = stringResource(R.string.percent_value, battery),
                 )
                 TelemetryChip(
                     icon = if (linkOnline) Icons.Outlined.Wifi else Icons.Outlined.WifiOff,
@@ -396,8 +381,7 @@ private fun TelemetryChip(
         )
         Text(
             text = text,
-            fontSize = 11.sp,
-            lineHeight = 14.sp,
+            style = MaterialTheme.typography.bodySmall,
             color = HabitatTheme.colors.onHero.copy(alpha = 0.72f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -449,9 +433,7 @@ private fun PropertyCard(
                     ) {
                         Text(
                             text = property.name,
-                            fontSize = 15.sp,
-                            lineHeight = 20.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            style = MaterialTheme.typography.titleMedium,
                             color = HabitatTheme.colors.onSurface,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -459,7 +441,7 @@ private fun PropertyCard(
                         )
                         Icon(
                             imageVector = Icons.Outlined.ChevronRight,
-                            contentDescription = "Planificar inspección",
+                            contentDescription = stringResource(R.string.cd_plan_inspection),
                             tint = HabitatTheme.colors.iconNeutral,
                             modifier = Modifier.size(18.dp),
                         )
@@ -467,8 +449,7 @@ private fun PropertyCard(
                     Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = property.address,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
+                        style = MaterialTheme.typography.bodySmall,
                         color = HabitatTheme.colors.textSubtle,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -485,17 +466,14 @@ private fun PropertyCard(
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                         ) {
                             Text(
-                                text = "${property.rooms.size} ambientes",
-                                fontSize = 11.sp,
-                                lineHeight = 14.sp,
-                                fontWeight = FontWeight.Bold,
+                                text = stringResource(R.string.properties_rooms_count, property.rooms.size),
+                                style = MaterialTheme.typography.labelSmall,
                                 color = HabitatTheme.colors.primary,
                             )
                         }
                         Text(
                             text = stringResource(R.string.properties_route_configured),
-                            fontSize = 11.sp,
-                            lineHeight = 14.sp,
+                            style = MaterialTheme.typography.bodySmall,
                             color = HabitatTheme.colors.textMuted,
                         )
                     }
@@ -520,9 +498,8 @@ private fun PropertyCard(
                         modifier = Modifier.size(13.dp),
                     )
                     Text(
-                        text = "${property.route.size} puntos guardados",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
+                        text = stringResource(R.string.properties_points_saved, property.route.size),
+                        style = MaterialTheme.typography.labelSmall,
                         color = HabitatTheme.colors.primary,
                     )
                 }
@@ -533,8 +510,7 @@ private fun PropertyCard(
                 ) {
                     Text(
                         text = stringResource(R.string.properties_edit_button),
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                         color = HabitatTheme.colors.primary,
                     )
                 }

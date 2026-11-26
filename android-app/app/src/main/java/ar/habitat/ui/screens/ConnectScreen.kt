@@ -8,13 +8,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.SmartToy
@@ -24,7 +26,6 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -37,7 +38,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
@@ -70,7 +73,9 @@ fun ConnectScreen(
     step: ConnectStep = ConnectStep.Operator,
     onContinue: (operatorName: String) -> Unit = {},
     onChangeOperator: () -> Unit = {},
-    onConnect: (serverUrl: String?, operatorName: String, pairingCode: String) -> Unit,
+    onConnectSelected: (operatorName: String, pairingCode: String) -> Unit,
+    onConnectAddress: (serverUrl: String, operatorName: String, pairingCode: String) -> Unit = { _, _, _ -> },
+    onConnectDemo: (operatorName: String, pairingCode: String) -> Unit = { _, _ -> },
     connecting: Boolean = false,
     error: String = "",
     initialServerUrl: String = "",
@@ -80,6 +85,8 @@ fun ConnectScreen(
     discoveredRobots: List<DiscoveredRobot> = emptyList(),
     discovering: Boolean = false,
     onSearchAgain: () -> Unit = {},
+    selectedRobotUrl: String? = null,
+    onSelectRobot: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // La última URL usada llega de DataStore; si todavía no hay ninguna, la del emulador.
@@ -95,7 +102,6 @@ fun ConnectScreen(
     var pairingCode by rememberSaveable(initialPairingCode) { mutableStateOf(initialPairingCode) }
     // Sin nombre, el error es del nombre (se marca ahí); cualquier otro va junto a la dirección del servidor.
     val operatorError = error.isNotBlank() && operatorName.isBlank()
-    val connectTo = { url: String? -> onConnect(url, operatorName, pairingCode) }
 
     // La hoja mide lo que mide su contenido; el hero ocupa el resto y se achica si hace falta (teclado, fuente grande).
     val listMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.4f).dp
@@ -169,47 +175,51 @@ fun ConnectScreen(
                     modifier = Modifier.fillMaxWidth(),
                 )
             } else {
+                val selectedRobot = discoveredRobots.firstOrNull { it.url == selectedRobotUrl }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = stringResource(R.string.connect_operating_as, operatorName.trim()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = HabitatTheme.colors.textMuted,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onChangeOperator, enabled = !connecting) {
+                        Text(stringResource(R.string.connect_change), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
+                    }
+                }
+                Spacer(modifier = Modifier.height(Spacing.sm))
                 // Lo que puede crecer (robots, dirección manual) scrollea; las acciones de abajo quedan fijas.
                 Column(
                     modifier = Modifier
                         .weight(1f, fill = false)
                         .verticalScroll(rememberScrollState()),
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.connect_operating_as, operatorName.trim()),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = HabitatTheme.colors.textMuted,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = onChangeOperator, enabled = !connecting) {
-                            Text(stringResource(R.string.connect_change), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
-                        }
-                    }
                     Box(modifier = Modifier.heightIn(max = listMaxHeight).verticalScroll(rememberScrollState())) {
                         DiscoveredRobots(
                             robots = discoveredRobots,
                             discovering = discovering,
                             enabled = !connecting,
                             connecting = connecting,
-                            onConnect = { connectTo(it.url) },
+                            selectedUrl = selectedRobotUrl,
+                            onSelect = onSelectRobot,
                             onSearchAgain = onSearchAgain,
+                            canSearchAgain = !showServer,
                         )
                     }
 
                     // Un error sin la dirección manual desplegada igual se ve: el motivo nunca queda escondido.
                     if (error.isNotBlank() && !showServer) {
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(Spacing.md))
                         Text(text = error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                     }
 
                     AnimatedVisibility(visible = showServer) {
                         Column {
-                            Spacer(modifier = Modifier.height(8.dp))
+                            Spacer(modifier = Modifier.height(Spacing.sm))
                             ManualAddress(
                                 serverUrl = serverUrl,
                                 onServerUrlChange = {
@@ -221,34 +231,40 @@ fun ConnectScreen(
                                 error = if (manualEndpointBlank) stringResource(R.string.connect_server_required) else error,
                                 enabled = !connecting,
                             )
-                            Spacer(modifier = Modifier.height(8.dp))
-                            HabitatButton(
-                                text = stringResource(if (connecting) R.string.connect_cta_loading else R.string.connect_cta),
-                                onClick = { if (serverUrl.isNotBlank()) connectTo(serverUrl) },
-                                enabled = !connecting && serverUrl.isNotBlank(),
-                                loading = connecting,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
                         }
                     }
                 }
-                // Acciones secundarias: píldoras compactas con ícono, lado a lado (se acomodan en dos filas si no entran).
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
-                ) {
-                    SecondaryPill(
+                // Un único primario: con la dirección manual desplegada conecta a esa dirección; si no, al robot elegido.
+                if (discoveredRobots.isNotEmpty() || showServer) {
+                    Spacer(modifier = Modifier.height(Spacing.md))
+                    val manual = showServer
+                    HabitatButton(
+                        text = when {
+                            connecting -> stringResource(R.string.connect_cta_loading)
+                            manual -> stringResource(R.string.connect_cta_address)
+                            else -> stringResource(R.string.connect_connect_to, stringResource(R.string.connect_robot_name))
+                        },
+                        onClick = { if (manual) onConnectAddress(serverUrl, operatorName, pairingCode) else onConnectSelected(operatorName, pairingCode) },
+                        enabled = !connecting && if (manual) serverUrl.isNotBlank() else selectedRobot != null,
+                        loading = connecting,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                // Alternativas: links livianos con ícono, sin contenedor, lado a lado (pasan a dos filas si no entran).
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                    LinkAction(
                         text = stringResource(R.string.connect_manual_toggle),
                         icon = Icons.Outlined.Edit,
                         onClick = { showServer = !showServer },
                         enabled = !connecting,
+                        modifier = Modifier.weight(1f),
                     )
-                    SecondaryPill(
+                    LinkAction(
                         text = stringResource(R.string.connect_demo),
                         icon = Icons.Outlined.PlayArrow,
-                        onClick = { connectTo(null) },
+                        onClick = { onConnectDemo(operatorName, pairingCode) },
                         enabled = !connecting,
+                        modifier = Modifier.weight(1f),
                     )
                 }
             }
@@ -256,86 +272,108 @@ fun ConnectScreen(
     }
 }
 
-/** Robots que se anunciaron en la red (mDNS). Mientras busca lo dice; si no encuentra, sugiere la dirección manual. */
+/** Robots que se anunciaron en la red (mDNS), como lista de selección única. Mientras busca lo dice; si no encuentra, ofrece repetir. */
 @Composable
 private fun DiscoveredRobots(
     robots: List<DiscoveredRobot>,
     discovering: Boolean,
     enabled: Boolean,
-    onConnect: (DiscoveredRobot) -> Unit,
+    selectedUrl: String?,
+    onSelect: (String) -> Unit,
     connecting: Boolean = false,
     onSearchAgain: () -> Unit = {},
+    canSearchAgain: Boolean = true,
 ) {
     when {
-        robots.isNotEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        robots.isNotEmpty() -> Column(
+            modifier = Modifier.selectableGroup(),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
             robots.forEach { robot ->
-                Surface(
-                    onClick = { onConnect(robot) },
+                RobotRow(
+                    robot = robot,
+                    selected = robot.url == selectedUrl,
                     enabled = enabled,
-                    shape = MaterialTheme.shapes.medium,
-                    color = HabitatTheme.colors.surfaceContainerLowest,
-                    border = BorderStroke(2.dp, HabitatTheme.colors.primary),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(72.dp)
-                                    .clip(MaterialTheme.shapes.medium)
-                                    .background(HabitatTheme.colors.heroBackground),
-                            ) {
-                                Image(
-                                    painter = painterResource(R.drawable.unitree_full),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Fit,
-                                    modifier = Modifier.fillMaxSize().padding(4.dp),
-                                )
-                            }
-                            Column(modifier = Modifier.weight(1f)) {
-                                // Nombre amigable: ni el adaptador/escenario ni IP:puerto son para quien opera.
-                                Text(stringResource(R.string.connect_robot_name), style = MaterialTheme.typography.headlineSmall, color = HabitatTheme.colors.ink)
-                                Text(
-                                    text = robot.name,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = HabitatTheme.colors.textMuted,
-                                )
-                            }
-                        }
-                        HabitatButton(
-                            text = stringResource(if (connecting) R.string.connect_cta_loading else R.string.connect_connect),
-                            onClick = { onConnect(robot) },
-                            enabled = enabled,
-                            loading = connecting,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                }
+                    onSelect = { onSelect(robot.url) },
+                )
             }
         }
         connecting -> Unit
-        else -> RobotSearchState(searching = discovering, onSearchAgain = onSearchAgain)
+        else -> RobotSearchState(searching = discovering, onSearchAgain = onSearchAgain, canSearchAgain = canSearchAgain)
     }
 }
 
-/** Acción secundaria compacta: contorno y color primario con ícono, para que se lea como botón sin competir con el principal. */
+/** Fila seleccionable (semántica de radio): sin borde por defecto; elegida, borde primario de 2 dp y check. */
 @Composable
-private fun SecondaryPill(text: String, icon: ImageVector, onClick: () -> Unit, enabled: Boolean) {
-    OutlinedButton(
+private fun RobotRow(robot: DiscoveredRobot, selected: Boolean, enabled: Boolean, onSelect: () -> Unit) {
+    val available = stringResource(R.string.connect_robot_available)
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = HabitatTheme.colors.surfaceContainerLowest,
+        border = if (selected) BorderStroke(2.dp, HabitatTheme.colors.primary) else null,
+        modifier = Modifier
+            .fillMaxWidth()
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect),
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+            modifier = Modifier.padding(Spacing.md),
+        ) {
+            // Mismo degradé que el hero superior: la miniatura se integra en vez de verse como un recuadro negro pegado.
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(MaterialTheme.shapes.small)
+                    .background(Brush.verticalGradient(listOf(HabitatTheme.colors.heroSurface, HabitatTheme.colors.heroBackgroundBottom))),
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.unitree_full),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize().padding(Spacing.xs),
+                )
+            }
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                // Nombre amigable: ni el adaptador/escenario ni IP:puerto son para quien opera.
+                Text(stringResource(R.string.connect_robot_name), style = MaterialTheme.typography.titleLarge, color = HabitatTheme.colors.ink)
+                Text(
+                    text = robot.name,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HabitatTheme.colors.textMuted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(HabitatTheme.colors.accentStrong))
+                    Text(text = available, style = MaterialTheme.typography.labelSmall, color = HabitatTheme.colors.textMuted)
+                }
+            }
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Outlined.CheckCircle,
+                    contentDescription = null,
+                    tint = HabitatTheme.colors.primary,
+                    modifier = Modifier.size(IconSize.bar),
+                )
+            }
+        }
+    }
+}
+
+/** Acción alternativa liviana: texto en color primario con ícono, sin contenedor ni borde. */
+@Composable
+private fun LinkAction(text: String, icon: ImageVector, onClick: () -> Unit, enabled: Boolean, modifier: Modifier = Modifier) {
+    TextButton(
         onClick = onClick,
         enabled = enabled,
-        shape = CircleShape,
-        border = BorderStroke(1.dp, if (enabled) HabitatTheme.colors.primary.copy(alpha = 0.45f) else HabitatTheme.colors.disabledContainer),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = HabitatTheme.colors.primary),
+        colors = ButtonDefaults.textButtonColors(contentColor = HabitatTheme.colors.primary),
         contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm),
-        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+        modifier = modifier.defaultMinSize(minHeight = 48.dp),
     ) {
         Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(IconSize.inline))
-        Spacer(modifier = Modifier.width(Spacing.sm))
-        Text(text = text, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+        Spacer(modifier = Modifier.width(Spacing.xs))
+        Text(text = text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
 }
 
@@ -344,7 +382,7 @@ private fun SecondaryPill(text: String, icon: ImageVector, onClick: () -> Unit, 
  * si la búsqueda terminó sin resultados quedan quietos y se ofrece repetirla.
  */
 @Composable
-private fun RobotSearchState(searching: Boolean, onSearchAgain: () -> Unit) {
+private fun RobotSearchState(searching: Boolean, onSearchAgain: () -> Unit, canSearchAgain: Boolean = true) {
     val ring = HabitatTheme.colors.accent
     val transition = rememberInfiniteTransition(label = "radar")
     val phase by transition.animateFloat(
@@ -406,7 +444,7 @@ private fun RobotSearchState(searching: Boolean, onSearchAgain: () -> Unit) {
             color = HabitatTheme.colors.textMuted,
             textAlign = TextAlign.Center,
         )
-        if (!searching) {
+        if (!searching && canSearchAgain) {
             Spacer(modifier = Modifier.height(12.dp))
             HabitatButton(
                 text = stringResource(R.string.connect_search_again),
@@ -463,7 +501,7 @@ private fun ManualAddress(
 @Composable
 private fun ConnectPreview() {
     HabitatTheme {
-        ConnectScreen(onConnect = { _, _, _ -> })
+        ConnectScreen(onConnectSelected = { _, _ -> })
     }
 }
 
@@ -474,8 +512,9 @@ private fun ConnectFoundPreview() {
         ConnectScreen(
             step = ConnectStep.Robot,
             initialOperatorName = "Tester",
-            onConnect = { _, _, _ -> },
+            onConnectSelected = { _, _ -> },
             discoveredRobots = listOf(DiscoveredRobot("Habitat · notebook", "http://192.168.0.15:8000", "mujoco:depto_2_ambientes")),
+            selectedRobotUrl = "http://192.168.0.15:8000",
         )
     }
 }
@@ -484,7 +523,7 @@ private fun ConnectFoundPreview() {
 @Composable
 private fun ConnectErrorPreview() {
     HabitatTheme {
-        ConnectScreen(step = ConnectStep.Robot, initialOperatorName = "Tester", onConnect = { _, _, _ -> }, error = "No se pudo conectar con http://10.0.2.2:8000. Connection refused")
+        ConnectScreen(step = ConnectStep.Robot, initialOperatorName = "Tester", onConnectSelected = { _, _ -> }, error = "No se pudo conectar con http://10.0.2.2:8000. Connection refused")
     }
 }
 
@@ -493,6 +532,6 @@ private fun ConnectErrorPreview() {
 @Composable
 private fun ConnectDarkPreview() {
     HabitatTheme {
-        ConnectScreen(step = ConnectStep.Robot, onConnect = { _, _, _ -> }, initialOperatorName = "Tester", initiallyShowServer = true)
+        ConnectScreen(step = ConnectStep.Robot, onConnectSelected = { _, _ -> }, initialOperatorName = "Tester", initiallyShowServer = true)
     }
 }

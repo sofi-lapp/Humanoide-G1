@@ -88,7 +88,9 @@ fun HabitatApp(viewModel: HabitatViewModel) {
             step = state.connectStep,
             onContinue = viewModel::continueToRobotStep,
             onChangeOperator = viewModel::backToOperatorStep,
-            onConnect = viewModel::connect,
+            onConnectSelected = { name, code -> viewModel.connectSelected(name, code) },
+            onConnectAddress = { url, name, code -> viewModel.connect(url, name, code) },
+            onConnectDemo = { name, code -> viewModel.connect(null, name, code) },
             connecting = state.connecting,
             error = state.connectError,
             initialServerUrl = state.savedServerUrl,
@@ -97,6 +99,8 @@ fun HabitatApp(viewModel: HabitatViewModel) {
             discoveredRobots = state.discoveredRobots,
             discovering = state.discovering,
             onSearchAgain = viewModel::searchAgain,
+            selectedRobotUrl = state.selectedRobotUrl,
+            onSelectRobot = viewModel::selectRobot,
         )
         return
     }

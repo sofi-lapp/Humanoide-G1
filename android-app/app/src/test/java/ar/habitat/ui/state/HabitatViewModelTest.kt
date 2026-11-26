@@ -42,6 +42,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -287,6 +288,47 @@ class HabitatViewModelTest {
         vm.connect("http://robot:8000"); runCurrent()
         factory.remote.pushAlert(alert("bloqueo")); runCurrent()
         assertEquals(listOf("caida", "bloqueo"), notifier.notified.map { it.id })
+    }
+
+    private val g1 = DiscoveredRobot("Habitat · notebook", "http://192.168.0.15:8000", "mujoco")
+    private val g1b = DiscoveredRobot("Habitat · lab", "http://192.168.0.20:8000", "mujoco")
+
+    @Test fun `con un solo robot descubierto queda preseleccionado`() = runTest(dispatcher) {
+        val vm = vm()
+        assertEquals(null, vm.uiState.value.selectedRobotUrl)
+        discovery.robots.value = listOf(g1); runCurrent()
+        assertEquals(g1.url, vm.uiState.value.selectedRobotUrl)
+    }
+
+    @Test fun `con varios robots no se preselecciona y se puede elegir`() = runTest(dispatcher) {
+        val vm = vm()
+        discovery.robots.value = listOf(g1, g1b); runCurrent()
+        assertEquals(null, vm.uiState.value.selectedRobotUrl)
+        vm.selectRobot(g1b.url)
+        assertEquals(g1b.url, vm.uiState.value.selectedRobotUrl)
+        vm.selectRobot("http://otro:1"); // no descubierto: se ignora
+        assertEquals(g1b.url, vm.uiState.value.selectedRobotUrl)
+    }
+
+    @Test fun `la seleccion se limpia si el robot desaparece`() = runTest(dispatcher) {
+        val vm = vm()
+        discovery.robots.value = listOf(g1, g1b); runCurrent()
+        vm.selectRobot(g1b.url)
+        discovery.robots.value = listOf(g1, g1b.copy(url = "http://192.168.0.21:8000", name = "x"), g1b.copy(url = "http://192.168.0.22:8000")); runCurrent()
+        assertEquals(null, vm.uiState.value.selectedRobotUrl)
+        discovery.robots.value = emptyList(); runCurrent()
+        assertEquals(null, vm.uiState.value.selectedRobotUrl)
+    }
+
+    @Test fun `conectar usa el robot seleccionado y sin seleccion no hace nada`() = runTest(dispatcher) {
+        val vm = vm()
+        discovery.robots.value = listOf(g1, g1b); runCurrent()
+        vm.connectSelected("Tester", ""); runCurrent()
+        assertFalse(vm.uiState.value.connected)
+        vm.selectRobot(g1b.url)
+        vm.connectSelected("Tester", ""); runCurrent()
+        assertEquals(g1b.url, factory.lastRemoteUrl)
+        assertTrue(vm.uiState.value.connected)
     }
 
     @Test fun `la explicacion del permiso de notificaciones se recuerda`() = runTest(dispatcher) {

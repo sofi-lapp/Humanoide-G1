@@ -40,6 +40,13 @@ import kotlinx.coroutines.launch
 internal fun connectionEndpoint(manualUrl: String, manualEdited: Boolean, discoveredUrl: String?): String =
     if (manualEdited) manualUrl else discoveredUrl ?: manualUrl
 
+/**
+ * Qué robot queda elegido tras una nueva lista: se conserva la elección mientras el robot siga anunciándose;
+ * si desapareció (o no había) y hay exactamente uno, se preselecciona; con varios hay que elegir a mano.
+ */
+internal fun reconcileSelection(current: String?, robots: List<DiscoveredRobot>): String? =
+    robots.firstOrNull { it.url == current }?.url ?: robots.singleOrNull()?.url
+
 /** Pantalla de conexión en dos pasos: primero quién opera, después qué robot. */
 enum class ConnectStep { Operator, Robot }
 
@@ -84,6 +91,8 @@ data class HabitatUiState(
     val discoveredRobots: List<DiscoveredRobot> = emptyList(),
     /** Todavía buscando; pasado el tiempo de espera sin resultados, la pantalla lo dice y ofrece la dirección manual. */
     val discovering: Boolean = false,
+    /** URL del robot elegido en la lista (paso 2); null si todavía no se eligió ninguno. */
+    val selectedRobotUrl: String? = null,
     /** Si el backend acepta las acciones del «Simulador de pruebas»; si no, el panel no se muestra. */
     val testActionsEnabled: Boolean = true,
     /** Última URL de backend usada, recordada entre sesiones. */
@@ -362,6 +371,7 @@ class HabitatViewModel(
             selectedPropertyId = saved[KEY_PROPERTY] ?: "",
             propertyChecksResetPending = saved[KEY_CHECKS_RESET] ?: false,
             connectStep = saved[KEY_CONNECT_STEP] ?: ConnectStep.Operator,
+            selectedRobotUrl = saved[KEY_SELECTED_ROBOT],
             missionViewId = saved[KEY_MISSION_VIEW] ?: "",
             connected = live.connected,
             remoteUrl = live.remoteUrl,
@@ -392,14 +402,19 @@ class HabitatViewModel(
     /** Busca robots en la red mientras se está en la pantalla de conexión; al conectar se deja de buscar. */
     private fun startDiscovery() {
         discoveryJob?.cancel()
-        _uiState.update { it.copy(discovering = true, discoveredRobots = emptyList()) }
+        saved[KEY_SELECTED_ROBOT] = null
+        _uiState.update { it.copy(discovering = true, discoveredRobots = emptyList(), selectedRobotUrl = null) }
         discoveryJob = viewModelScope.launch {
             launch {
                 delay(DISCOVERY_TIMEOUT_MS)
                 _uiState.update { it.copy(discovering = false) }
             }
             discovery.discover().collect { robots ->
-                _uiState.update { it.copy(discoveredRobots = robots, discovering = it.discovering && robots.isEmpty()) }
+                _uiState.update {
+                    val selected = reconcileSelection(it.selectedRobotUrl, robots)
+                    saved[KEY_SELECTED_ROBOT] = selected
+                    it.copy(discoveredRobots = robots, discovering = it.discovering && robots.isEmpty(), selectedRobotUrl = selected)
+                }
             }
         }
     }
@@ -487,6 +502,19 @@ class HabitatViewModel(
             settings.savePairingCode(code)
             open(serverUrl, restoring = false)
         }
+    }
+
+    /** Elige un robot de la lista; si no está entre los descubiertos se ignora. */
+    fun selectRobot(url: String) {
+        if (_uiState.value.discoveredRobots.none { it.url == url }) return
+        saved[KEY_SELECTED_ROBOT] = url
+        _uiState.update { it.copy(selectedRobotUrl = url) }
+    }
+
+    /** «Conectar con <robot>»: usa el robot elegido; sin elección no hace nada. */
+    fun connectSelected(operatorName: String? = null, pairingCode: String? = null) {
+        val url = _uiState.value.selectedRobotUrl ?: return
+        connect(url, operatorName, pairingCode)
     }
 
     /** Paso 1 → 2: solo con un nombre escrito (el botón «Continuar» está deshabilitado en blanco). */
@@ -831,6 +859,7 @@ class HabitatViewModel(
 
     companion object {
         private const val KEY_CONNECT_STEP = "connect_step"
+        private const val KEY_SELECTED_ROBOT = "selected_robot"
         private const val KEY_SCREEN = "screen"
         private const val KEY_PROPERTY = "selected_property"
         private const val KEY_CHECKS_RESET = "property_checks_reset"

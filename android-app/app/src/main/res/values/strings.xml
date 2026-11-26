@@ -16,6 +16,10 @@
     <string name="connect_who_title">¿Quién opera?</string>
     <string name="connect_pick_title">Elegí el robot</string>
     <string name="connect_connect">Conectar</string>
+    <string name="connect_connect_to">Conectar con %1$s</string>
+    <string name="connect_cta_address">Conectar con esta dirección</string>
+    <string name="connect_robot_available">Disponible</string>
+    <string name="connect_operator_chip_cd">Operador %1$s. Tocá para cambiarlo</string>
     <string name="connect_continue">Continuar</string>
     <string name="connect_operating_as">Operás como %1$s</string>
     <string name="connect_change">Cambiar</string>

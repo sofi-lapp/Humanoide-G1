@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <plurals name="sim_leg_status">
+        <item quantity="one">Tramo: %1$.1f× · %2$d pedido de estabilización</item>
+        <item quantity="other">Tramo: %1$.1f× · %2$d pedidos de estabilización</item>
+    </plurals>
+    <plurals name="plan_points_count">
+        <item quantity="one">%1$d punto</item>
+        <item quantity="other">%1$d puntos</item>
+    </plurals>
+    <plurals name="alerts_active_count">
+        <item quantity="one">%1$d activa</item>
+        <item quantity="other">%1$d activas</item>
+    </plurals>
+    <plurals name="alerts_events_count">
+        <item quantity="one">%1$d evento</item>
+        <item quantity="other">%1$d eventos</item>
+    </plurals>
+    <plurals name="report_summary">
+        <item quantity="one">Cobertura evaluada %1$d%% · %2$d obstáculo único</item>
+        <item quantity="other">Cobertura evaluada %1$d%% · %2$d obstáculos únicos</item>
+    </plurals>
+    <plurals name="properties_count">
+        <item quantity="one">%1$d configuración disponible</item>
+        <item quantity="other">%1$d configuraciones disponibles</item>
+    </plurals>
+    <plurals name="properties_rooms_count">
+        <item quantity="one">%1$d ambiente</item>
+        <item quantity="other">%1$d ambientes</item>
+    </plurals>
+    <plurals name="properties_points_saved">
+        <item quantity="one">%1$d punto guardado</item>
+        <item quantity="other">%1$d puntos guardados</item>
+    </plurals>
+    <plurals name="map_rooms_no_scale">
+        <item quantity="one">%1$d ambiente</item>
+        <item quantity="other">%1$d ambientes</item>
+    </plurals>
+</resources>

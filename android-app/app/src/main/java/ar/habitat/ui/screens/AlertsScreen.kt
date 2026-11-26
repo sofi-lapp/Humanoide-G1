@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -67,8 +68,7 @@ fun AlertsScreen(
             action = {
                 StatusPill(
                     text = if (activeCausesCount > 0) {
-                        if (activeCausesCount == 1) stringResource(R.string.alerts_one_active)
-                        else stringResource(R.string.alerts_active_count, activeCausesCount)
+                        pluralStringResource(R.plurals.alerts_active_count, activeCausesCount, activeCausesCount)
                     } else {
                         stringResource(R.string.alerts_no_causes)
                     },
@@ -137,7 +137,7 @@ fun AlertsScreen(
                     subtitle = stringResource(R.string.alerts_history_sub),
                     trailing = {
                         Text(
-                            text = stringResource(R.string.alerts_events_count, alerts.size),
+                            text = pluralStringResource(R.plurals.alerts_events_count, alerts.size, alerts.size),
                             modifier = Modifier.widthIn(max = 96.dp),
                             style = MaterialTheme.typography.labelSmall,
                             color = HabitatTheme.colors.textMuted,

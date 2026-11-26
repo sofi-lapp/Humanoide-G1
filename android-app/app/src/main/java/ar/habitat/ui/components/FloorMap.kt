@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -478,7 +479,7 @@ fun FloorMap(
                     border = BorderStroke(1.dp, m.onBadge.copy(alpha = 0.10f)),
                 ) {
                     Text(
-                        text = stringResource(R.string.map_rooms_no_scale, rooms.size),
+                        text = pluralStringResource(R.plurals.map_rooms_no_scale, rooms.size, rooms.size),
                         color = m.onBadge.copy(alpha = 0.72f),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,

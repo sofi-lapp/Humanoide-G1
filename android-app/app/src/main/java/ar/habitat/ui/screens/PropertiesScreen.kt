@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -212,7 +213,7 @@ fun PropertiesScreen(
             item(key = "section_header") {
                 SectionHeader(
                     title = stringResource(R.string.properties_saved_title),
-                    subtitle = storageLabel.ifBlank { stringResource(R.string.properties_count, properties.size) },
+                    subtitle = storageLabel.ifBlank { pluralStringResource(R.plurals.properties_count, properties.size, properties.size) },
                     trailing = {
                         Surface(
                             onClick = onCreateProperty,
@@ -510,7 +511,7 @@ private fun PropertyCard(
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                         ) {
                             Text(
-                                text = stringResource(R.string.properties_rooms_count, property.rooms.size),
+                                text = pluralStringResource(R.plurals.properties_rooms_count, property.rooms.size, property.rooms.size),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = HabitatTheme.colors.primary,
                             )
@@ -543,7 +544,7 @@ private fun PropertyCard(
                         modifier = Modifier.size(IconSize.inline),
                     )
                     Text(
-                        text = stringResource(R.string.properties_points_saved, property.route.size),
+                        text = pluralStringResource(R.plurals.properties_points_saved, property.route.size, property.route.size),
                         style = MaterialTheme.typography.labelSmall,
                         color = HabitatTheme.colors.primary,
                     )

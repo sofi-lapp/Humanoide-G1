@@ -1,0 +1,394 @@
+{
+  "properties": [
+    {
+      "id": "p-demo-1",
+      "name": "Depto. Aráoz",
+      "address": "Aráoz 2147, Palermo",
+      "rooms": [
+        "Living",
+        "Cocina",
+        "Dormitorio",
+        "Baño"
+      ],
+      "route": [
+        "Living",
+        "Cocina",
+        "Dormitorio",
+        "Baño"
+      ]
+    },
+    {
+      "id": "p-demo-2",
+      "name": "Casa Olivos",
+      "address": "Juan B. Justo 1632, Olivos",
+      "rooms": [
+        "Hall",
+        "Living",
+        "Cocina",
+        "Dormitorio",
+        "Patio"
+      ],
+      "route": [
+        "Hall",
+        "Living",
+        "Cocina",
+        "Dormitorio",
+        "Patio"
+      ]
+    },
+    {
+      "id": "p-demo-3",
+      "name": "Loft Dorrego",
+      "address": "Dorrego 1745, Chacarita",
+      "rooms": [
+        "Acceso",
+        "Living",
+        "Cocina",
+        "Entrepiso"
+      ],
+      "route": [
+        "Acceso",
+        "Living",
+        "Cocina",
+        "Entrepiso"
+      ]
+    }
+  ],
+  "missions": [
+    {
+      "id": "m-1",
+      "property": {
+        "id": "p-demo-1",
+        "name": "Depto. Aráoz",
+        "address": "Aráoz 2147, Palermo",
+        "rooms": [
+          "Living",
+          "Cocina",
+          "Dormitorio",
+          "Baño"
+        ],
+        "route": [
+          "Living",
+          "Cocina",
+          "Dormitorio",
+          "Baño"
+        ]
+      },
+      "scenario": "Normal",
+      "status": "Completed",
+      "rooms": {
+        "Living": {
+          "ids": [
+            "silla-1"
+          ],
+          "coverage": 1.0,
+          "blocked": false,
+          "timeRatio": 1.0,
+          "stabilizationRequests": 0
+        },
+        "Cocina": {
+          "ids": [
+            "caja-1",
+            "banqueta-1"
+          ],
+          "coverage": 1.0,
+          "blocked": false,
+          "timeRatio": 1.0,
+          "stabilizationRequests": 0
+        },
+        "Dormitorio": {
+          "ids": [],
+          "coverage": 1.0,
+          "blocked": false,
+          "timeRatio": 1.0,
+          "stabilizationRequests": 0
+        },
+        "Baño": {
+          "ids": [
+            "cesto-1"
+          ],
+          "coverage": 1.0,
+          "blocked": false,
+          "timeRatio": 1.0,
+          "stabilizationRequests": 0
+        }
+      },
+      "index": 4,
+      "startedAtMs": 1699989200000,
+      "endedAtMs": 1699989740000,
+      "operator": null
+    },
+    {
+      "id": "m-2",
+      "property": {
+        "id": "p-demo-2",
+        "name": "Casa Olivos",
+        "address": "Juan B. Justo 1632, Olivos",
+        "rooms": [
+          "Hall",
+          "Living",
+          "Cocina",
+          "Dormitorio",
+          "Patio"
+        ],
+        "route": [
+          "Hall",
+          "Living",
+          "Cocina",
+          "Dormitorio",
+          "Patio"
+        ]
+      },
+      "scenario": "ExcessObstacles",
+      "status": "Completed",
+      "rooms": {
+        "Hall": {
+          "ids": [
+            "paragüero-1"
+          ],
+          "coverage": 1.0,
+          "blocked": false,
+          "timeRatio": 1.0,
+          "stabilizationRequests": 0
+        },
+        "Living": {
+          "ids": [
+            "mesa-1",
+            "sillón-1"
+          ],
+          "coverage": 1.0,
+          "blocked": false,
+          "timeRatio": 1.0,
+          "stabilizationRequests": 0
+        },
+        "Cocina": {
+          "ids": [
+            "caja-2",
+            "silla-2",
+            "carrito-1",
+            "bolsa-1",
+            "balde-1",
+            "cesto-2"
+          ],
+          "coverage": 1.0,
+          "blocked": false,
+          "timeRatio": 1.0,
+          "stabilizationRequests": 0
+        },
+        "Dormitorio": {
+          "ids": [
+            "valija-1"
+          ],
+          "coverage": 1.0,
+          "blocked": false,
+          "timeRatio": 1.0,
+          "stabilizationRequests": 0
+        },
+        "Patio": {
+          "ids": [],
+          "coverage": 1.0,
+          "blocked": false,
+          "timeRatio": 1.0,
+          "stabilizationRequests": 0
+        }
+      },
+      "index": 5,
+      "startedAtMs": 1699904600000,
+      "endedAtMs": 1699905260000,
+      "operator": null
+    },
+    {
+      "id": "m-3",
+      "property": {
+        "id": "p-demo-3",
+        "name": "Loft Dorrego",
+        "address": "Dorrego 1745, Chacarita",
+        "rooms": [
+          "Acceso",
+          "Living",
+          "Cocina",
+          "Entrepiso"
+        ],
+        "route": [
+          "Acceso",
+          "Living",
+          "Cocina",
+          "Entrepiso"
+        ]
+      },
+      "scenario": "Disconnect",
+      "status": "Aborted",
+      "rooms": {
+        "Acceso": {
+          "ids": [
+            "maceta-1"
+          ],
+          "coverage": 1.0,
+          "blocked": false,
+          "timeRatio": 1.0,
+          "stabilizationRequests": 0
+        },
+        "Living": {
+          "ids": [
+            "mesa-baja-1"
+          ],
+          "coverage": 0.5,
+          "blocked": false,
+          "timeRatio": 1.0,
+          "stabilizationRequests": 0
+        },
+        "Cocina": {
+          "ids": [],
+          "coverage": 0.0,
+          "blocked": false,
+          "timeRatio": 1.0,
+          "stabilizationRequests": 0
+        },
+        "Entrepiso": {
+          "ids": [],
+          "coverage": 0.0,
+          "blocked": false,
+          "timeRatio": 1.0,
+          "stabilizationRequests": 0
+        }
+      },
+      "index": 1,
+      "startedAtMs": 1699818800000,
+      "endedAtMs": 1699819040000,
+      "operator": null
+    }
+  ],
+  "orders": [
+    {
+      "id": "o-1",
+      "command": "C01",
+      "status": "Confirmed",
+      "createdAtMs": 1699989200000,
+      "updatedAtMs": 1699989260000,
+      "reason": "",
+      "effect": "inspección iniciada",
+      "args": {
+        "property": null,
+        "confirmed": false,
+        "presence": false,
+        "alertId": null,
+        "operator": null
+      },
+      "interrupted": false,
+      "missionId": "m-1"
+    },
+    {
+      "id": "o-2",
+      "command": "C01",
+      "status": "Confirmed",
+      "createdAtMs": 1699904600000,
+      "updatedAtMs": 1699904660000,
+      "reason": "",
+      "effect": "inspección iniciada",
+      "args": {
+        "property": null,
+        "confirmed": false,
+        "presence": false,
+        "alertId": null,
+        "operator": null
+      },
+      "interrupted": false,
+      "missionId": "m-2"
+    },
+    {
+      "id": "o-3",
+      "command": "C01",
+      "status": "NoResponse",
+      "createdAtMs": 1699818800000,
+      "updatedAtMs": 1699819040000,
+      "reason": "Enlace interrumpido durante la inspección",
+      "effect": "sin ejecución restaurada",
+      "args": {
+        "property": null,
+        "confirmed": false,
+        "presence": false,
+        "alertId": null,
+        "operator": null
+      },
+      "interrupted": false,
+      "missionId": "m-3"
+    }
+  ],
+  "alerts": [
+    {
+      "id": "a-1",
+      "text": "Obstáculo alto detectado en cocina",
+      "severity": "Warning",
+      "acknowledged": true,
+      "active": false,
+      "occurredAtMs": 1699990100000,
+      "acknowledgedAtMs": 1699990400000,
+      "missionId": "m-1",
+      "kind": "OBSTACLES"
+    },
+    {
+      "id": "a-2",
+      "text": "Exceso de obstáculos en cocina",
+      "severity": "Warning",
+      "acknowledged": true,
+      "active": false,
+      "occurredAtMs": 1699905140000,
+      "acknowledgedAtMs": 1699905500000,
+      "missionId": "m-2",
+      "kind": "OBSTACLES"
+    },
+    {
+      "id": "a-3",
+      "text": "Pérdida de enlace durante inspección",
+      "severity": "Critical",
+      "acknowledged": true,
+      "active": false,
+      "occurredAtMs": 1699818980000,
+      "acknowledgedAtMs": 1699819400000,
+      "missionId": "m-3",
+      "kind": "LINK_LOST"
+    }
+  ],
+  "events": [
+    {
+      "id": "e-1",
+      "atMs": 1699989200000,
+      "text": "Inspección iniciada en Depto. Aráoz",
+      "missionId": "m-1"
+    },
+    {
+      "id": "e-2",
+      "atMs": 1699989740000,
+      "text": "Inspección completada y regreso al punto seguro",
+      "missionId": "m-1"
+    },
+    {
+      "id": "e-3",
+      "atMs": 1699905140000,
+      "text": "Umbral de obstáculos superado",
+      "missionId": "m-2"
+    },
+    {
+      "id": "e-4",
+      "atMs": 1699819040000,
+      "text": "Inspección abortada por pérdida de enlace",
+      "missionId": "m-3"
+    }
+  ],
+  "robot": "Ready",
+  "battery": 92,
+  "link": true,
+  "lastUpdateMs": 1700000000000,
+  "movement": false,
+  "location": "P",
+  "checks": false,
+  "reconciled": true,
+  "returnPossible": true,
+  "scenario": "Normal",
+  "scenarioFired": false,
+  "rejectNext": false,
+  "warning": "",
+  "sequence": 4,
+  "nextStepMs": 1700000001000,
+  "availableRooms": null
+}

@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import dataclasses
 import logging
 import os
 import secrets
@@ -162,6 +163,10 @@ class Runtime:
         log.warning("Sin la app del operador por %d s: enlace dado por perdido.", CLIENT_TIMEOUT_MS // 1000)
 
     async def dispatch(self, action: Any) -> dict[str, Any]:
+        if isinstance(action, domain.SendCommand):
+            # La orden lleva el operador de la sesión, no el que diga el cuerpo: así C01 registra quién inspeccionó.
+            operator = self.session.operator if self.session else None
+            action = domain.SendCommand(action.command, dataclasses.replace(action.args, operator=operator))
         async with self.lock:
             reason = domain.rejection_reason(self.state, action, now_ms())
             if reason:

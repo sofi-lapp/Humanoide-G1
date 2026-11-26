@@ -150,3 +150,14 @@ def test_reasons_use_voseo_with_the_same_text_as_the_app():
     s = demo_state(T0)  # mismos textos que HabitatDomainParityTest
     assert domain.disabled_reason(s, Command.C01, T0) == "Completá las comprobaciones previas explícitas."
     assert domain.disabled_reason(s, Command.C07, T0) == "Seleccioná una alerta existente."
+
+
+def test_report_progress_rounds_half_up_like_the_app():
+    # round() de Python redondea al par (12.5 -> 12, 37.5 -> 38); la app (roundToInt) siempre hacia arriba.
+    from habitat.models import Mission, Property, RoomResult
+    prop = Property("p", "Casa", "Calle 123", ["A", "B", "C", "D"])
+    for coverage, expected in ((0.5, 13), (1.5, 38)):
+        rooms = {"A": RoomResult(coverage=min(coverage, 1.0)), "B": RoomResult(coverage=max(coverage - 1.0, 0.0)),
+                 "C": RoomResult(), "D": RoomResult()}
+        m = Mission("m", prop, Scenario.Normal, MissionStatus.Running, rooms, 0, T0)
+        assert domain.compute_report(m)["progress"] == expected

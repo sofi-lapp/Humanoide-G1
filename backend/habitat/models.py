@@ -144,6 +144,7 @@ class Mission:
     index: int
     started_at_ms: int
     ended_at_ms: Optional[int] = None
+    operator: Optional[str] = None  # quién la inició (sesión de operador); None en el historial anterior
 
 
 @dataclass
@@ -152,6 +153,8 @@ class CommandArgs:
     confirmed: bool = False
     presence: bool = False
     alert_id: Optional[str] = None
+    # Quién envió la orden. Lo pone el servidor con la sesión vigente (lo que mande el cliente se descarta).
+    operator: Optional[str] = None
 
 
 @dataclass
@@ -254,6 +257,7 @@ def args_from_json(d: Optional[dict[str, Any]]) -> CommandArgs:
         confirmed=bool(d.get("confirmed", False)),
         presence=bool(d.get("presence", False)),
         alert_id=d.get("alertId"),
+        operator=d.get("operator"),
     )
 
 
@@ -269,6 +273,7 @@ def state_from_json(d: dict[str, Any]) -> DomainState:
             id=m["id"], property=property_from_json(m["property"]), scenario=Scenario[m["scenario"]],
             status=MissionStatus[m["status"]], rooms={k: room(v) for k, v in m["rooms"].items()},
             index=int(m["index"]), started_at_ms=int(m["startedAtMs"]), ended_at_ms=m.get("endedAtMs"),
+            operator=m.get("operator"),  # los estados guardados antes de este campo no lo traen
         )
 
     def order(o: dict[str, Any]) -> DomainOrder:

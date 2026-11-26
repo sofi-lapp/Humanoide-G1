@@ -7,6 +7,7 @@ y envía intenciones; este módulo decide.
 from __future__ import annotations
 
 import copy
+import math
 import unicodedata
 from dataclasses import dataclass, field
 from typing import Any, Optional
@@ -91,7 +92,8 @@ def compute_report(mission: Mission) -> dict[str, Any]:
             "name": name, "uniqueIds": unique, "coverage": room.coverage,
             "blocked": room.blocked, "verdict": room_verdict(room),
         })
-    progress = 0 if not items else round(sum(i["coverage"] for i in items) / len(items) * 100)
+    # Redondeo hacia arriba en .5 (como `roundToInt` de la app): `round()` redondea al par y 12,5 % quedaba en 12.
+    progress = 0 if not items else math.floor(sum(i["coverage"] for i in items) / len(items) * 100 + 0.5)
     if any(len(i["uniqueIds"]) >= UNFAVORABLE_OBSTACLES for i in items):
         verdict = "desfavorable"
     elif any(i["blocked"] for i in items):
@@ -101,6 +103,7 @@ def compute_report(mission: Mission) -> dict[str, Any]:
     else:
         verdict = "dentro del umbral simulado"
     return {
+        "operator": mission.operator,
         "rooms": items, "progress": progress,
         "totalObstacles": sum(len(i["uniqueIds"]) for i in items),
         "verdict": verdict,
@@ -344,6 +347,7 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
             s.missions.append(Mission(
                 id=mission_id, property=copy.deepcopy(prop), scenario=s.scenario, status=MissionStatus.Running,
                 rooms={r: RoomResult() for r in prop.rooms}, index=0, started_at_ms=now_ms,
+                operator=order.args.operator,
             ))
             assigned = mission_id
             s.robot = RobotState.Busy

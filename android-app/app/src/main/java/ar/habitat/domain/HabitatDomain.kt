@@ -501,6 +501,7 @@ object HabitatDomain {
                         rooms = roomMap,
                         index = 0,
                         startedAtMs = nowMs,
+                        operator = order.args.operator,
                     )
                     assignedMissionId = missionId
                     s = s.copy(

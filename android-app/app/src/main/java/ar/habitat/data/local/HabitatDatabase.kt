@@ -5,12 +5,14 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import ar.habitat.data.repository.CachedHistory
 import ar.habitat.data.repository.HabitatCache
 
 @Database(
     entities = [PropertyEntity::class, MissionEntity::class, SyncInfoEntity::class],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -18,9 +20,23 @@ abstract class HabitatDatabase : RoomDatabase() {
     abstract fun dao(): HabitatDao
 
     companion object {
-        /** Un archivo por modo: la demo y el cache del backend no se pisan. */
+        /** v2: quién operó cada inspección. Columna nullable: el historial existente se conserva con operador NULL. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE missions ADD COLUMN operator TEXT")
+            }
+        }
+
+        val MIGRATIONS = arrayOf(MIGRATION_1_2)
+
+        /**
+         * Un archivo por modo: la demo y el cache del backend no se pisan. Sin `fallbackToDestructiveMigration`: si
+         * falta una migración la app falla en desarrollo en vez de borrar el historial del usuario en silencio.
+         */
         fun open(context: Context, name: String): HabitatDatabase =
-            Room.databaseBuilder(context.applicationContext, HabitatDatabase::class.java, name).build()
+            Room.databaseBuilder(context.applicationContext, HabitatDatabase::class.java, name)
+                .addMigrations(*MIGRATIONS)
+                .build()
     }
 }
 

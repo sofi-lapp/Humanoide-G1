@@ -84,4 +84,12 @@ class HabitatDaoTest {
         assertEquals(MissionStatus.Aborted, loaded.status)
         assertEquals(9L, loaded.endedAtMs)
     }
+
+    @Test fun guarda_y_recupera_quien_opero_la_inspeccion() = runTest {
+        val operada = demo.missions.first().copy(id = "m-op", operator = "Martina")
+        cache.save(history(demo.properties, listOf(operada, demo.missions[1]), 1L))
+        val loaded = cache.load()!!.missions
+        assertEquals("Martina", loaded.first { it.id == "m-op" }.operator)
+        assertNull(loaded.first { it.id == demo.missions[1].id }.operator)
+    }
 }

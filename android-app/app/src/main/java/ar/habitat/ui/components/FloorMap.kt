@@ -3,6 +3,7 @@ package ar.habitat.ui.components
 import android.content.res.Configuration
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -135,6 +136,12 @@ fun FloorMap(
         stringResource(R.string.cd_route_map, rooms.joinToString(", "), robotText, statusText)
     }
 
+    // El plano es un gráfico que escala con el ancho disponible (nunca scrollea): sus rótulos quedan en tamaño fijo
+    // para que no se pisen entre sí; la descripción accesible ya narra la ruta completa.
+    val baseDensity = androidx.compose.ui.platform.LocalDensity.current
+    androidx.compose.runtime.CompositionLocalProvider(
+        androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(baseDensity.density, fontScale = 1f),
+    ) {
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -355,14 +362,13 @@ fun FloorMap(
                     }
                     Spacer(modifier = Modifier.height(1.dp))
                     Text(
-                        text = roomName.take(11),
+                        text = roomName,
                         fontSize = 9.sp,
                         lineHeight = 11.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = m.ink,
                         textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        softWrap = true,
                     )
                 }
             }
@@ -427,23 +433,9 @@ fun FloorMap(
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
                     .padding(14.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Surface(
-                    shape = CircleShape,
-                    color = m.badge.copy(alpha = 0.80f),
-                    border = BorderStroke(1.dp, m.onBadge.copy(alpha = 0.10f)),
-                ) {
-                    Text(
-                        text = stringResource(R.string.map_badge_schematic),
-                        color = m.onBadge.copy(alpha = 0.72f),
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.2.sp,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                    )
-                }
                 Surface(
                     shape = CircleShape,
                     color = if (riskMode) HabitatTheme.colors.errorCoral else m.accentLight,
@@ -451,7 +443,7 @@ fun FloorMap(
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                     ) {
                         val badgeFg = if (riskMode) m.onBadgeStrong else m.ink
                         Box(
@@ -465,7 +457,7 @@ fun FloorMap(
                             color = badgeFg,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.0.sp,
+                            letterSpacing = HabitatLetterSpacing.badge,
                         )
                     }
                 }
@@ -493,32 +485,9 @@ fun FloorMap(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                     )
                 }
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = m.badgeBottom.copy(alpha = 0.85f),
-                    border = BorderStroke(1.dp, m.onBadge.copy(alpha = 0.10f)),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.SmartToy,
-                            contentDescription = null,
-                            tint = m.accent,
-                            modifier = Modifier.size(11.dp),
-                        )
-                        Text(
-                            text = stringResource(R.string.map_schematic),
-                            color = m.onBadge.copy(alpha = 0.72f),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                }
             }
         }
+    }
     }
 }
 

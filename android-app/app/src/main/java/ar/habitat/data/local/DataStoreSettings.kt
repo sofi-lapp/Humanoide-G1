@@ -8,6 +8,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import ar.habitat.data.repository.SettingsStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.util.UUID
 
 private val Context.dataStore by preferencesDataStore(name = "settings")
 
@@ -17,6 +18,7 @@ class DataStoreSettings(private val context: Context) : SettingsStore {
     private val operatorKey = stringPreferencesKey("operator_name")
     private val pairingKey = stringPreferencesKey("pairing_code")
     private val notificationsPromptKey = booleanPreferencesKey("notifications_prompt_done")
+    private val deviceIdKey = stringPreferencesKey("device_id")
 
     override val serverUrl: Flow<String> = context.dataStore.data.map { it[serverUrlKey].orEmpty() }
     override val operatorName: Flow<String> = context.dataStore.data.map { it[operatorKey].orEmpty() }
@@ -37,5 +39,14 @@ class DataStoreSettings(private val context: Context) : SettingsStore {
 
     override suspend fun saveNotificationsPromptDone() {
         context.dataStore.edit { it[notificationsPromptKey] = true }
+    }
+
+    // Leer y generar dentro del mismo `edit` (transacción): dos llamadas simultáneas no crean dos ids distintos.
+    override suspend fun deviceId(): String {
+        var id = ""
+        context.dataStore.edit { prefs ->
+            id = prefs[deviceIdKey] ?: UUID.randomUUID().toString().also { prefs[deviceIdKey] = it }
+        }
+        return id
     }
 }

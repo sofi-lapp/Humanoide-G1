@@ -7,6 +7,8 @@ import ar.habitat.data.remote.DiscoveredRobot
 import ar.habitat.data.remote.RobotDiscovery
 import ar.habitat.data.repository.DataSource
 import ar.habitat.data.repository.HabitatRepository
+import ar.habitat.data.repository.InspectionConnection
+import ar.habitat.data.repository.InspectionMonitoring
 import ar.habitat.data.repository.RepoSnapshot
 import ar.habitat.data.repository.RepositoryFactory
 import ar.habitat.data.repository.SettingsStore
@@ -16,12 +18,19 @@ import ar.habitat.model.AlertItem
 import ar.habitat.model.AlertSeverity
 import ar.habitat.model.Command
 import ar.habitat.model.CommandArgs
+import ar.habitat.model.Mission
+import ar.habitat.model.MissionStatus
+import ar.habitat.model.RobotState
+import ar.habitat.model.RoomResult
+import ar.habitat.model.Scenario
 import ar.habitat.model.Screen
 import ar.habitat.model.TelemetryFreshness
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -38,6 +47,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import okhttp3.ResponseBody.Companion.toResponseBody
+
+private fun httpFailure(code: Int) = retrofit2.HttpException(retrofit2.Response.error<Unit>(code, "SECRET".toResponseBody()))
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class HabitatViewModelTest {
@@ -51,12 +63,197 @@ class HabitatViewModelTest {
 
     private val discovery = FakeDiscovery()
     private val notifier = FakeNotifier()
+    private val monitoringChanges = mutableListOf<Boolean>()
+    private val monitoring = InspectionMonitoring { monitoringChanges += it }
 
-    private fun TestScope.vm(handle: SavedStateHandle = SavedStateHandle()) =
-        HabitatViewModel(handle, factory, settings, discovery, notifier, uiClockMs = 0).also { runCurrent() }
+    /** Equivale a la conexión de proceso que en producción posee AppContainer. */
+    private fun newConnection(clock: () -> Long = System::currentTimeMillis) =
+        InspectionConnection(factory, settings, notifier, monitoring, CoroutineScope(SupervisorJob() + dispatcher), clock)
+
+    private val connection = newConnection()
+
+    private fun TestScope.vm(handle: SavedStateHandle = SavedStateHandle(), conn: InspectionConnection = connection) =
+        HabitatViewModel(handle, conn, settings, discovery, uiClockMs = 0).also { runCurrent() }
 
     private fun alert(id: String, severity: AlertSeverity = AlertSeverity.Critical, acknowledged: Boolean = false) =
         AlertItem(id, "Alerta $id", severity, acknowledged = acknowledged, active = true, occurredAtMs = 2_000L)
+
+    @Test fun `alert indicator counts active causes independently of acknowledgment`() {
+        val state = HabitatUiState(domain = MockData.createDemoState().copy(alerts = listOf(
+            alert("active-ack", acknowledged = true), alert("active-unack"),
+            alert("resolved-unack").copy(active = false),
+        )))
+        assertEquals(2, state.activeCausesCount)
+        assertEquals(1, state.copy(domain = state.domain.copy(alerts = listOf(alert("one")))).activeCausesCount)
+        assertEquals(0, state.copy(domain = state.domain.copy(alerts = emptyList())).activeCausesCount)
+    }
+
+    @Test fun `sin enlace con inspeccion activa se puede salir a conectar sin enviar ordenes`() = runTest(dispatcher) {
+        factory.remote.source = DataSource.Cache // servidor caído: lo que se ve es lo guardado
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        factory.remote.pushActiveMission(); runCurrent()
+        assertTrue(vm.uiState.value.needsReconnect)
+        assertTrue(vm.uiState.value.canDisconnect) // el bloqueo solo rige con el enlace vivo
+        vm.requestDisconnect()
+        assertTrue(vm.uiState.value.disconnectConfirmPending)
+        vm.confirmDisconnect(); runCurrent()
+        assertTrue(!vm.uiState.value.connected && !vm.uiState.value.disconnectConfirmPending)
+        assertTrue(factory.remote.sent.isEmpty()) // salir no mueve al robot
+    }
+
+    @Test fun `la detencion global se oculta con el robot caido o abortado sin movimiento`() {
+        val base = MockData.createDemoState()
+        val property = base.properties.first()
+        fun mission(status: MissionStatus) = Mission("m", property, Scenario.Normal, status, emptyMap(), 0, 1L)
+        fun ui(status: MissionStatus?, robot: RobotState, movement: Boolean = false) = HabitatUiState(
+            domain = base.copy(missions = listOfNotNull(status?.let(::mission)), robot = robot, movement = movement),
+        )
+        for (st in listOf(MissionStatus.Running, MissionStatus.Paused, MissionStatus.Returning, MissionStatus.Stuck)) {
+            assertTrue(st.name, ui(st, RobotState.Busy).showStopBar)
+        }
+        assertTrue(ui(null, RobotState.Busy, movement = true).showStopBar)
+        assertTrue(!ui(MissionStatus.Aborted, RobotState.Fallen).showStopBar)
+        assertTrue(!ui(MissionStatus.Aborted, RobotState.Stopped).showStopBar)
+        assertTrue(!ui(null, RobotState.Fallen).showStopBar)
+    }
+
+    @Test fun `tras abortar el punto actual es el ambiente donde estaba la mision`() {
+        val base = MockData.createDemoState()
+        val property = base.properties.first() // Living, Cocina, Dormitorio, Baño
+        // La cobertura de Cocina cerró (índice ya en el siguiente) y el robot cayó ahí.
+        val aborted = Mission("m", property, Scenario.Normal, MissionStatus.Aborted, emptyMap(), 2, 1L, endedAtMs = 2L)
+        val ui = HabitatUiState(domain = base.copy(missions = listOf(aborted), robot = RobotState.Fallen, location = "Cocina"))
+        assertEquals(1, ui.shownIndex)
+        // Ya recuperado en P: sigue valiendo el punto seguro.
+        assertEquals(property.route.size, ui.copy(domain = ui.domain.copy(location = "P")).shownIndex)
+        // Ubicación que no es un ambiente del recorrido: se conserva el índice de la misión.
+        assertEquals(2, ui.copy(domain = ui.domain.copy(location = "Fuera del punto seguro")).shownIndex)
+    }
+
+    @Test fun `conectar son dos pasos y no se avanza sin nombre`() = runTest(dispatcher) {
+        val vm = vm()
+        assertEquals(ConnectStep.Operator, vm.uiState.value.connectStep)
+        vm.continueToRobotStep("   ")
+        assertEquals(ConnectStep.Operator, vm.uiState.value.connectStep) // Continuar sigue deshabilitado sin nombre
+        vm.continueToRobotStep("Lucas")
+        assertEquals(ConnectStep.Robot, vm.uiState.value.connectStep)
+        vm.backToOperatorStep()
+        assertEquals(ConnectStep.Operator, vm.uiState.value.connectStep)
+    }
+
+    @Test fun `el paso de conexion sobrevive a recrear el ViewModel`() = runTest(dispatcher) {
+        val handle = SavedStateHandle()
+        vm(handle).continueToRobotStep("Lucas")
+        assertEquals(ConnectStep.Robot, vm(handle).uiState.value.connectStep)
+    }
+
+    @Test fun `un fallo de conexion deja al operador en el paso del robot y desconectarse vuelve al primero`() = runTest(dispatcher) {
+        factory.remote.startError = IllegalStateException("caído")
+        val vm = vm()
+        vm.continueToRobotStep("Lucas")
+        vm.connect("http://robot:8000", operatorName = "Lucas"); runCurrent()
+        assertTrue(!vm.uiState.value.connected && vm.uiState.value.connectError.isNotBlank())
+        assertEquals(ConnectStep.Robot, vm.uiState.value.connectStep)
+        factory.remote.startError = null
+        vm.connect("http://robot:8000", operatorName = "Lucas"); runCurrent()
+        assertTrue(vm.uiState.value.connected)
+        vm.onDisconnectToScan(); runCurrent()
+        assertEquals(ConnectStep.Operator, vm.uiState.value.connectStep)
+    }
+
+    @Test fun `hero prioritizes fall then offline then active before invitation`() {
+        assertEquals(PropertyHero.Fallen, propertyHero(RobotState.Fallen, TelemetryFreshness.Disconnected, true))
+        assertEquals(PropertyHero.Offline, propertyHero(RobotState.Ready, TelemetryFreshness.Stale, true))
+        assertEquals(PropertyHero.Active, propertyHero(RobotState.Ready, TelemetryFreshness.Recent, true))
+        assertEquals(PropertyHero.Ready, propertyHero(RobotState.Ready, TelemetryFreshness.Recent, false))
+        assertTrue(propertyHero(RobotState.Stopped, TelemetryFreshness.Recent, false) != PropertyHero.Ready)
+        assertNull(ar.habitat.data.remote.HabitatNetwork.validUrl("http://[broken"))
+        assertNull(ar.habitat.data.remote.HabitatNetwork.validUrl("ftp://robot"))
+    }
+
+    @Test fun `presentation failures never expose arbitrary messages and distinguish transport causes`() {
+        val action = DomainAction.ClearPath(true)
+        val unknown = HabitatViewModel.describeFailure(action, IllegalStateException("SECRET server body"))
+        assertTrue(!unknown.contains("SECRET"))
+        assertTrue(unknown.contains("Revisá"))
+        val timeout = HabitatViewModel.describeFailure(action, java.net.SocketTimeoutException("SECRET"))
+        assertTrue(timeout.contains("tiempo"))
+        val network = HabitatViewModel.describeFailure(action, java.io.IOException("SECRET"))
+        assertTrue(network.contains("conexión"))
+        val http = httpFailure(401)
+        assertTrue(HabitatViewModel.describeFailure(action, java.io.IOException("SECRET", http)).contains("sesión"))
+        for (code in listOf(400, 403, 404, 409, 422, 500, 503)) {
+            val message = HabitatViewModel.describeFailure(action, java.io.IOException("SECRET", httpFailure(code)))
+            assertTrue("HTTP $code: $message", !message.contains("SECRET") && !message.contains("HTTP"))
+        }
+        assertTrue(presentationFailure(com.squareup.moshi.JsonDataException("SECRET")).contains("compatible"))
+    }
+
+    @Test fun `monitoring survives lost link and stops at terminal then disconnect`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        assertTrue(monitoringChanges.none { it })
+        factory.remote.pushActiveMission(); runCurrent()
+        assertEquals(true, monitoringChanges.lastOrNull())
+        factory.remote.pushLink(false); runCurrent()
+        assertEquals(true, monitoringChanges.lastOrNull())
+        assertTrue(factory.remote.sent.isEmpty()) // no automatic resume on link loss
+        factory.remote.clearActiveMission(); runCurrent()
+        assertEquals(false, monitoringChanges.lastOrNull())
+        vm.onDisconnectToScan(); runCurrent()
+        assertEquals(false, monitoringChanges.lastOrNull())
+    }
+
+    @Test fun `recrear el ViewModel sobre la misma conexion no reabre la sesion ni repite alertas`() = runTest(dispatcher) {
+        val first = vm()
+        first.connect("http://robot:8000"); runCurrent()
+        factory.remote.pushActiveMission(); runCurrent()
+        factory.remote.pushAlert(alert("fall")); runCurrent()
+        first.viewModelScope.cancel() // la Activity (y su ViewModel) se destruyen; la conexión sigue
+        val recreated = vm()
+        assertTrue(recreated.uiState.value.connected && !recreated.uiState.value.discovering)
+        assertEquals(1, factory.remote.starts)
+        assertEquals(0, factory.remote.closes)
+        assertNull(recreated.uiState.value.popupAlert) // lo que ya estaba no se muestra como alerta nueva
+        factory.remote.pushChecks(true); runCurrent()
+        assertEquals(listOf("fall"), notifier.notified.map { it.id })
+        assertEquals(true, monitoringChanges.lastOrNull())
+        assertTrue(connection.monitoringRequired)
+    }
+
+    @Test fun `denying notification prompt does not gate monitoring and demo never starts it`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.markNotificationsPromptDone(); runCurrent()
+        vm.connect(null); runCurrent()
+        factory.demo.pushActiveMission(); runCurrent()
+        assertTrue(monitoringChanges.none { it })
+        factory.demo.clearActiveMission(); runCurrent()
+        vm.onDisconnectToScan(); runCurrent()
+        vm.connect("http://robot:8000"); runCurrent()
+        factory.remote.pushActiveMission(); runCurrent()
+        assertEquals(true, monitoringChanges.lastOrNull())
+    }
+
+    @Test fun `all active statuses monitor and every terminal status releases monitoring`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        factory.remote.pushActiveMission(); runCurrent()
+        for (status in MissionStatus.entries) {
+            factory.remote.pushMissionStatus(status); runCurrent()
+            assertEquals(status.name, !status.isTerminal, connection.monitoringRequired)
+            assertEquals(!status.isTerminal, monitoringChanges.last())
+        }
+        assertTrue(factory.remote.sent.isEmpty())
+    }
+
+    @Test fun `fresh process owner starts disconnected despite saved endpoint`() = runTest(dispatcher) {
+        settings.url.value = "http://robot:8000"
+        val vm = vm()
+        assertTrue(!vm.uiState.value.connected)
+        assertEquals(0, factory.remote.starts)
+        assertTrue(monitoringChanges.none { it })
+    }
 
     @Test fun `una alerta critica nueva se notifica una sola vez`() = runTest(dispatcher) {
         val vm = vm()
@@ -110,6 +307,21 @@ class HabitatViewModelTest {
         assertTrue(vm.uiState.value.connected)
     }
 
+    @Test fun `la direccion manual editada gana al robot descubierto`() {
+        assertEquals("http://10.0.2.2:8011", connectionEndpoint("http://10.0.2.2:8011", true, "http://10.0.2.2:8000"))
+        assertEquals("http://10.0.2.2:8000", connectionEndpoint("http://10.0.2.2:8000", true, "http://otro:8000"))
+        assertEquals("", connectionEndpoint("", true, "http://robot:8000")) // no sustituir lo borrado por otro robot
+        assertEquals("http://manual:8011", connectionEndpoint("http://manual:8011", true, null))
+    }
+
+    @Test fun `sin editar se conserva la seleccion descubierta y el respaldo configurado`() {
+        assertEquals("http://robot:8000", connectionEndpoint("http://10.0.2.2:8000", false, "http://robot:8000"))
+        assertEquals("http://robot:8000", connectionEndpoint("", false, "http://robot:8000"))
+        assertEquals("http://guardado:8011", connectionEndpoint("http://guardado:8011", false, null))
+        assertEquals("http://10.0.2.2:8000", connectionEndpoint("http://10.0.2.2:8000", false, null))
+        assertEquals("", connectionEndpoint("", false, null))
+    }
+
     @Test fun `sin nombre de operador no conecta y lo pide`() = runTest(dispatcher) {
         settings.name.value = ""
         val vm = vm()
@@ -130,6 +342,134 @@ class HabitatViewModelTest {
         assertEquals("Lucas", vm.uiState.value.operatorName) // el encabezado muestra quién opera
     }
 
+    @Test fun `la sesion se abre con el id de este dispositivo`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        assertEquals(settings.device, factory.lastDevice)
+        vm.onDisconnectToScan(); runCurrent()
+        vm.connect("http://robot:8000"); runCurrent()
+        assertEquals(1, settings.deviceReads.toSet().size) // siempre el mismo: lo genera una sola vez
+    }
+
+    @Test fun `desconectarse pide confirmacion y no se ofrece con una inspeccion activa`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        factory.remote.pushActiveMission(); runCurrent()
+        assertTrue(!vm.uiState.value.canDisconnect)
+        vm.requestDisconnect(); runCurrent()
+        assertTrue(vm.uiState.value.connected && !vm.uiState.value.disconnectConfirmPending)
+
+        factory.remote.pushChecks(false) // la inspección terminó (estado sin misión activa)
+        factory.remote.clearActiveMission(); runCurrent()
+        vm.requestDisconnect()
+        assertTrue(vm.uiState.value.disconnectConfirmPending && vm.uiState.value.connected)
+        vm.dismissDisconnect()
+        assertTrue(!vm.uiState.value.disconnectConfirmPending)
+        vm.requestDisconnect(); vm.confirmDisconnect(); runCurrent()
+        assertTrue(!vm.uiState.value.connected && !vm.uiState.value.disconnectConfirmPending)
+    }
+
+    @Test fun `el callback directo de busqueda no desconecta una inspeccion activa`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        factory.remote.pushActiveMission(); runCurrent()
+        vm.onDisconnectToScan(); runCurrent()
+        assertTrue(vm.uiState.value.connected)
+    }
+
+    @Test fun `confirmar desconexion vuelve a comprobar si comenzo una inspeccion`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        vm.requestDisconnect()
+        factory.remote.pushActiveMission(); runCurrent()
+        vm.confirmDisconnect(); runCurrent()
+        assertTrue(vm.uiState.value.connected && !vm.uiState.value.disconnectConfirmPending)
+    }
+
+    @Test fun `despejar el paso no se envia fuera de una inspeccion trabada`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        vm.setClearPathPresence(true)
+        vm.confirmPathCleared(); runCurrent()
+        assertTrue(factory.remote.sent.none { it is DomainAction.ClearPath })
+    }
+
+    @Test fun `la detencion se ofrece en todas las pestanas mientras hay una inspeccion activa`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        assertTrue(!vm.uiState.value.showStopBar)
+        factory.remote.pushActiveMission(); runCurrent()
+        vm.navigate(Screen.Alerts)
+        assertTrue(vm.uiState.value.showStopBar)
+    }
+
+    @Test fun `ya despeje el paso exige la presencia y envia ClearPath`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        factory.remote.pushActiveMission(stuck = true); runCurrent()
+        vm.confirmPathCleared(); runCurrent()
+        assertTrue(factory.remote.sent.none { it is DomainAction.ClearPath }) // sin presencia no se envía
+        vm.setClearPathPresence(true)
+        vm.confirmPathCleared(); runCurrent()
+        assertEquals(DomainAction.ClearPath(presence = true), factory.remote.sent.last())
+        assertTrue(!vm.uiState.value.clearPathPresenceChecked) // la próxima vez se vuelve a confirmar
+    }
+
+    @Test fun `volver a conectar conserva servidor dispositivo y pestana sin reanudar`() = runTest(dispatcher) {
+        factory.remote.source = DataSource.Cache
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        factory.remote.pushActiveMission(); runCurrent()
+        vm.navigate(Screen.Alerts)
+        assertTrue(vm.uiState.value.needsReconnect)
+        factory.remote.source = DataSource.Live
+        vm.reconnect()
+        vm.reconnect() // el segundo toque durante la apertura no crea otra sesión
+        runCurrent()
+        assertEquals(2, factory.remote.starts)
+        assertEquals("http://robot:8000", factory.lastRemoteUrl)
+        assertEquals(settings.device, factory.lastDevice)
+        assertEquals(Screen.Alerts, vm.uiState.value.screen)
+        assertTrue(vm.uiState.value.connected && !vm.uiState.value.needsReconnect)
+        assertTrue(factory.remote.sent.isEmpty()) // ninguna orden, en particular ningún C03
+        vm.reconnect(); runCurrent() // en vivo no abre otra sesión
+        assertEquals(2, factory.remote.starts)
+    }
+
+    @Test fun `volver a conectar informa un fallo sin enviar ordenes`() = runTest(dispatcher) {
+        factory.remote.source = DataSource.Cache
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        factory.remote.startError = java.net.ConnectException("Connection refused")
+        vm.reconnect(); runCurrent()
+        assertTrue(!vm.uiState.value.connected && !vm.uiState.value.connecting)
+        assertTrue(vm.uiState.value.connectError.contains("conexión"))
+        assertTrue(factory.remote.sent.isEmpty())
+    }
+
+    @Test fun `despejar el paso no envia una confirmacion con datos guardados`() = runTest(dispatcher) {
+        factory.remote.source = DataSource.Cache
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        factory.remote.pushActiveMission(stuck = true); runCurrent()
+        assertTrue(vm.uiState.value.showClearPath && !vm.uiState.value.canClearPath)
+        vm.setClearPathPresence(true)
+        vm.confirmPathCleared(); runCurrent()
+        assertTrue(factory.remote.sent.isEmpty())
+    }
+
+    @Test fun `la comprobacion de paso no se hereda al terminar la inspeccion`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        factory.remote.pushActiveMission(stuck = true); runCurrent()
+        vm.setClearPathPresence(true)
+        factory.remote.clearActiveMission(); runCurrent()
+        factory.remote.pushActiveMission(stuck = true); runCurrent()
+        assertTrue(!vm.uiState.value.clearPathPresenceChecked)
+        vm.confirmPathCleared(); runCurrent()
+        assertTrue(factory.remote.sent.isEmpty())
+    }
+
     @Test fun `el nombre guardado precarga la conexion`() = runTest(dispatcher) {
         settings.name.value = "Martina"
         val vm = vm()
@@ -139,10 +479,11 @@ class HabitatViewModelTest {
     }
 
     @Test fun `si otro operador tiene el robot se explica al conectar`() = runTest(dispatcher) {
-        factory.remote.startError = "HTTP 409: El robot lo está operando Lucas desde otro dispositivo."
+        factory.remote.startError = java.io.IOException("SECRET", httpFailure(409))
         val vm = vm()
         vm.connect("http://robot:8000"); runCurrent()
-        assertTrue(!vm.uiState.value.connected && vm.uiState.value.connectError.contains("Lucas"))
+        assertTrue(!vm.uiState.value.connected && vm.uiState.value.connectError.contains("quién opera"))
+        assertTrue(!vm.uiState.value.connectError.contains("SECRET"))
     }
 
     @Test fun `si en unos segundos no aparece ningun robot lo dice`() = runTest(dispatcher) {
@@ -155,11 +496,12 @@ class HabitatViewModelTest {
     @Test fun `una orden que no llega se muestra al operador con su nombre`() = runTest(dispatcher) {
         val vm = vm()
         vm.connect("http://robot:8000"); runCurrent()
-        factory.remote.failNext = "HTTP 503"
+        factory.remote.failNext = java.io.IOException("SECRET", httpFailure(503))
         vm.dispatchDomain(DomainAction.SendCommand(Command.C06, CommandArgs(confirmed = true))); runCurrent()
         val error = vm.uiState.value.actionError
         assertNotNull(error)
-        assertTrue(error!!.contains(Command.C06.label) && error.contains("HTTP 503"))
+        assertTrue(error!!.contains(Command.C06.label) && error.contains("servidor"))
+        assertTrue(error.contains("NO haberse detenido") && !error.contains("SECRET"))
         vm.dismissActionError()
         assertNull(vm.uiState.value.actionError)
     }
@@ -183,7 +525,8 @@ class HabitatViewModelTest {
 
     @Test fun `el reloj no publica estados nuevos si nada visible cambio`() = runTest(dispatcher) {
         val base = 1_000L // el estado falso tiene lastUpdateMs = 1000: dato recién llegado
-        val vm = HabitatViewModel(SavedStateHandle(), factory, settings, discovery, notifier, uiClockMs = 500, clock = { base + testScheduler.currentTime })
+        val clock = { base + testScheduler.currentTime }
+        val vm = HabitatViewModel(SavedStateHandle(), newConnection(clock), settings, discovery, uiClockMs = 500, clock = clock)
         vm.connect("http://robot:8000"); runCurrent()
         val emitted = mutableListOf<HabitatUiState>()
         val job = launch { vm.uiState.collect { emitted += it } }
@@ -202,13 +545,116 @@ class HabitatViewModelTest {
         }
     }
 
+    @Test fun `fallo al crear cliente por direccion rechazada se explica sin crash`() = runTest(dispatcher) {
+        val vm = vm()
+        factory.creationFailure = IllegalArgumentException("SECRET URL")
+        vm.connect("http://robot/path?query=1"); runCurrent()
+        assertTrue(!vm.uiState.value.connected && !vm.uiState.value.connecting)
+        assertTrue(vm.uiState.value.connectError.contains("dirección"))
+        assertTrue(!vm.uiState.value.connectError.contains("SECRET"))
+    }
+
     @Test fun `una direccion invalida se explica y no tira la app`() = runTest(dispatcher) {
         val vm = vm()
         vm.connect("hola mundo"); runCurrent()
         val state = vm.uiState.value
         assertTrue(!state.connected && !state.connecting)
-        assertTrue(state.connectError, state.connectError.contains("hola mundo") && state.connectError.contains("http://"))
+        assertTrue(state.connectError, !state.connectError.contains("hola mundo") && state.connectError.contains("http://"))
         assertEquals(null, factory.lastRemoteUrl) // ni siquiera se intentó crear el cliente de red
+    }
+
+    @Test fun `cambiar vivienda invalida casillas y backend pero la misma conserva`() = runTest(dispatcher) {
+        factory.remote.checks = true
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        val first = vm.uiState.value.selectedProperty!!.id
+        vm.selectPropertyForPlan(first); runCurrent()
+        assertTrue(vm.uiState.value.checkItems.all { it })
+        assertTrue(factory.remote.sent.isEmpty())
+        val second = vm.uiState.value.domain.properties[1].id
+        vm.selectPropertyForPlan(second); runCurrent()
+        assertTrue(vm.uiState.value.checkItems.none { it })
+        assertTrue(factory.remote.sent.contains(DomainAction.SetChecks(false, second)))
+        factory.remote.pushChecks(true); runCurrent() // instantánea vieja de la otra vivienda
+        assertTrue(vm.uiState.value.checkItems.none { it })
+        vm.requestCommand(Command.C01, CommandArgs(property = vm.uiState.value.selectedProperty))
+        assertNull(vm.uiState.value.pendingDialog)
+    }
+
+    @Test fun `volver a vivienda anterior espera invalidacion y active guard conserva identidad`() = runTest(dispatcher) {
+        factory.remote.checks = true
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        val first = vm.uiState.value.domain.properties.first().id
+        val second = vm.uiState.value.domain.properties[1].id
+        vm.selectPropertyForPlan(second); runCurrent()
+        vm.selectPropertyForPlan(first); runCurrent()
+        factory.remote.pushChecks(true, first); runCurrent()
+        assertTrue(vm.uiState.value.checkItems.none { it })
+        assertTrue(vm.uiState.value.propertyChecksResetPending)
+        factory.remote.pushChecks(false, first); runCurrent()
+        assertEquals(false, vm.uiState.value.propertyChecksResetPending)
+        vm.togglePrecheck(0); runCurrent()
+        assertTrue(vm.uiState.value.checkItems.first())
+        factory.remote.pushActiveMission(); runCurrent()
+        val sentBefore = factory.remote.sent.size
+        vm.selectPropertyForPlan(second)
+        assertEquals(first, vm.uiState.value.selectedPropertyId)
+        assertTrue(vm.uiState.value.checkItems.none { it })
+        assertTrue(vm.savePropertyFromSheet(null, "Casa", "Calle 123", "Living", 1).isNotBlank())
+        runCurrent()
+        assertEquals(sentBefore, factory.remote.sent.size)
+    }
+
+    @Test fun `proceso nuevo conserva invalidacion pendiente aunque vuelva a la vivienda original`() = runTest(dispatcher) {
+        factory.remote.checks = true
+        val handle = SavedStateHandle()
+        val first = vm(handle)
+        first.connect("http://robot:8000"); runCurrent()
+        first.selectPropertyForPlan("p-demo-2"); runCurrent()
+        first.selectPropertyForPlan("p-demo-1"); runCurrent()
+        first.viewModelScope.cancel()
+        val restored = vm(handle)
+        assertTrue(restored.uiState.value.propertyChecksResetPending)
+        assertTrue(restored.uiState.value.checkItems.none { it })
+        assertTrue(factory.remote.sent.contains(DomainAction.SetChecks(false, "p-demo-1")))
+        factory.remote.pushChecks(false); runCurrent()
+        assertEquals(false, restored.uiState.value.propertyChecksResetPending)
+    }
+
+    @Test fun `campos invalidos no envian guardado`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        assertTrue(vm.savePropertyFromSheet(null, "X", "Calle 123", "Living", 1).contains("Nombre"))
+        assertTrue(vm.savePropertyFromSheet(null, "Casa", "", "Living", 1).contains("Dirección"))
+        assertTrue(vm.savePropertyFromSheet(null, "Casa", "Calle 123", "Inventado", 1).contains("plano"))
+        assertTrue(vm.savePropertyFromSheet(null, "Casa", "Calle 123", "", 0).contains("ambientes"))
+        assertTrue(factory.remote.sent.isEmpty())
+    }
+
+    @Test fun `cache y proceso restaurado no heredan comprobaciones de otra vivienda`() = runTest(dispatcher) {
+        factory.remote.checks = true
+        factory.remote.source = DataSource.Cache
+        val vm = vm(SavedStateHandle(mapOf("selected_property" to "p-demo-2")))
+        vm.connect("http://robot:8000"); runCurrent()
+        assertTrue(vm.uiState.value.checkItems.none { it })
+        vm.reconnect(); runCurrent()
+        assertTrue(vm.uiState.value.checkItems.none { it })
+    }
+
+    @Test fun `guardar mantiene identidad y devuelve fallos reales sin cerrar hoja`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        val prop = vm.uiState.value.selectedProperty!!
+        vm.openEditPropertySheet(prop)
+        factory.remote.failNext = java.io.IOException("SECRET", httpFailure(409))
+        val error = vm.savePropertyFromSheet(prop, prop.name, prop.address, prop.rooms.joinToString("\n"), prop.rooms.size)
+        runCurrent()
+        assertTrue(error.contains("estado") && !error.contains("SECRET"))
+        assertEquals(PropertySheetMode.Edit, vm.uiState.value.propertySheetMode)
+        assertEquals("", vm.savePropertyFromSheet(prop, prop.name, prop.address, prop.rooms.joinToString("\n"), prop.rooms.size))
+        runCurrent()
+        assertEquals(prop.id, factory.remote.sent.filterIsInstance<DomainAction.SaveProperty>().last().property.id)
     }
 
     @Test fun `el checklist refleja lo que tiene el backend`() = runTest(dispatcher) {
@@ -227,16 +673,37 @@ class HabitatViewModelTest {
         assertTrue(msg, !msg.contains(".."))
     }
 
-    @Test fun `la pantalla y el modo sobreviven a que Android mate el proceso`() = runTest(dispatcher) {
+    @Test fun `la pantalla se restaura con SavedStateHandle al recrear el ViewModel`() = runTest(dispatcher) {
         val handle = SavedStateHandle()
         val first = vm(handle)
         first.connect("http://robot:8000"); runCurrent()
         first.navigate(Screen.History)
+        first.viewModelScope.cancel()
 
         val restored = vm(handle)
         assertEquals(Screen.History, restored.uiState.value.screen)
-        assertTrue(restored.uiState.value.connected)
-        assertEquals("http://robot:8000", factory.lastRemoteUrl)
+        assertTrue(restored.uiState.value.connected) // la conexión del proceso sigue abierta
+        assertEquals(1, factory.remote.starts)
+
+        // Proceso nuevo: la pantalla guardada se lee, pero la conexión arranca cerrada y no se reabre sola.
+        val afterProcessDeath = vm(handle, newConnection())
+        assertEquals(Screen.History, afterProcessDeath.uiState.value.screen)
+        assertTrue(!afterProcessDeath.uiState.value.connected && afterProcessDeath.uiState.value.discovering)
+        assertEquals(1, factory.remote.starts)
+    }
+
+    @Test fun `una apertura fallida cierra la conexion anterior y un ViewModel nuevo la ve desconectada`() = runTest(dispatcher) {
+        factory.remote.source = DataSource.Cache
+        val first = vm()
+        first.connect("http://robot:8000"); runCurrent()
+        factory.remote.startError = java.net.ConnectException("Connection refused")
+        first.reconnect(); runCurrent()
+        assertTrue(!first.uiState.value.connected)
+        first.viewModelScope.cancel()
+        assertTrue(!connection.state.value.connected && connection.state.value.snapshot == null)
+        assertTrue(factory.remote.closes > 0)
+        val recreated = vm()
+        assertTrue(!recreated.uiState.value.connected)
     }
 
     @Test fun `la url del backend se recuerda entre sesiones`() = runTest(dispatcher) {
@@ -254,10 +721,10 @@ class HabitatViewModelTest {
     }
 
     @Test fun `si no hay servidor ni datos guardados explica por que no conecta`() = runTest(dispatcher) {
-        factory.remote.startError = "Connection refused"
+        factory.remote.startError = java.net.ConnectException("Connection refused")
         val vm = vm()
         vm.connect("http://robot:8000"); runCurrent()
-        assertTrue(!vm.uiState.value.connected && vm.uiState.value.connectError.contains("Connection refused"))
+        assertTrue(!vm.uiState.value.connected && vm.uiState.value.connectError.contains("conexión"))
     }
 }
 
@@ -265,8 +732,8 @@ class FakeRepository : HabitatRepository {
     private val flow = MutableStateFlow<RepoSnapshot?>(null)
     override val snapshots: StateFlow<RepoSnapshot?> = flow
     var source = DataSource.Live
-    var startError: String? = null
-    var failNext: String? = null
+    var startError: Throwable? = null
+    var failNext: Throwable? = null
     var available: List<String>? = null
     var testActions = true
     var checks = false
@@ -275,28 +742,56 @@ class FakeRepository : HabitatRepository {
     fun pushAlert(alert: AlertItem) {
         flow.value = flow.value!!.let { it.copy(state = it.state.copy(alerts = it.state.alerts + alert)) }
     }
-    fun pushChecks(value: Boolean) {
-        flow.value = flow.value!!.let { it.copy(state = it.state.copy(checks = value)) }
+    fun pushActiveMission(stuck: Boolean = false) {
+        flow.value = flow.value!!.let { snap ->
+            val property = snap.state.properties.first()
+            val mission = Mission(
+                "m-activa", property, Scenario.Normal, if (stuck) MissionStatus.Stuck else MissionStatus.Running,
+                property.route.associateWith { RoomResult(blocked = stuck) }, 0, 1_000L,
+            )
+            snap.copy(state = snap.state.copy(missions = snap.state.missions + mission, robot = RobotState.Busy))
+        }
+    }
+    fun pushMissionStatus(status: MissionStatus) {
+        flow.value = flow.value!!.let { snap ->
+            snap.copy(state = snap.state.copy(missions = snap.state.missions.map {
+                if (it.id == "m-activa") it.copy(status = status) else it
+            }))
+        }
+    }
+    fun pushLink(link: Boolean) {
+        flow.value = flow.value!!.let { it.copy(state = it.state.copy(link = link)) }
+    }
+    fun clearActiveMission() {
+        flow.value = flow.value!!.let { snap ->
+            snap.copy(state = snap.state.copy(missions = snap.state.missions.filter { it.id != "m-activa" }, robot = RobotState.Ready))
+        }
+    }
+    fun pushChecks(value: Boolean, propertyId: String? = "p-demo-1") {
+        flow.value = flow.value!!.let { it.copy(state = it.state.copy(checks = value, checksPropertyId = propertyId)) }
     }
     val sent = mutableListOf<DomainAction>()
 
+    var starts = 0
     override suspend fun start(): Result<DataSource> {
-        startError?.let { return Result.failure(IllegalStateException(it)) }
+        starts++
+        startError?.let { return Result.failure(it) }
         val base = MockData.createDemoState(1_000L)
         flow.value = RepoSnapshot(
-            base.copy(availableRooms = available, checks = checks, alerts = initialAlerts ?: base.alerts),
+            base.copy(availableRooms = available, checks = checks, checksPropertyId = base.properties.first().id, alerts = initialAlerts ?: base.alerts),
             1_000L, source, testActions = testActions,
         )
         return Result.success(source)
     }
 
     override suspend fun dispatch(action: DomainAction): Result<Unit> {
-        failNext?.let { failNext = null; return Result.failure(IllegalStateException(it)) }
+        failNext?.let { failNext = null; return Result.failure(it) }
         sent += action
         return Result.success(Unit)
     }
 
-    override fun close() = Unit
+    var closes = 0
+    override fun close() { closes++ }
 }
 
 class FakeFactory : RepositoryFactory {
@@ -305,9 +800,11 @@ class FakeFactory : RepositoryFactory {
     var lastRemoteUrl: String? = null
     var lastOperator: String? = null
     var lastCode: String? = null
+    var lastDevice: String? = null
+    var creationFailure: Throwable? = null
     override fun demo(operator: String): HabitatRepository = demo.also { lastOperator = operator }
-    override fun remote(baseUrl: String, operator: String, pairingCode: String?): HabitatRepository =
-        remote.also { lastRemoteUrl = baseUrl; lastOperator = operator; lastCode = pairingCode }
+    override fun remote(baseUrl: String, operator: String, pairingCode: String?, deviceId: String): HabitatRepository =
+        remote.also { creationFailure?.let { throw it }; lastRemoteUrl = baseUrl; lastOperator = operator; lastCode = pairingCode; lastDevice = deviceId }
 }
 
 class FakeSettings : SettingsStore {
@@ -323,6 +820,9 @@ class FakeSettings : SettingsStore {
     override suspend fun savePairingCode(code: String) { this.code.value = code }
     override val notificationsPromptDone = promptDone
     override suspend fun saveNotificationsPromptDone() { promptDone.value = true }
+    val device = "telefono-falso-0001"
+    val deviceReads = mutableListOf<String>()
+    override suspend fun deviceId(): String = device.also { deviceReads += it }
 }
 
 class FakeNotifier : AlertNotifier {

@@ -1,5 +1,6 @@
 package ar.habitat.ui.screens
 
+import ar.habitat.ui.state.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -74,7 +75,7 @@ fun PlanningScreen(
                             tint = HabitatTheme.colors.iconMuted,
                             modifier = Modifier.size(36.dp),
                         )
-                        Spacer(modifier = Modifier.height(14.dp))
+                        Spacer(modifier = Modifier.height(Spacing.md))
                         Text(
                             text = stringResource(R.string.plan_empty),
                             style = MaterialTheme.typography.titleMedium,
@@ -88,24 +89,20 @@ fun PlanningScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f),
-                    contentPadding = PaddingValues(
-                        start = 20.dp,
-                        end = 20.dp,
-                        top = 20.dp,
-                        bottom = 24.dp,
-                    ),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = ScreenContentPadding,
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md),
                 ) {
                     // 2-col mode toggle: Ruta normal vs Con incidente
                     item(key = "scenario_toggle") {
                         Surface(
-                            shape = RoundedCornerShape(20.dp),
+                            shape = MaterialTheme.shapes.medium,
                             color = HabitatTheme.colors.toggleTrack,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
+                            // IntrinsicSize.Min: las dos opciones miden igual aunque un subtítulo ocupe más líneas.
                             Row(
-                                modifier = Modifier.padding(6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.padding(Spacing.sm).height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                             ) {
                                 val isNormal = scenario == Scenario.Normal
                                 ModeToggleCard(
@@ -117,7 +114,7 @@ fun PlanningScreen(
                                     selectedFg = HabitatTheme.colors.onSurface,
                                     enabled = !locked,
                                     onClick = { onSelectScenario(Scenario.Normal) },
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
                                 )
                                 ModeToggleCard(
                                     title = stringResource(R.string.plan_incident_title),
@@ -128,7 +125,7 @@ fun PlanningScreen(
                                     selectedFg = HabitatTheme.colors.onCritical,
                                     enabled = !locked,
                                     onClick = { onSelectScenario(Scenario.ExcessObstacles) },
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
                                 )
                             }
                         }
@@ -137,28 +134,28 @@ fun PlanningScreen(
                     // Scenario selector box
                     item(key = "scenario_selector") {
                         Surface(
-                            shape = RoundedCornerShape(22.dp),
+                            shape = MaterialTheme.shapes.medium,
                             color = HabitatTheme.colors.infoContainer,
                             border = BorderStroke(1.dp, HabitatTheme.colors.infoBorder),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
+                            Column(modifier = Modifier.padding(Spacing.lg)) {
                                 Text(
-                                    text = stringResource(R.string.plan_scenario_label).uppercase(),
+                                    text = stringResource(R.string.plan_scenario_label),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = HabitatTheme.colors.primary,
                                 )
-                                Spacer(modifier = Modifier.height(8.dp))
+                                Spacer(modifier = Modifier.height(Spacing.sm))
                                 ChoiceField(
-                                    value = scenario.label,
-                                    options = Scenario.entries.map { it.label },
+                                    value = scenario.label.ui(),
+                                    options = Scenario.entries.map { it.label.ui() },
                                     onSelect = { index -> onSelectScenario(Scenario.entries[index]) },
                                     enabled = !locked,
                                     containerColor = HabitatTheme.colors.surfaceContainerLowest,
                                     borderColor = HabitatTheme.colors.fieldBorder,
                                     textColor = HabitatTheme.colors.ink,
                                 )
-                                Spacer(modifier = Modifier.height(8.dp))
+                                Spacer(modifier = Modifier.height(Spacing.sm))
                                 Text(
                                     text = scenario.help,
                                     style = MaterialTheme.typography.bodySmall,
@@ -179,13 +176,13 @@ fun PlanningScreen(
                     // Puntos de parada
                     item(key = "route_points") {
                         Surface(
-                            shape = RoundedCornerShape(22.dp),
+                            shape = MaterialTheme.shapes.medium,
                             color = HabitatTheme.colors.surfaceContainerLowest,
                             border = BorderStroke(1.dp, HabitatTheme.colors.outlineVariant),
                             shadowElevation = 1.dp,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
+                            Column(modifier = Modifier.padding(Spacing.lg)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -195,6 +192,7 @@ fun PlanningScreen(
                                         text = stringResource(R.string.plan_stops_title),
                                         style = MaterialTheme.typography.titleSmall,
                                         color = HabitatTheme.colors.onSurface,
+                                        modifier = Modifier.weight(1f).padding(end = Spacing.sm),
                                     )
                                     Text(
                                         text = stringResource(R.string.plan_stops_editable),
@@ -202,7 +200,7 @@ fun PlanningScreen(
                                         color = HabitatTheme.colors.textHint,
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(10.dp))
+                                Spacer(modifier = Modifier.height(Spacing.md))
                                 property.route.forEachIndexed { index, room ->
                                     if (index > 0) {
                                         HorizontalDivider(color = HabitatTheme.colors.divider)
@@ -210,9 +208,9 @@ fun PlanningScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(vertical = 10.dp),
+                                            .padding(vertical = Spacing.md),
                                         verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                                     ) {
                                         Box(
                                             modifier = Modifier
@@ -237,14 +235,14 @@ fun PlanningScreen(
                                             containerColor = HabitatTheme.colors.fieldSurfaceAlt,
                                             borderColor = HabitatTheme.colors.fieldBorderAlt,
                                             textColor = HabitatTheme.colors.onFieldAlt,
-                                            minHeightDp = 40,
+                                            minHeightDp = 48,
                                             modifier = Modifier.weight(1f),
                                         )
                                         Icon(
                                             imageVector = Icons.Outlined.Route,
                                             contentDescription = null,
                                             tint = HabitatTheme.colors.textMuted,
-                                            modifier = Modifier.size(16.dp),
+                                            modifier = Modifier.size(IconSize.inline),
                                         )
                                     }
                                 }
@@ -255,46 +253,46 @@ fun PlanningScreen(
                     // Comprobaciones previas (5 items)
                     item(key = "prechecks") {
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
+                            shape = MaterialTheme.shapes.medium,
                             color = HabitatTheme.colors.warningCard,
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
+                            Column(modifier = Modifier.padding(Spacing.lg)) {
                                 Text(
                                     text = stringResource(R.string.plan_prechecks_title),
                                     style = MaterialTheme.typography.titleSmall,
                                     color = HabitatTheme.colors.onWarningBanner,
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(Spacing.xs))
                                 Text(
                                     text = stringResource(R.string.plan_prechecks_body),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = HabitatTheme.colors.onWarningBanner,
                                 )
-                                Spacer(modifier = Modifier.height(10.dp))
+                                Spacer(modifier = Modifier.height(Spacing.md))
                                 prechecks.forEachIndexed { index, text ->
                                     val checked = checkItems.getOrElse(index) { false }
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .defaultMinSize(minHeight = 44.dp)
-                                            .clip(RoundedCornerShape(12.dp))
+                                            .defaultMinSize(minHeight = 48.dp)
+                                            .clip(MaterialTheme.shapes.small)
                                             .toggleable(
                                                 value = checked,
                                                 enabled = !locked,
                                                 role = Role.Checkbox,
                                                 onValueChange = { onToggleCheck(index) },
                                             )
-                                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                                            .padding(horizontal = Spacing.xs, vertical = Spacing.sm),
                                         verticalAlignment = Alignment.Top,
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                                     ) {
                                         Checkbox(
                                             checked = checked,
                                             onCheckedChange = null,
                                             enabled = !locked,
                                             colors = CheckboxDefaults.colors(checkedColor = HabitatTheme.colors.primary),
-                                            modifier = Modifier.padding(top = 2.dp),
+                                            modifier = Modifier.padding(top = Spacing.xs),
                                         )
                                         Text(
                                             text = text,
@@ -319,7 +317,7 @@ fun PlanningScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 20.dp, vertical = 12.dp),
+                                .padding(horizontal = Spacing.screen, vertical = Spacing.md),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             if (startDisabledReason.isNotBlank()) {
@@ -328,13 +326,13 @@ fun PlanningScreen(
                                     style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                                     color = HabitatTheme.colors.onWarningContainer,
                                     textAlign = TextAlign.Center,
-                                    modifier = Modifier.padding(bottom = 6.dp),
+                                    modifier = Modifier.padding(bottom = Spacing.xs),
                                 )
                             }
                             HabitatButton(
                                 text = stringResource(R.string.plan_start_cta),
                                 onClick = onStartInspection,
-                                enabled = startDisabledReason.isBlank(),
+                                enabled = startDisabledReason.isBlank() && checkItems.size == prechecks.size && checkItems.all { it },
                                 icon = Icons.Outlined.PlayArrow,
                                 modifier = Modifier.fillMaxWidth(),
                             )
@@ -362,29 +360,32 @@ private fun ModeToggleCard(
     Surface(
         onClick = onClick,
         enabled = enabled,
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         color = if (selected) selectedBg else Color.Transparent,
         shadowElevation = if (selected && selectedBg == HabitatTheme.colors.surfaceContainerLowest) 1.dp else 0.dp,
         modifier = modifier,
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp)) {
+        Column(modifier = Modifier.padding(Spacing.md)) {
+            // Ícono alineado a la primera línea del título: si el título se parte en dos, el ícono no flota en el medio.
+            val titleStyle = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold)
+            val firstLine = with(androidx.compose.ui.platform.LocalDensity.current) { titleStyle.lineHeight.toDp() }
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
                     tint = fg,
-                    modifier = Modifier.size(15.dp),
+                    modifier = Modifier.padding(top = ((firstLine - IconSize.inline) / 2).coerceAtLeast(0.dp)).size(IconSize.inline),
                 )
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
+                    style = titleStyle,
                     color = fg,
                 )
             }
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(Spacing.xs))
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodySmall,

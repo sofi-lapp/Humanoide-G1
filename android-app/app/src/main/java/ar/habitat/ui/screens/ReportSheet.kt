@@ -1,10 +1,12 @@
 package ar.habitat.ui.screens
 
+import ar.habitat.ui.state.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -28,6 +30,8 @@ import ar.habitat.model.LogLine
 import ar.habitat.model.Mission
 import ar.habitat.model.MissionReportResult
 import ar.habitat.ui.state.HabitatFormatters
+import ar.habitat.ui.components.SheetDragHandle
+import ar.habitat.ui.components.SheetHeader
 import ar.habitat.ui.theme.*
 import kotlin.math.roundToInt
 
@@ -42,20 +46,13 @@ fun ReportSheet(
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)),
         containerColor = HabitatTheme.colors.surface,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 14.dp, bottom = 10.dp)
-                    .size(width = 44.dp, height = 6.dp)
-                    .clip(CircleShape)
-                    .background(HabitatTheme.colors.dragHandle),
-            )
-        },
+        dragHandle = { SheetDragHandle() },
     ) {
         ReportSheetBody(
             propertyName = mission.property.name,
+            statusLabel = mission.status.label.ui(),
             operator = mission.operator,
             report = report,
             log = log,
@@ -71,6 +68,7 @@ private fun ReportSheetBody(
     report: MissionReportResult,
     log: List<LogLine>,
     onClose: () -> Unit,
+    statusLabel: String = "",
 ) {
     Column(
         modifier = Modifier
@@ -78,64 +76,35 @@ private fun ReportSheetBody(
             .fillMaxHeight(0.88f)
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+            .padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.xxl),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.report_eyebrow).uppercase(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = HabitatTheme.colors.textSubtle,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = propertyName,
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = HabitatTheme.colors.onSurface,
-                )
-                operator?.let { name ->
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(R.string.operated_by, name),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = HabitatTheme.colors.textMuted,
-                    )
-                }
-            }
-            Surface(
-                onClick = onClose,
-                shape = CircleShape,
-                color = HabitatTheme.colors.iconContainerMuted,
-                modifier = Modifier.size(36.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Outlined.Close,
-                        contentDescription = stringResource(R.string.cd_close),
-                        tint = HabitatTheme.colors.onSurface,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        }
+        SheetHeader(
+            title = propertyName,
+            caption = operator?.let { stringResource(R.string.operated_by, it) },
+            eyebrow = stringResource(R.string.report_eyebrow),
+            onClose = onClose,
+        )
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(Spacing.xl))
+
+        Text(
+            text = "$statusLabel · Cobertura: ${report.progress} %. Los conteos corresponden a lo evaluado.",
+            style = MaterialTheme.typography.bodySmall,
+            color = HabitatTheme.colors.textMuted,
+        )
+        Spacer(modifier = Modifier.height(Spacing.md))
 
         // Verdict header card
         Surface(
-            shape = RoundedCornerShape(28.dp),
+            shape = MaterialTheme.shapes.extraLarge,
             color = if (report.favorable) HabitatTheme.colors.heroSurface else HabitatTheme.colors.warningStrong,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(modifier = Modifier.padding(20.dp)) {
+            Column(modifier = Modifier.padding(Spacing.xl)) {
                 Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(MaterialTheme.shapes.medium)
                         .background(HabitatTheme.colors.onHero.copy(alpha = 0.15f)),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -143,22 +112,22 @@ private fun ReportSheetBody(
                         imageVector = if (report.favorable) Icons.Outlined.CheckCircle else Icons.Outlined.WarningAmber,
                         contentDescription = report.verdict,
                         tint = HabitatTheme.colors.onHero,
-                        modifier = Modifier.size(26.dp),
+                        modifier = Modifier.size(IconSize.bar),
                     )
                 }
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(modifier = Modifier.height(Spacing.xl))
                 Text(
-                    text = stringResource(R.string.report_result_label).uppercase(),
+                    text = stringResource(R.string.report_result_label),
                     style = MaterialTheme.typography.labelMedium,
                     color = HabitatTheme.colors.onHero.copy(alpha = 0.65f),
                 )
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(Spacing.xs))
                 Text(
-                    text = report.verdict,
+                    text = if (report.verdict.startsWith("dentro del umbral")) stringResource(R.string.report_within_threshold) else report.verdict.ui(),
                     style = MaterialTheme.typography.headlineMedium,
                     color = HabitatTheme.colors.onHero,
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Spacing.sm))
                 Text(
                     text = stringResource(R.string.report_summary, report.progress, report.totalObstacles),
                     style = MaterialTheme.typography.bodyLarge,
@@ -167,18 +136,18 @@ private fun ReportSheetBody(
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Spacer(modifier = Modifier.height(Spacing.lg))
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             report.rooms.forEach { room ->
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = MaterialTheme.shapes.medium,
                     color = HabitatTheme.colors.surfaceContainerLowest,
                     border = BorderStroke(1.dp, HabitatTheme.colors.outlineVariant),
                     shadowElevation = 1.dp,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Row(
-                        modifier = Modifier.padding(12.dp),
+                        modifier = Modifier.padding(Spacing.md),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -188,9 +157,9 @@ private fun ReportSheetBody(
                                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
                                 color = HabitatTheme.colors.onSurface,
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
+                            Spacer(modifier = Modifier.height(Spacing.xs))
                             Text(
-                                text = room.verdict,
+                                text = if (room.verdict.startsWith("dentro del umbral")) stringResource(R.string.report_within_threshold) else room.verdict.ui(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = HabitatTheme.colors.textMuted,
                             )
@@ -199,25 +168,27 @@ private fun ReportSheetBody(
                             text = stringResource(R.string.report_room_summary, (room.coverage * 100f).roundToInt(), room.uniqueIds.size),
                             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                             color = HabitatTheme.colors.primary,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                            modifier = Modifier.padding(start = Spacing.md).widthIn(max = 120.dp),
                         )
                     }
                 }
             }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(Spacing.xl))
         Text(
             text = stringResource(R.string.report_log_title),
             style = MaterialTheme.typography.titleSmall,
             color = HabitatTheme.colors.onSurface,
         )
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(Spacing.xs))
         Text(
-            text = stringResource(R.string.report_log_sub),
+            text = stringResource(R.string.report_log_sub) + "\n" + stringResource(R.string.report_simulation_context),
             style = MaterialTheme.typography.bodySmall,
             color = HabitatTheme.colors.textMuted,
         )
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(Spacing.md))
 
         if (log.isEmpty()) {
             Text(
@@ -226,24 +197,25 @@ private fun ReportSheetBody(
                 color = HabitatTheme.colors.textMuted,
             )
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
                 log.forEach { entry ->
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = MaterialTheme.shapes.small,
                         color = HabitatTheme.colors.surfaceContainerLowest,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
-                            modifier = Modifier.padding(12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(Spacing.md),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                         ) {
                             Text(
                                 text = HabitatFormatters.formatTime(entry.atMs),
                                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
                                 color = HabitatTheme.colors.primary,
+                                softWrap = false,
                             )
                             Text(
-                                text = entry.text,
+                                text = entry.text.ui(),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = HabitatTheme.colors.onSurface,
                                 modifier = Modifier.weight(1f),

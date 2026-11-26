@@ -1,5 +1,6 @@
 package ar.habitat.ui.screens
 
+import ar.habitat.ui.state.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,6 +33,7 @@ import ar.habitat.model.TelemetryFreshness
 import ar.habitat.ui.components.RobotMark
 import ar.habitat.ui.components.StatusPill
 import ar.habitat.ui.components.TopBar
+import ar.habitat.ui.components.SectionHeader
 import ar.habitat.ui.theme.*
 
 @Composable
@@ -51,6 +53,10 @@ fun PropertiesScreen(
     onRepeatRobotScan: () -> Unit,
     modifier: Modifier = Modifier,
     initialMenuOpen: Boolean = false,
+    canDisconnect: Boolean = true,
+    linkLost: Boolean = false,
+    onGoToInspection: () -> Unit = {},
+    storageLabel: String = "",
 ) {
     var menuOpen by remember { mutableStateOf(initialMenuOpen) }
 
@@ -75,7 +81,7 @@ fun PropertiesScreen(
                                 imageVector = Icons.Outlined.MoreHoriz,
                                 contentDescription = stringResource(R.string.cd_robot_menu),
                                 tint = HabitatTheme.colors.onHero,
-                                modifier = Modifier.size(19.dp),
+                                modifier = Modifier.size(IconSize.action),
                             )
                         }
                     }
@@ -90,13 +96,13 @@ fun PropertiesScreen(
                             modifier = Modifier
                                 .padding(horizontal = 8.dp, vertical = 4.dp)
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(MaterialTheme.shapes.small)
                                 .background(HabitatTheme.colors.primarySoft)
-                                .padding(10.dp),
+                                .padding(Spacing.md),
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                             ) {
                                 RobotMark(compact = true)
                                 Column(modifier = Modifier.weight(1f)) {
@@ -118,16 +124,17 @@ fun PropertiesScreen(
                             }
                         }
                         DropdownMenuItem(
+                            enabled = canDisconnect,
                             text = {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                                 ) {
                                     Icon(
                                         imageVector = Icons.Outlined.LinkOff,
                                         contentDescription = null,
                                         tint = HabitatTheme.colors.errorIcon,
-                                        modifier = Modifier.size(16.dp),
+                                        modifier = Modifier.size(IconSize.inline),
                                     )
                                     Text(
                                         text = stringResource(R.string.properties_repeat_scan),
@@ -138,9 +145,19 @@ fun PropertiesScreen(
                             },
                             onClick = {
                                 menuOpen = false
-                                onRepeatRobotScan()
+                                if (canDisconnect) onRepeatRobotScan()
                             },
                         )
+                        if (!canDisconnect || (linkLost && locked)) {
+                            Text(
+                                text = stringResource(
+                                    if (canDisconnect) R.string.properties_disconnect_offline else R.string.properties_disconnect_blocked,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = HabitatTheme.colors.textMuted,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
                     }
                 }
             },
@@ -148,8 +165,8 @@ fun PropertiesScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = ScreenContentPadding,
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             item(key = "connection_hero") {
                 ConnectionHeroCard(
@@ -158,27 +175,29 @@ fun PropertiesScreen(
                     freshness = freshness,
                     latencyLabel = latencyLabel,
                     robotState = robotState,
+                    locked = locked,
+                    onGoToInspection = onGoToInspection,
                 )
             }
 
             if (warning.isNotBlank()) {
                 item(key = "warning_banner") {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = MaterialTheme.shapes.medium,
                         color = HabitatTheme.colors.warningCard,
                     ) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                             verticalAlignment = Alignment.Top,
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.WarningAmber,
                                 contentDescription = null,
                                 tint = HabitatTheme.colors.onWarningContainer,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(IconSize.action),
                             )
                             Text(
                                 text = warning,
@@ -191,48 +210,51 @@ fun PropertiesScreen(
             }
 
             item(key = "section_header") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = stringResource(R.string.properties_saved_title),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = HabitatTheme.colors.onSurface,
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(R.string.properties_count, properties.size),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = HabitatTheme.colors.textMuted,
-                        )
-                    }
-                    Surface(
-                        onClick = onCreateProperty,
-                        enabled = !locked,
-                        shape = RoundedCornerShape(12.dp),
-                        color = if (locked) HabitatTheme.colors.heroSurface.copy(alpha = 0.4f) else HabitatTheme.colors.heroSurface,
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                SectionHeader(
+                    title = stringResource(R.string.properties_saved_title),
+                    subtitle = storageLabel.ifBlank { stringResource(R.string.properties_count, properties.size) },
+                    trailing = {
+                        Surface(
+                            onClick = onCreateProperty,
+                            enabled = !locked && freshness == TelemetryFreshness.Recent,
+                            shape = MaterialTheme.shapes.small,
+                            color = if (locked) HabitatTheme.colors.heroSurface.copy(alpha = 0.4f) else HabitatTheme.colors.heroSurface,
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Add,
-                                contentDescription = null,
-                                tint = HabitatTheme.colors.onHero,
-                                modifier = Modifier.size(15.dp),
-                            )
-                            Text(
-                                text = stringResource(R.string.properties_new_button).uppercase(),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = HabitatTheme.colors.onHero,
-                            )
+                            Row(
+                                modifier = Modifier
+                                    .defaultMinSize(minHeight = 48.dp)
+                                    .padding(horizontal = Spacing.lg),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Add,
+                                    contentDescription = null,
+                                    tint = HabitatTheme.colors.onHero,
+                                    modifier = Modifier.size(IconSize.inline),
+                                )
+                                Text(
+                                    text = stringResource(R.string.properties_new_button),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = HabitatTheme.colors.onHero,
+                                )
+                            }
+                        }
+                    },
+                )
+            }
+
+            if (locked || freshness != TelemetryFreshness.Recent) {
+                item(key = "property_availability") {
+                    Text(
+                        text = stringResource(if (locked) R.string.properties_locked_guidance else R.string.properties_offline_guidance),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = HabitatTheme.colors.textMuted,
+                    )
+                    // La tarjeta de arriba ya ofrece "Ver estado" salvo que esté sin enlace: no se repite el mismo botón.
+                    if (locked && ar.habitat.ui.state.propertyHero(robotState, freshness, locked) == ar.habitat.ui.state.PropertyHero.Offline) {
+                        TextButton(onClick = onGoToInspection, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                            Text(stringResource(R.string.properties_view_robot))
                         }
                     }
                 }
@@ -241,21 +263,21 @@ fun PropertiesScreen(
             if (properties.isEmpty()) {
                 item(key = "empty_properties") {
                     Surface(
-                        shape = RoundedCornerShape(24.dp),
+                        shape = MaterialTheme.shapes.large,
                         color = HabitatTheme.colors.surfaceContainerLowest,
                         border = BorderStroke(1.dp, HabitatTheme.colors.fieldBorder),
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 24.dp, vertical = 40.dp),
+                                .padding(horizontal = 24.dp, vertical = Spacing.xxxl),
                             horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.AddHome,
                                 contentDescription = null,
                                 tint = HabitatTheme.colors.iconSoft,
-                                modifier = Modifier.size(30.dp),
+                                modifier = Modifier.size(IconSize.hero),
                             )
                             Spacer(modifier = Modifier.height(12.dp))
                             Text(
@@ -277,7 +299,7 @@ fun PropertiesScreen(
                 items(items = properties, key = { it.id }) { property ->
                     PropertyCard(
                         property = property,
-                        enabled = !locked,
+                        enabled = !locked && freshness == TelemetryFreshness.Recent,
                         onSelect = { onSelectProperty(property) },
                         onEdit = { onEditProperty(property) },
                     )
@@ -287,6 +309,7 @@ fun PropertiesScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ConnectionHeroCard(
     battery: Int,
@@ -294,7 +317,10 @@ private fun ConnectionHeroCard(
     freshness: TelemetryFreshness,
     latencyLabel: String,
     robotState: RobotState,
+    locked: Boolean,
+    onGoToInspection: () -> Unit,
 ) {
+    val hero = ar.habitat.ui.state.propertyHero(robotState, freshness, locked)
     val (pillText, pillTone) = when (freshness) {
         TelemetryFreshness.Recent -> stringResource(R.string.properties_pill_connected) to PillTone.Success
         TelemetryFreshness.Stale -> stringResource(R.string.properties_pill_stale) to PillTone.Warning
@@ -304,9 +330,9 @@ private fun ConnectionHeroCard(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(28.dp))
+            .clip(MaterialTheme.shapes.extraLarge)
             .background(HabitatTheme.colors.heroSurface)
-            .border(1.dp, HabitatTheme.colors.heroOutlineSoft, RoundedCornerShape(28.dp)),
+            .border(1.dp, HabitatTheme.colors.heroOutlineSoft, MaterialTheme.shapes.extraLarge),
     ) {
         Box(
             modifier = Modifier
@@ -329,20 +355,36 @@ private fun ConnectionHeroCard(
                     StatusPill(text = pillText, tone = pillTone)
                     Spacer(modifier = Modifier.height(16.dp))
                     Text(
-                        text = stringResource(R.string.properties_hero_title),
+                        text = stringResource(when (hero) {
+                            ar.habitat.ui.state.PropertyHero.Ready -> R.string.properties_hero_title
+                            ar.habitat.ui.state.PropertyHero.Active -> R.string.properties_hero_active
+                            ar.habitat.ui.state.PropertyHero.Offline -> R.string.properties_hero_offline
+                            ar.habitat.ui.state.PropertyHero.Fallen -> R.string.properties_hero_fallen
+                            ar.habitat.ui.state.PropertyHero.Unavailable -> R.string.properties_hero_unavailable
+                        }),
                         style = MaterialTheme.typography.headlineMedium,
                         color = HabitatTheme.colors.onHero,
                     )
                 }
                 RobotMark(compact = true)
             }
+            if (hero == ar.habitat.ui.state.PropertyHero.Offline) {
+                Text(stringResource(R.string.properties_offline_guidance),
+                    style = MaterialTheme.typography.bodySmall, color = HabitatTheme.colors.onHero)
+            } else if (hero != ar.habitat.ui.state.PropertyHero.Ready) {
+                TextButton(onClick = onGoToInspection, contentPadding = PaddingValues(horizontal = 0.dp)) {
+                    Text(stringResource(R.string.properties_view_robot), color = HabitatTheme.colors.onHero)
+                }
+            }
             Spacer(modifier = Modifier.height(20.dp))
             HorizontalDivider(color = HabitatTheme.colors.onHero.copy(alpha = 0.10f))
             Spacer(modifier = Modifier.height(16.dp))
-            Row(
+            // Tres datos compactos (ícono + valor corto) repartidos en una sola línea; con fuente muy grande
+            // pasan a dos líneas sin partir ningún ítem.
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
             ) {
                 TelemetryChip(
                     icon = Icons.Outlined.BatteryChargingFull,
@@ -351,11 +393,10 @@ private fun ConnectionHeroCard(
                 TelemetryChip(
                     icon = if (linkOnline) Icons.Outlined.Wifi else Icons.Outlined.WifiOff,
                     text = latencyLabel,
-                    modifier = Modifier.weight(1f, fill = false),
                 )
                 TelemetryChip(
                     icon = Icons.Outlined.Speed,
-                    text = robotState.label,
+                    text = robotState.label.ui(),
                 )
             }
         }
@@ -371,24 +412,25 @@ private fun TelemetryChip(
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.xs),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = HabitatTheme.colors.accent,
-            modifier = Modifier.size(14.dp),
+            modifier = Modifier.size(IconSize.inline),
         )
         Text(
             text = text,
             style = MaterialTheme.typography.bodySmall,
             color = HabitatTheme.colors.onHero.copy(alpha = 0.72f),
             maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
+            softWrap = false,
         )
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PropertyCard(
     property: Property,
@@ -397,7 +439,7 @@ private fun PropertyCard(
     onEdit: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         color = HabitatTheme.colors.surfaceContainerLowest,
         border = BorderStroke(1.dp, HabitatTheme.colors.outlineVariant),
         shadowElevation = 1.dp,
@@ -408,13 +450,13 @@ private fun PropertyCard(
                     .fillMaxWidth()
                     .clickable(enabled = enabled, onClick = onSelect)
                     .padding(16.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                 verticalAlignment = Alignment.Top,
             ) {
                 Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(MaterialTheme.shapes.medium)
                         .background(HabitatTheme.colors.iconContainer),
                     contentAlignment = Alignment.Center,
                 ) {
@@ -422,7 +464,7 @@ private fun PropertyCard(
                         imageVector = Icons.Outlined.Apartment,
                         contentDescription = null,
                         tint = HabitatTheme.colors.onSurface,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(IconSize.row),
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
@@ -443,10 +485,10 @@ private fun PropertyCard(
                             imageVector = Icons.Outlined.ChevronRight,
                             contentDescription = stringResource(R.string.cd_plan_inspection),
                             tint = HabitatTheme.colors.iconNeutral,
-                            modifier = Modifier.size(18.dp),
+                            modifier = Modifier.size(IconSize.action),
                         )
                     }
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(Spacing.xs))
                     Text(
                         text = property.address,
                         style = MaterialTheme.typography.bodySmall,
@@ -455,13 +497,15 @@ private fun PropertyCard(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(modifier = Modifier.height(12.dp))
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    // FlowRow: con fuente grande «Ruta configurada» baja entera a otra línea en vez de partirse palabra por palabra.
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.xs),
                     ) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .align(Alignment.CenterVertically)
+                                .clip(MaterialTheme.shapes.small)
                                 .background(HabitatTheme.colors.chipContainer)
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                         ) {
@@ -475,6 +519,7 @@ private fun PropertyCard(
                             text = stringResource(R.string.properties_route_configured),
                             style = MaterialTheme.typography.bodySmall,
                             color = HabitatTheme.colors.textMuted,
+                            modifier = Modifier.align(Alignment.CenterVertically),
                         )
                     }
                 }
@@ -489,13 +534,13 @@ private fun PropertyCard(
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.LocationOn,
                         contentDescription = null,
                         tint = HabitatTheme.colors.primary,
-                        modifier = Modifier.size(13.dp),
+                        modifier = Modifier.size(IconSize.inline),
                     )
                     Text(
                         text = stringResource(R.string.properties_points_saved, property.route.size),
@@ -506,7 +551,8 @@ private fun PropertyCard(
                 TextButton(
                     onClick = onEdit,
                     enabled = enabled,
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+                    contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm),
                 ) {
                     Text(
                         text = stringResource(R.string.properties_edit_button),
@@ -530,7 +576,7 @@ private fun PropertiesPreview() {
             battery = demo.battery,
             linkOnline = true,
             freshness = TelemetryFreshness.Recent,
-            latencyLabel = "Latencia simulada: 21 ms",
+            latencyLabel = "En vivo",
             robotState = RobotState.Ready,
             warning = "",
             locked = false,
@@ -552,7 +598,7 @@ private fun PropertiesEmptyPreview() {
             battery = 92,
             linkOnline = true,
             freshness = TelemetryFreshness.Recent,
-            latencyLabel = "Latencia simulada: 20 ms",
+            latencyLabel = "En vivo",
             robotState = RobotState.Ready,
             warning = "",
             locked = false,

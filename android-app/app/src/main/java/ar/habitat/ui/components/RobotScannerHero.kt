@@ -31,7 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ar.habitat.R
-import ar.habitat.ui.theme.HabitatTheme
+import ar.habitat.ui.theme.*
 
 @Composable
 fun RobotScannerHero(
@@ -107,7 +107,7 @@ fun RobotScannerHero(
                 .align(Alignment.TopCenter)
                 .statusBarsPadding()
                 .padding(top = 20.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -119,7 +119,7 @@ fun RobotScannerHero(
                 text = stringResource(R.string.brand_header),
                 color = HabitatTheme.colors.onHero.copy(alpha = 0.7f),
                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
-                letterSpacing = 2.16.sp,
+                letterSpacing = HabitatLetterSpacing.brand,
             )
         }
 

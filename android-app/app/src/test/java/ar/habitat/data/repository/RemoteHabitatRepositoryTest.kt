@@ -36,6 +36,7 @@ class RemoteHabitatRepositoryTest {
     private fun TestScope.repo(cache: FakeCache = FakeCache()) = RemoteHabitatRepository(
         baseUrl = server.url("/").toString(),
         operator = "Martina",
+        deviceId = "telefono-de-martina",
         service = HabitatNetwork().service(server.url("/").toString()),
         telemetry = telemetry,
         cache = cache,
@@ -47,6 +48,17 @@ class RemoteHabitatRepositoryTest {
     private fun enqueueSession(token: String = "tok-123") =
         server.enqueue(MockResponse().setBody("""{"token":"$token","operator":"Martina"}"""))
 
+    @Test fun `payload viejo sin identidad se lee sin habilitar comprobaciones`() {
+        val adapter = HabitatNetwork().snapshotAdapter
+        val legacy = snapshotJson.replace(Regex("\"checks\"\\s*:\\s*(true|false)"), "\"checks\":true")
+        val restored = adapter.fromJson(legacy)!!
+        assertTrue(!restored.state.checks)
+        val bound = restored.copy(state = restored.state.copy(checks = true, checksPropertyId = restored.state.properties.first().id))
+        assertTrue(adapter.fromJson(adapter.toJson(bound))!!.state.checks)
+        val invalid = adapter.toJson(bound).replace(Regex("\"checksPropertyId\":\"[^\"]*\""), "\"checksPropertyId\":\"missing\"")
+        assertTrue(!adapter.fromJson(invalid)!!.state.checks)
+    }
+
     @Test fun `abre la sesion del operador antes de pedir el estado`() = runTest(UnconfinedTestDispatcher()) {
         enqueueSession()
         server.enqueue(MockResponse().setBody(snapshotJson))
@@ -54,7 +66,10 @@ class RemoteHabitatRepositoryTest {
         val session = server.takeRequest()
         assertEquals("/api/session", session.path)
         assertEquals("POST", session.method)
-        assertTrue(session.body.readUtf8().contains("\"operator\":\"Martina\""))
+        val body = session.body.readUtf8()
+        assertTrue(body.contains("\"operator\":\"Martina\""))
+        // La sesión es de este teléfono: el nombre es público y no alcanza para reabrirla.
+        assertTrue(body, body.contains("\"deviceId\":\"telefono-de-martina\""))
         assertEquals("/api/state", server.takeRequest().path)
         yield()
         assertEquals("tok-123", telemetry.lastToken) // la telemetría del operador cuenta como su presencia
@@ -66,11 +81,12 @@ class RemoteHabitatRepositoryTest {
         val repo = repo()
         repo.start()
         server.enqueue(MockResponse().setBody(snapshotJson))
-        assertTrue(repo.dispatch(DomainAction.SetChecks(true)).isSuccess)
+        assertTrue(repo.dispatch(DomainAction.SetChecks(true, "p-demo-1")).isSuccess)
         server.takeRequest(); server.takeRequest()
         val sent = server.takeRequest()
         assertEquals("/api/actions", sent.path)
         assertEquals("tok-abc", sent.getHeader("X-Habitat-Session"))
+        assertTrue(sent.body.readUtf8().contains("\"propertyId\":\"p-demo-1\""))
     }
 
     @Test fun `si otro operador tiene el robot falla con el motivo y no muestra lo guardado`() = runTest(UnconfinedTestDispatcher()) {

@@ -12,10 +12,12 @@ import ar.habitat.data.remote.RobotDiscovery
 import ar.habitat.data.repository.AlertNotifier
 import ar.habitat.data.repository.DemoHabitatRepository
 import ar.habitat.data.repository.HabitatRepository
+import ar.habitat.data.repository.InspectionConnection
 import ar.habitat.data.repository.RemoteHabitatRepository
 import ar.habitat.data.repository.RepositoryFactory
 import ar.habitat.data.repository.SettingsStore
 import ar.habitat.ui.notifications.AndroidAlertNotifier
+import ar.habitat.ui.notifications.AndroidInspectionMonitoring
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,12 +41,24 @@ class AppContainer(context: Context) : RepositoryFactory {
     /** Notificaciones del sistema para alertas críticas con la app en segundo plano. */
     val alertNotifier: AlertNotifier by lazy { AndroidAlertNotifier(context) }
 
+    /** Interruptor del servicio en primer plano; el servicio lo consulta para acusar inicio y destrucción. */
+    val inspectionMonitoring: AndroidInspectionMonitoring by lazy { AndroidInspectionMonitoring(context) }
+
+    /**
+     * Conexión con el robot, con vida de proceso: sobrevive a la Activity y al ViewModel, así el monitoreo y las
+     * alertas siguen con la app en segundo plano. Un proceso nuevo empieza siempre desconectado.
+     */
+    val connection: InspectionConnection by lazy {
+        InspectionConnection(this, settings, alertNotifier, inspectionMonitoring, newScope())
+    }
+
     override fun demo(operator: String): HabitatRepository =
         DemoHabitatRepository(RoomHabitatCache(demoDb.dao(), "demo"), newScope(), operator = operator)
 
-    override fun remote(baseUrl: String, operator: String, pairingCode: String?): HabitatRepository = RemoteHabitatRepository(
+    override fun remote(baseUrl: String, operator: String, pairingCode: String?, deviceId: String): HabitatRepository = RemoteHabitatRepository(
         baseUrl = baseUrl,
         operator = operator,
+        deviceId = deviceId,
         pairingCode = pairingCode,
         service = network.service(baseUrl),
         telemetry = network,

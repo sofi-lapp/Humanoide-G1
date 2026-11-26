@@ -22,8 +22,7 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import ar.habitat.R
-import ar.habitat.ui.components.ButtonTone
-import ar.habitat.ui.components.HabitatButton
+import ar.habitat.ui.components.HabitatAlertDialog
 import ar.habitat.ui.theme.HabitatTheme
 
 /**
@@ -39,20 +38,13 @@ fun NotificationPermissionPrompt(promptDone: Boolean?, onDone: () -> Unit) {
     if (alreadyGranted) return
     // Concedido o negado, se registra igual: si lo negó, Alertas ofrece ir a los ajustes.
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { onDone() }
-    AlertDialog(
-        onDismissRequest = onDone,
-        containerColor = HabitatTheme.colors.surface,
-        title = { Text(stringResource(R.string.notif_prompt_title), style = MaterialTheme.typography.titleMedium) },
-        text = { Text(stringResource(R.string.notif_prompt_body), style = MaterialTheme.typography.bodyMedium) },
-        confirmButton = {
-            HabitatButton(
-                text = stringResource(R.string.notif_prompt_allow),
-                onClick = { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) },
-            )
-        },
-        dismissButton = {
-            HabitatButton(text = stringResource(R.string.notif_prompt_later), onClick = onDone, tone = ButtonTone.Secondary)
-        },
+    HabitatAlertDialog(
+        title = stringResource(R.string.notif_prompt_title),
+        text = stringResource(R.string.notif_prompt_body),
+        confirmText = stringResource(R.string.notif_prompt_allow),
+        onConfirm = { launcher.launch(Manifest.permission.POST_NOTIFICATIONS) },
+        dismissText = stringResource(R.string.notif_prompt_later),
+        onDismiss = onDone,
     )
 }
 

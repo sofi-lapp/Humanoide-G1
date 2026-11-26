@@ -1,5 +1,6 @@
 package ar.habitat.ui.components
 
+import ar.habitat.ui.state.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -45,14 +46,28 @@ fun TelemetryMetricsRow(uiState: HabitatUiState, modifier: Modifier = Modifier) 
     val obstacles = uiState.roomObstacles
     val obstaclesTone = if (obstacles.unfavorable) MetricTone.Warning else MetricTone.Normal
 
+    // Con fuente grande las tres tarjetas pasan a una columna de filas (antes scrolleaban de costado y quedaban cortadas).
+    val largeText = isLargeFont()
+    val battery = stringResource(R.string.percent_value, domain.battery)
+    if (largeText) {
+        Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+            MetricCard(Icons.Outlined.BatteryChargingFull, stringResource(R.string.metric_battery), battery, Modifier.fillMaxWidth(), batteryTone, inline = true)
+            MetricCard(
+                if (domain.link) Icons.Outlined.Wifi else Icons.Outlined.WifiOff,
+                stringResource(R.string.metric_link), stringResource(linkText), Modifier.fillMaxWidth(), linkTone, inline = true,
+            )
+            MetricCard(Icons.Outlined.WarningAmber, stringResource(R.string.metric_room_objects), obstacles.count.toString(), Modifier.fillMaxWidth(), obstaclesTone, inline = true)
+        }
+        return
+    }
     Row(
         modifier = modifier.fillMaxWidth().height(IntrinsicSize.Min),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
         MetricCard(
             icon = Icons.Outlined.BatteryChargingFull,
             label = stringResource(R.string.metric_battery),
-            value = stringResource(R.string.percent_value, domain.battery),
+            value = battery,
             tone = batteryTone,
             modifier = Modifier.weight(1f).fillMaxHeight(),
         )
@@ -94,7 +109,7 @@ fun TelemetryGrid(uiState: HabitatUiState, modifier: Modifier = Modifier) {
         stringResource(R.string.telemetry_stabilizations_value, it.stabilizationRequests)
     } ?: none
     val rows = listOf(
-        (stringResource(R.string.telemetry_robot_state) to domain.robot.label) to
+        (stringResource(R.string.telemetry_robot_state) to domain.robot.label.ui()) to
             (stringResource(R.string.telemetry_movement) to movement),
         (stringResource(R.string.telemetry_last_update) to lastUpdate) to
             (stringResource(R.string.telemetry_location) to location),
@@ -102,22 +117,29 @@ fun TelemetryGrid(uiState: HabitatUiState, modifier: Modifier = Modifier) {
             (stringResource(R.string.telemetry_stabilizations) to stabilizations),
     )
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         color = HabitatTheme.colors.surfaceContainerLowest,
         border = BorderStroke(1.dp, HabitatTheme.colors.cardBorder),
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(Spacing.lg),
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
+            val largeText = isLargeFont()
             rows.forEach { (left, right) ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    TelemetryCell(left.first, left.second, Modifier.weight(1f))
-                    TelemetryCell(right.first, right.second, Modifier.weight(1f))
+                if (largeText) {
+                    // Una celda por fila: en media columna los rótulos largos se partían en medio de la palabra.
+                    TelemetryCell(left.first, left.second, Modifier.fillMaxWidth())
+                    TelemetryCell(right.first, right.second, Modifier.fillMaxWidth())
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(Spacing.md),
+                    ) {
+                        TelemetryCell(left.first, left.second, Modifier.weight(1f))
+                        TelemetryCell(right.first, right.second, Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -129,12 +151,11 @@ fun TelemetryGrid(uiState: HabitatUiState, modifier: Modifier = Modifier) {
 private fun TelemetryCell(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier = modifier) {
         Text(
-            text = label.uppercase(),
+            text = label,
             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-            letterSpacing = 0.6.sp,
             color = HabitatTheme.colors.textMuted,
         )
-        Spacer(modifier = Modifier.height(2.dp))
+        Spacer(modifier = Modifier.height(Spacing.xs))
         Text(
             text = value,
             style = MaterialTheme.typography.titleSmall,

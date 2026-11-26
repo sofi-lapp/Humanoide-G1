@@ -1,5 +1,6 @@
 package ar.habitat.ui.screens
 
+import ar.habitat.ui.state.ui
 import android.content.res.Configuration
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -9,6 +10,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -37,6 +39,9 @@ import ar.habitat.ui.components.StatusPill
 import ar.habitat.ui.components.TopBar
 import ar.habitat.ui.state.HabitatFormatters
 import ar.habitat.ui.state.orderAlertsForDisplay
+import ar.habitat.ui.components.SectionHeader
+import ar.habitat.ui.components.SheetDragHandle
+import ar.habitat.ui.components.SheetHeader
 import ar.habitat.ui.theme.*
 
 @Composable
@@ -62,7 +67,8 @@ fun AlertsScreen(
             action = {
                 StatusPill(
                     text = if (activeCausesCount > 0) {
-                        stringResource(R.string.alerts_active_count, activeCausesCount)
+                        if (activeCausesCount == 1) stringResource(R.string.alerts_one_active)
+                        else stringResource(R.string.alerts_active_count, activeCausesCount)
                     } else {
                         stringResource(R.string.alerts_no_causes)
                     },
@@ -73,26 +79,26 @@ fun AlertsScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = ScreenContentPadding,
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             if (activeCausesCount > 0) {
                 item(key = "attention_banner") {
                     Surface(
-                        shape = RoundedCornerShape(24.dp),
+                        shape = MaterialTheme.shapes.large,
                         color = HabitatTheme.colors.errorSoft,
                         border = BorderStroke(1.dp, HabitatTheme.colors.errorSoftBorder),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
-                            modifier = Modifier.padding(16.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.padding(Spacing.lg),
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                             verticalAlignment = Alignment.Top,
                         ) {
                             Box(
                                 modifier = Modifier
                                     .size(44.dp)
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(MaterialTheme.shapes.medium)
                                     .background(HabitatTheme.colors.errorBadge),
                                 contentAlignment = Alignment.Center,
                             ) {
@@ -100,7 +106,7 @@ fun AlertsScreen(
                                     imageVector = Icons.Outlined.GppMaybe,
                                     contentDescription = stringResource(R.string.alerts_attention_title),
                                     tint = HabitatTheme.colors.onErrorBadge,
-                                    modifier = Modifier.size(21.dp),
+                                    modifier = Modifier.size(IconSize.row),
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
@@ -109,7 +115,7 @@ fun AlertsScreen(
                                     style = MaterialTheme.typography.titleSmall,
                                     color = HabitatTheme.colors.onErrorSoft,
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(Spacing.xs))
                                 Text(
                                     text = stringResource(R.string.alerts_attention_body),
                                     style = MaterialTheme.typography.bodySmall,
@@ -126,32 +132,18 @@ fun AlertsScreen(
             }
 
             item(key = "alerts_header") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = if (activeCausesCount > 0) 12.dp else 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    Column {
+                SectionHeader(
+                    title = stringResource(R.string.alerts_history_title),
+                    subtitle = stringResource(R.string.alerts_history_sub),
+                    trailing = {
                         Text(
-                            text = stringResource(R.string.alerts_history_title),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = HabitatTheme.colors.onSurface,
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(R.string.alerts_history_sub),
-                            style = MaterialTheme.typography.bodySmall,
+                            text = stringResource(R.string.alerts_events_count, alerts.size),
+                            modifier = Modifier.widthIn(max = 96.dp),
+                            style = MaterialTheme.typography.labelSmall,
                             color = HabitatTheme.colors.textMuted,
                         )
-                    }
-                    Text(
-                        text = stringResource(R.string.alerts_events_count, alerts.size),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = HabitatTheme.colors.iconMuted,
-                    )
-                }
+                    },
+                )
             }
 
             if (ordered.isEmpty()) {
@@ -159,16 +151,16 @@ fun AlertsScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 56.dp),
+                            .padding(vertical = Spacing.xxxl),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.CheckCircle,
                             contentDescription = null,
                             tint = HabitatTheme.colors.accent,
-                            modifier = Modifier.size(34.dp),
+                            modifier = Modifier.size(IconSize.hero),
                         )
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(Spacing.md))
                         Text(
                             text = stringResource(R.string.alerts_empty),
                             style = MaterialTheme.typography.titleSmall,
@@ -189,39 +181,39 @@ fun AlertsScreen(
 @Composable
 private fun NotificationsBlockedCard(onOpenSettings: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         color = HabitatTheme.colors.surfaceContainerLowest,
         border = BorderStroke(1.dp, HabitatTheme.colors.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.NotificationsOff,
-                contentDescription = null,
-                tint = HabitatTheme.colors.iconMuted,
-                modifier = Modifier.size(22.dp),
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.notif_denied_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = HabitatTheme.colors.onSurface,
+        // Ícono + texto arriba y la acción debajo, alineada al final: el botón no le quita ancho al mensaje.
+        Column(modifier = Modifier.padding(Spacing.lg), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md), verticalAlignment = Alignment.Top) {
+                Icon(
+                    imageVector = Icons.Outlined.NotificationsOff,
+                    contentDescription = null,
+                    tint = HabitatTheme.colors.iconMuted,
+                    modifier = Modifier.size(IconSize.row),
                 )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = stringResource(R.string.notif_denied_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = HabitatTheme.colors.textMuted,
-                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.notif_denied_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = HabitatTheme.colors.onSurface,
+                    )
+                    Spacer(modifier = Modifier.height(Spacing.xs))
+                    Text(
+                        text = stringResource(R.string.notif_denied_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = HabitatTheme.colors.textMuted,
+                    )
+                }
             }
             HabitatButton(
                 text = stringResource(R.string.notif_denied_action),
                 onClick = onOpenSettings,
                 tone = ButtonTone.Secondary,
+                modifier = Modifier.align(Alignment.End),
             )
         }
     }
@@ -232,21 +224,21 @@ private fun AlertCard(alert: AlertItem, onClick: () -> Unit) {
     val isCritical = alert.severity == AlertSeverity.Critical
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         color = HabitatTheme.colors.surfaceContainerLowest,
         border = BorderStroke(1.dp, HabitatTheme.colors.outlineVariant),
         shadowElevation = 1.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
-            modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.padding(Spacing.lg),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
             verticalAlignment = Alignment.Top,
         ) {
             Box(
                 modifier = Modifier
                     .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(MaterialTheme.shapes.small)
                     .background(if (isCritical) HabitatTheme.colors.errorIconContainer else HabitatTheme.colors.warningCard),
                 contentAlignment = Alignment.Center,
             ) {
@@ -254,7 +246,7 @@ private fun AlertCard(alert: AlertItem, onClick: () -> Unit) {
                     imageVector = if (isCritical) Icons.Outlined.GppMaybe else Icons.Outlined.WarningAmber,
                     contentDescription = alert.severity.label,
                     tint = if (isCritical) HabitatTheme.colors.errorIcon else HabitatTheme.colors.warningAccent,
-                    modifier = Modifier.size(19.dp),
+                    modifier = Modifier.size(IconSize.action),
                 )
             }
             Column(modifier = Modifier.weight(1f)) {
@@ -264,7 +256,7 @@ private fun AlertCard(alert: AlertItem, onClick: () -> Unit) {
                     verticalAlignment = Alignment.Top,
                 ) {
                     Text(
-                        text = alert.text,
+                        text = alert.text.ui(),
                         style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
                         color = HabitatTheme.colors.onSurface,
                         modifier = Modifier.weight(1f),
@@ -274,28 +266,28 @@ private fun AlertCard(alert: AlertItem, onClick: () -> Unit) {
                         imageVector = Icons.Outlined.ChevronRight,
                         contentDescription = stringResource(R.string.cd_alert_detail),
                         tint = HabitatTheme.colors.outline,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(IconSize.inline),
                     )
                 }
-                Spacer(modifier = Modifier.height(4.dp))
+                Spacer(modifier = Modifier.height(Spacing.xs))
                 Text(
                     text = HabitatFormatters.formatDateTime(alert.occurredAtMs),
                     style = MaterialTheme.typography.bodySmall,
                     color = HabitatTheme.colors.textMuted,
                 )
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Spacing.md))
                 HorizontalDivider(color = HabitatTheme.colors.divider)
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(Spacing.md))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = stringResource(if (alert.active) R.string.alerts_cause_active else R.string.alerts_resolved).uppercase(),
+                        text = stringResource(if (alert.active) R.string.alerts_cause_active else R.string.alerts_resolved),
                         style = MaterialTheme.typography.labelSmall,
-                        letterSpacing = 0.88.sp,
                         color = HabitatTheme.colors.textMuted,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
                     )
                     Text(
                         text = stringResource(if (alert.acknowledged) R.string.alerts_acknowledged else R.string.alerts_pending),
@@ -319,17 +311,9 @@ fun AlertDetailSheet(
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)),
         containerColor = HabitatTheme.colors.surface,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 14.dp, bottom = 10.dp)
-                    .size(width = 44.dp, height = 6.dp)
-                    .clip(CircleShape)
-                    .background(HabitatTheme.colors.dragHandle),
-            )
-        },
+        dragHandle = { SheetDragHandle() },
     ) {
         AlertDetailBody(
             alert = alert,
@@ -353,96 +337,55 @@ private fun AlertDetailBody(
             .fillMaxWidth()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
+            .padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.xxl),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.alerts_detail_eyebrow).uppercase(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = HabitatTheme.colors.textSubtle,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = alert.text,
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = HabitatTheme.colors.onSurface,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = HabitatFormatters.formatDateTime(alert.occurredAtMs),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = HabitatTheme.colors.textHelp,
-                )
-            }
-            Spacer(modifier = Modifier.width(12.dp))
-            // Área táctil de 48dp con el círculo visible de 36dp
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(CircleShape)
-                    .clickable(role = Role.Button, onClick = onClose),
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(HabitatTheme.colors.iconContainerMuted),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Close,
-                        contentDescription = stringResource(R.string.cd_close),
-                        tint = HabitatTheme.colors.iconSecondary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        }
+        SheetHeader(
+            title = alert.text.ui(),
+            caption = HabitatFormatters.formatDateTime(alert.occurredAtMs),
+            eyebrow = stringResource(R.string.alerts_detail_eyebrow),
+            onClose = onClose,
+        )
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(Spacing.xl))
         Surface(
-            shape = RoundedCornerShape(22.dp),
+            shape = MaterialTheme.shapes.large,
             color = if (isCritical) HabitatTheme.colors.errorIconContainer else HabitatTheme.colors.warningCard,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
-                modifier = Modifier.padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 StatusPill(
-                    text = alert.severity.label,
+                    text = alert.severity.label.ui(),
                     tone = if (isCritical) PillTone.Error else PillTone.Warning,
                 )
                 Text(
                     text = stringResource(if (alert.active) R.string.alerts_cause_active else R.string.alerts_cause_resolved),
                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
                     color = if (isCritical) HabitatTheme.colors.onErrorContainer else HabitatTheme.colors.onWarningContainer,
+                    textAlign = TextAlign.End,
+                    modifier = Modifier.weight(1f),
                 )
             }
         }
 
-        Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(Spacing.lg))
         Surface(
-            shape = RoundedCornerShape(16.dp),
+            shape = MaterialTheme.shapes.medium,
             color = HabitatTheme.colors.surfaceContainerLowest,
             border = BorderStroke(1.dp, HabitatTheme.colors.outlineVariant),
             shadowElevation = 1.dp,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
+            Column(modifier = Modifier.padding(Spacing.lg)) {
                 Text(
                     text = stringResource(R.string.alerts_event_status),
                     style = MaterialTheme.typography.titleSmall,
                     color = HabitatTheme.colors.onSurface,
                 )
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Spacing.sm))
                 val ackText = if (alert.acknowledged) {
                     val whenStr = alert.acknowledgedAtMs?.let { HabitatFormatters.formatDateTime(it) }.orEmpty()
                     stringResource(R.string.alerts_ack_done, whenStr)
@@ -457,7 +400,7 @@ private fun AlertDetailBody(
             }
         }
 
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(Spacing.xl))
         HabitatButton(
             text = stringResource(R.string.alerts_ack_cta),
             onClick = onAcknowledge,
@@ -466,7 +409,7 @@ private fun AlertDetailBody(
             modifier = Modifier.fillMaxWidth(),
         )
         if (disabledReason.isNotBlank()) {
-            Spacer(modifier = Modifier.height(8.dp))
+            Spacer(modifier = Modifier.height(Spacing.sm))
             Text(
                 text = disabledReason,
                 style = MaterialTheme.typography.bodySmall,

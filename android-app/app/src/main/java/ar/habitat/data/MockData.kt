@@ -31,7 +31,7 @@ object MockData {
         Command.C04 to "El robot se detiene donde está y la inspección termina cancelada. Se conserva lo evaluado; los ambientes restantes quedan sin evaluar.",
         Command.C05 to "El robot deja de inspeccionar y vuelve al punto seguro (P). La inspección termina incompleta y conserva lo evaluado.",
         Command.C06 to "Detiene el movimiento y aborta la inspección. Usala ante un riesgo. Es un comando de software: no reemplaza una parada de emergencia física.",
-        Command.C07 to "La comprobación presencial es simulada. Reconocer no resuelve la causa ni rehabilita el movimiento.",
+        Command.C07 to "Reconocer no resuelve la causa ni rehabilita el movimiento.",
     )
 
     fun createDemoState(nowMs: Long = System.currentTimeMillis()): DomainState {

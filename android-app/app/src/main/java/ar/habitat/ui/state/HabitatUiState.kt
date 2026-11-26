@@ -13,11 +13,10 @@ import ar.habitat.data.MockData
 import ar.habitat.data.remote.DiscoveredRobot
 import ar.habitat.data.remote.HabitatNetwork
 import ar.habitat.data.remote.RobotDiscovery
-import ar.habitat.data.repository.AlertNotifier
 import ar.habitat.data.repository.DataSource
-import ar.habitat.data.repository.HabitatRepository
+import ar.habitat.data.repository.InspectionConnection
+import ar.habitat.data.repository.OpenOutcome
 import ar.habitat.data.repository.RepoSnapshot
-import ar.habitat.data.repository.RepositoryFactory
 import ar.habitat.data.repository.SettingsStore
 import ar.habitat.domain.DomainAction
 import ar.habitat.domain.HabitatDomain
@@ -32,11 +31,17 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+
+/** Destino del botón principal de Conectar; tocar un robot descubierto sigue siendo una elección explícita. */
+internal fun connectionEndpoint(manualUrl: String, manualEdited: Boolean, discoveredUrl: String?): String =
+    if (manualEdited) manualUrl else discoveredUrl ?: manualUrl
+
+/** Pantalla de conexión en dos pasos: primero quién opera, después qué robot. */
+enum class ConnectStep { Operator, Robot }
 
 enum class PropertySheetMode {
     Closed,
@@ -55,16 +60,22 @@ data class HabitatUiState(
     val pendingDialog: PendingDialog? = null,
     val dialogPresenceChecked: Boolean = false,
     val recoveryPresenceChecked: Boolean = false,
+    /** Casilla «estoy en el lugar y el paso quedó libre» de «Ya despejé el paso». */
+    val clearPathPresenceChecked: Boolean = false,
+    /** Se pidió desconectarse y falta que el operador lo confirme. */
+    val disconnectConfirmPending: Boolean = false,
     val selectedAlertId: String? = null,
     val popupAlert: AlertItem? = null,
     val reportMissionId: String? = null,
     val missionViewId: String = "",
     val showSimulator: Boolean = false,
     val checkItems: List<Boolean> = List(MockData.prechecks.size) { false },
+    val propertyChecksResetPending: Boolean = false,
     /** URL del backend; vacía en modo demo (dominio local simulado en el teléfono). */
     val remoteUrl: String = "",
     val connecting: Boolean = false,
     val connectError: String = "",
+    val connectStep: ConnectStep = ConnectStep.Operator,
     /** Live: estado en vivo. Cache: lo guardado en el teléfono, sin conexión (solo lectura). */
     val dataSource: DataSource = DataSource.Live,
     /** Orden o acción que no llegó; se muestra hasta que el operador la descarta. */
@@ -89,7 +100,7 @@ data class HabitatUiState(
 
     /** Ambientes que se pueden elegir: los del plano cargado si el backend los publica; si no, la lista genérica. */
     val roomOptions: List<String>
-        get() = domain.availableRooms ?: MockData.roomOptions
+        get() = domain.availableRooms ?: HabitatDomain.supportedRooms
 
     val selectedProperty: Property?
         get() = domain.properties.find { it.id == selectedPropertyId } ?: domain.properties.firstOrNull()
@@ -111,6 +122,27 @@ data class HabitatUiState(
 
     val locked: Boolean
         get() = activeMission != null || domain.orders.any { it.status == OrderStatus.Pending }
+
+    /**
+     * Con el enlace VIVO, desconectarse dejaría la inspección sin supervisión: solo sin inspección activa.
+     * Con el enlace perdido (sin conexión) ya no hay nada que supervisar desde acá, así que se puede salir: el
+     * watchdog del backend detiene al robot al faltar el operador.
+     */
+    val canDisconnect: Boolean
+        get() = activeMission == null || needsReconnect
+
+    /** La detención se ofrece mientras algo puede moverse; con el robot caído o tras abortar no hay nada que frenar. */
+    val showStopBar: Boolean
+        get() = domain.robot != RobotState.Fallen && (activeMission != null || domain.movement)
+
+    val showClearPath: Boolean
+        get() = HabitatDomain.clearPathReason(domain, presence = true).isEmpty()
+
+    val canClearPath: Boolean
+        get() = showClearPath && domain.link && freshness == TelemetryFreshness.Recent && dataSource != DataSource.Cache
+
+    val needsReconnect: Boolean
+        get() = isRemote && (dataSource == DataSource.Cache || freshness == TelemetryFreshness.Disconnected)
 
     val freshness: TelemetryFreshness
         get() = HabitatDomain.freshness(domain, nowMs)
@@ -134,9 +166,22 @@ data class HabitatUiState(
             }
         }
 
+    /** Versión corta de [latencyLabel] para espacios chicos (tarjeta de la pantalla Propiedades). */
+    val compactLinkLabel: String
+        get() {
+            val seconds = telemetryAgeMs / 1_000L
+            return when {
+                dataSource == DataSource.Cache -> "Sin conexión"
+                !domain.link || freshness == TelemetryFreshness.Disconnected -> "Sin señal"
+                freshness == TelemetryFreshness.Stale -> "Hace $seconds s"
+                isRemote -> if (seconds < 3L) "En vivo" else "Hace $seconds s"
+                else -> "Modo demo"
+            }
+        }
+
     /** Todo lo que la interfaz muestra y depende del reloj. Si no cambia, avanzar el reloj no publica un estado nuevo. */
     internal val clockView: List<Any>
-        get() = listOf(freshness, latencyLabel, nextAction, telemetryAgeMs / 1_000L)
+        get() = listOf(freshness, latencyLabel, compactLinkLabel, nextAction, telemetryAgeMs / 1_000L)
 
     val activeRoom: RoomResult?
         get() = activeMission?.let { m -> m.rooms[m.property.route.getOrNull(m.index)] }
@@ -156,6 +201,13 @@ data class HabitatUiState(
     val shownIndex: Int
         get() {
             val latest = latestMission ?: return 0
+            // Abortada (caída, detención) en un ambiente del recorrido: ahí se quedó, no en el siguiente pendiente.
+            val abortedAt = if (
+                activeMission == null &&
+                latest.status == MissionStatus.Aborted &&
+                latest.id == domain.missions.lastOrNull()?.id
+            ) latest.property.route.indexOf(domain.location).takeIf { it >= 0 } else null
+            if (abortedAt != null) return abortedAt
             return if (
                 activeMission == null &&
                 latest.id == domain.missions.lastOrNull()?.id &&
@@ -196,6 +248,48 @@ data class HabitatUiState(
         }
 }
 
+/** Solo tipos y códigos conocidos: nunca muestra mensajes, URLs ni cuerpos arbitrarios del servidor. */
+internal fun presentationFailure(error: Throwable): String {
+    val causes = generateSequence(error) { it.cause }.take(8).toList()
+    val http = causes.filterIsInstance<retrofit2.HttpException>().firstOrNull()
+    return when {
+        http != null -> when (http.code()) {
+            401 -> "La sesión venció o no está autorizada. Reconectá y revisá el código de emparejamiento."
+            403 -> "El servidor no permite esta acción. Revisá los permisos y el código de emparejamiento."
+            409 -> "El estado o la sesión cambió. Revisá quién opera el robot y actualizá los datos antes de intentar otra vez."
+            400, 422 -> "El servidor no aceptó los datos. Revisá los campos y las condiciones de la acción."
+            404 -> "No se encontró el recurso. Revisá la dirección del servidor y actualizá los datos."
+            in 500..599 -> "El servidor no pudo completar la solicitud. Revisá su estado antes de volver a intentar."
+            else -> "El servidor rechazó la solicitud. Revisá el estado antes de volver a intentar."
+        }
+        causes.any { it is com.squareup.moshi.JsonDataException || it is com.squareup.moshi.JsonEncodingException } ->
+            "La respuesta del servidor no es válida. Revisá que el backend sea compatible."
+        causes.any { it is java.net.SocketTimeoutException } ->
+            "Se agotó el tiempo de espera. Revisá la conexión y el estado del robot antes de volver a intentar."
+        causes.any { it is java.io.IOException } ->
+            "No hay conexión con el servidor. Revisá la red y que el backend esté encendido."
+        causes.any { it is IllegalArgumentException } ->
+            "Los datos no son válidos. Revisá la dirección y los campos ingresados."
+        else -> "No se pudo completar la solicitud. Revisá el estado antes de volver a intentar."
+    }
+}
+
+enum class PropertyHero { Ready, Active, Offline, Fallen, Unavailable }
+
+internal fun propertyHero(robot: RobotState, freshness: TelemetryFreshness, locked: Boolean): PropertyHero = when {
+    robot == RobotState.Fallen -> PropertyHero.Fallen
+    freshness != TelemetryFreshness.Recent -> PropertyHero.Offline
+    locked -> PropertyHero.Active
+    robot != RobotState.Ready -> PropertyHero.Unavailable
+    else -> PropertyHero.Ready
+}
+
+/**
+ * Texto de dominio/etiqueta para mostrar: nada visible empieza en minúscula. Solo cambia la presentación;
+ * los identificadores y los textos del dominio (paridad con el backend) quedan intactos.
+ */
+fun String.ui(): String = replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+
 object HabitatFormatters {
     private val esAr = Locale("es", "AR")
     private val dateTimeFormat = SimpleDateFormat("dd/MM/yyyy, HH:mm:ss", esAr)
@@ -212,39 +306,29 @@ object HabitatFormatters {
 
 class HabitatViewModel(
     private val saved: SavedStateHandle,
-    private val repositories: RepositoryFactory,
+    /** La conexión vive en el proceso: este ViewModel solo la observa y le da órdenes, nunca la cierra. */
+    private val connection: InspectionConnection,
     private val settings: SettingsStore,
     private val discovery: RobotDiscovery,
-    private val notifier: AlertNotifier,
     /** Cada cuánto avanza el reloj de la interfaz; 0 lo apaga (los tests manejan el tiempo a mano). */
     private val uiClockMs: Long = 500L,
     private val clock: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
 
-    // Lo mínimo para reconstruir la sesión si Android mata el proceso: modo, pantalla y selección.
-    private val _uiState = MutableStateFlow(
-        HabitatUiState(
-            nowMs = clock(),
-            screen = saved[KEY_SCREEN] ?: Screen.Properties,
-            selectedPropertyId = saved[KEY_PROPERTY] ?: "",
-            missionViewId = saved[KEY_MISSION_VIEW] ?: "",
-        ),
-    )
+    // Estado de UI que sobrevive a recrear la Activity o al proceso muerto con la app viva: pantalla y selección.
+    // La conexión no se restaura sola tras morir el proceso: arranca desconectada y no reanuda movimiento.
+    private val _uiState = MutableStateFlow(initialState())
     val uiState: StateFlow<HabitatUiState> = _uiState.asStateFlow()
 
-    private var repository: HabitatRepository? = null
-    private var snapshotsJob: Job? = null
     private var discoveryJob: Job? = null
+    private var draftPropertyId: String? = null
 
     /** Diferencia entre el reloj del servidor y el del teléfono: la antigüedad del dato se mide con el del servidor. */
     private var clockOffsetMs: Long = 0L
 
-    /**
-     * Alertas ya vistas (por id): cada crítica se notifica una sola vez aunque lleguen estados repetidos o se
-     * reconecte. El primer estado de cada conexión solo siembra el conjunto: lo histórico no se notifica.
-     */
-    private val seenAlertIds = mutableSetOf<String>()
-    private var alertsSeeded = false
+    /** Último aviso de monitoreo ya mostrado: así un ViewModel nuevo no repite fallos viejos. */
+    private var seenMonitoringFailures = connection.state.value.monitoringFailures
+    private var lastSnapshot: RepoSnapshot? = null
 
     init {
         if (uiClockMs > 0) viewModelScope.launch {
@@ -265,12 +349,45 @@ class HabitatViewModel(
         viewModelScope.launch {
             settings.notificationsPromptDone.collect { done -> _uiState.update { it.copy(notificationsPromptDone = done) } }
         }
-        when (val mode = saved.get<String>(KEY_MODE).orEmpty()) {
-            "" -> startDiscovery()
-            MODE_DEMO -> open(null, restoring = true)
-            else -> open(mode, restoring = true)
+        viewModelScope.launch { connection.state.collect(::onConnectionState) }
+        // Con la conexión ya abierta (Activity o ViewModel recreados) no se busca ni se reabre nada.
+        if (!connection.state.value.connected) startDiscovery()
+    }
+
+    private fun initialState(): HabitatUiState {
+        val live = connection.state.value
+        val base = HabitatUiState(
+            nowMs = clock() + live.clockOffsetMs,
+            screen = saved[KEY_SCREEN] ?: Screen.Properties,
+            selectedPropertyId = saved[KEY_PROPERTY] ?: "",
+            propertyChecksResetPending = saved[KEY_CHECKS_RESET] ?: false,
+            connectStep = saved[KEY_CONNECT_STEP] ?: ConnectStep.Operator,
+            missionViewId = saved[KEY_MISSION_VIEW] ?: "",
+            connected = live.connected,
+            remoteUrl = live.remoteUrl,
+        )
+        val snapshot = live.snapshot ?: return base
+        // Se parte del estado actual de la conexión para que no parezca que llegaron alertas nuevas.
+        return base.copy(
+            domain = snapshot.state, dataSource = snapshot.source, testActionsEnabled = snapshot.testActions,
+            operatorName = snapshot.operator.orEmpty(),
+        )
+    }
+
+    private fun onConnectionState(live: InspectionConnection.State) {
+        live.snapshot?.takeIf { it !== lastSnapshot }?.let { snapshot ->
+            lastSnapshot = snapshot
+            applySnapshot(snapshot, live.clockOffsetMs)
+        }
+        if (live.monitoringFailures != seenMonitoringFailures) {
+            seenMonitoringFailures = live.monitoringFailures
+            _uiState.update { state -> state.copy(actionError =
+                "No se pudo mantener el monitoreo en segundo plano. Mantené la app visible y detené la inspección de forma segura.") }
         }
     }
+
+    /** Repite la búsqueda desde la pantalla de conexión («Buscar de nuevo»). */
+    fun searchAgain() = startDiscovery()
 
     /** Busca robots en la red mientras se está en la pantalla de conexión; al conectar se deja de buscar. */
     private fun startDiscovery() {
@@ -287,61 +404,62 @@ class HabitatViewModel(
         }
     }
 
-    override fun onCleared() {
-        repository?.close()
-        super.onCleared()
-    }
-
     private fun withDomain(current: HabitatUiState, nextDomain: DomainState, now: Long): HabitatUiState {
         val prevAlertCount = current.domain.alerts.size
         val newAlert = if (nextDomain.alerts.size > prevAlertCount) nextDomain.alerts.lastOrNull() else null
-        // Las casillas son locales pero la verdad es `checks` del dominio: si el backend ya las tiene completas
-        // (reconexión, proceso nuevo), se ven tildadas; si las reinició, se destildan. Antes podían verse vacías
-        // con «Iniciar inspección» habilitado.
+        val selectedId = HabitatDomain.activeMission(nextDomain)?.property?.id
+            ?: nextDomain.properties.find { it.id == current.selectedPropertyId }?.id
+            ?: nextDomain.properties.firstOrNull()?.id
+        val bound = nextDomain.checksPropertyId == selectedId && selectedId != null
+        val resetPending = current.propertyChecksResetPending && !(bound && !nextDomain.checks)
         val nextChecks = when {
+            resetPending || !bound || HabitatDomain.activeMission(nextDomain) != null -> List(MockData.prechecks.size) { false }
             nextDomain.checks -> List(MockData.prechecks.size) { true }
-            current.domain.checks -> List(MockData.prechecks.size) { false }
+            current.domain.checks && current.checkItems.all { it } -> List(MockData.prechecks.size) { false }
             else -> current.checkItems
         }
         return current.copy(
             domain = nextDomain,
+            selectedPropertyId = selectedId.orEmpty(),
             nowMs = now,
             popupAlert = newAlert ?: current.popupAlert,
             checkItems = nextChecks,
+            propertyChecksResetPending = resetPending,
+            // No heredar la comprobación al terminar la inspección o desaparecer el bloqueo/la demora.
+            clearPathPresenceChecked = current.clearPathPresenceChecked &&
+                current.activeMission?.id == HabitatDomain.activeMission(nextDomain)?.id &&
+                HabitatDomain.clearPathReason(nextDomain, presence = true).isEmpty(),
         )
     }
 
-    private fun notifyNewCriticals(alerts: List<AlertItem>) {
-        val fresh = alerts.filter { seenAlertIds.add(it.id) }
-        if (!alertsSeeded) {
-            alertsSeeded = true
-            return
-        }
-        fresh.filter { it.severity == AlertSeverity.Critical && it.active && !it.acknowledged }
-            .forEach(notifier::notifyCritical)
-    }
-
-    private fun applySnapshot(snapshot: RepoSnapshot) {
-        // Solo el estado en vivo avisa: lo guardado en el teléfono es historia.
-        if (snapshot.source == DataSource.Live) notifyNewCriticals(snapshot.state.alerts) else alertsSeeded = false
-        clockOffsetMs = if (snapshot.source == DataSource.Live) snapshot.serverNowMs - clock() else 0L
+    private fun applySnapshot(snapshot: RepoSnapshot, offsetMs: Long) {
+        clockOffsetMs = offsetMs
         _uiState.update { current ->
             // Si el servidor reinició o cambió de historial, la lista de alertas puede achicarse: no hay popup.
             withDomain(current, snapshot.state, clock() + clockOffsetMs)
                 .copy(
                     dataSource = snapshot.source,
+                    checkItems = if (snapshot.source == DataSource.Cache) List(MockData.prechecks.size) { false }
+                        else withDomain(current, snapshot.state, clock() + clockOffsetMs).checkItems,
                     testActionsEnabled = snapshot.testActions,
                     // Quién opera según el backend (la sesión es la fuente de verdad); si no informa, el nombre local.
                     operatorName = snapshot.operator ?: current.operatorName,
                 )
         }
+        val current = _uiState.value
+        saved[KEY_CHECKS_RESET] = current.propertyChecksResetPending
+        if (snapshot.source == DataSource.Live && !current.locked &&
+            (current.propertyChecksResetPending ||
+                (current.domain.checks && current.domain.checksPropertyId != current.selectedProperty?.id))) {
+            dispatchDomain(DomainAction.SetChecks(false, current.selectedProperty?.id))
+        }
     }
 
     /** Toda intención pasa por el repositorio. Si no llega, el operador se entera: no se descarta en silencio. */
     fun dispatchDomain(action: DomainAction) {
-        val repo = repository ?: return
+        if (!connection.state.value.connected) return
         viewModelScope.launch {
-            repo.dispatch(action).onFailure { error -> _uiState.update { it.copy(actionError = describeFailure(action, error)) } }
+            connection.dispatch(action).onFailure { error -> _uiState.update { it.copy(actionError = describeFailure(action, error)) } }
         }
     }
 
@@ -360,6 +478,7 @@ class HabitatViewModel(
             val name = (operatorName ?: settings.operatorName.first()).trim()
             val code = (pairingCode ?: settings.pairingCode.first()).trim()
             if (name.isBlank()) {
+                setConnectStep(ConnectStep.Operator)
                 _uiState.update { it.copy(connectError = "Escribí tu nombre para operar el robot.") }
                 return@launch
             }
@@ -370,64 +489,94 @@ class HabitatViewModel(
         }
     }
 
+    /** Paso 1 → 2: solo con un nombre escrito (el botón «Continuar» está deshabilitado en blanco). */
+    fun continueToRobotStep(operatorName: String) {
+        if (operatorName.isBlank()) return
+        setConnectStep(ConnectStep.Robot)
+    }
+
+    /** «Cambiar» (o atrás del sistema) en el paso del robot. */
+    fun backToOperatorStep() = setConnectStep(ConnectStep.Operator)
+
+    private fun setConnectStep(step: ConnectStep) {
+        saved[KEY_CONNECT_STEP] = step
+        _uiState.update { it.copy(connectStep = step) }
+    }
+
     private fun open(serverUrl: String?, restoring: Boolean) {
         val wantsRemote = !serverUrl.isNullOrBlank()
         val url = serverUrl?.let(HabitatNetwork::validUrl)
         if (wantsRemote && url == null) {
-            saved[KEY_MODE] = ""
             _uiState.update {
                 it.copy(
                     connecting = false,
                     connected = false,
-                    connectError = "La dirección «${serverUrl.orEmpty().trim()}» no es válida. Ejemplo: http://10.0.2.2:8000",
+                    connectError = "La dirección no es válida. Usá http:// o https:// y la dirección del servidor, por ejemplo http://10.0.2.2:8000.",
                 )
             }
             return
         }
         _uiState.update { it.copy(connecting = true, connectError = "") }
         viewModelScope.launch {
-            // Al restaurar el proceso, el nombre todavía no llegó de DataStore: se espera el guardado.
             val name = _uiState.value.operatorName.ifBlank { settings.operatorName.first() }
             val code = _uiState.value.pairingCode.ifBlank { settings.pairingCode.first() }
             if (restoring) _uiState.update { it.copy(operatorName = name, pairingCode = code) }
-            val repo = if (url == null) repositories.demo(name) else repositories.remote(url, name, code.ifBlank { null })
-            val started = repo.start()
-            started.exceptionOrNull()?.let { error ->
-                repo.close()
-                saved[KEY_MODE] = ""
-                _uiState.update {
-                    it.copy(connecting = false, connected = false, connectError = "No se pudo conectar con $url. ${error.message.orEmpty()}".trim())
+            when (val outcome = connection.open(url, name, code.ifBlank { null })) {
+                is OpenOutcome.CreateFailed -> _uiState.update {
+                    it.copy(connecting = false, connected = false, connectError = presentationFailure(outcome.error))
                 }
-                return@launch
+                is OpenOutcome.StartFailed -> _uiState.update {
+                    it.copy(connecting = false, connected = false, connectError = "No se pudo conectar. ${presentationFailure(outcome.error)}")
+                }
+                OpenOutcome.Opened -> {
+                    discoveryJob?.cancel()
+                    _uiState.update { state ->
+                        state.copy(
+                            connecting = false,
+                            connected = true,
+                            remoteUrl = url.orEmpty(),
+                            screen = if (restoring) state.screen else Screen.Properties,
+                            selectedPropertyId = state.selectedPropertyId.ifBlank {
+                                connection.state.value.snapshot?.state?.properties?.firstOrNull()?.id.orEmpty()
+                            },
+                        )
+                    }
+                    persistNavigation()
+                }
             }
-            repository?.close()
-            repository = repo
-            discoveryJob?.cancel()
-            saved[KEY_MODE] = url ?: MODE_DEMO
-            if (url != null) settings.saveServerUrl(url)
-            snapshotsJob?.cancel()
-            alertsSeeded = false // conexión nueva: su primer estado siembra, no notifica
-            snapshotsJob = launch { repo.snapshots.filterNotNull().collect(::applySnapshot) }
-            _uiState.update { state ->
-                state.copy(
-                    connecting = false,
-                    connected = true,
-                    remoteUrl = url.orEmpty(),
-                    screen = if (restoring) state.screen else Screen.Properties,
-                    selectedPropertyId = state.selectedPropertyId.ifBlank {
-                        repo.snapshots.value?.state?.properties?.firstOrNull()?.id.orEmpty()
-                    },
-                )
-            }
-            persistNavigation()
         }
     }
 
+    /** «Desconectar y buscar otro robot»: no se ofrece con una inspección activa y enlace vivo; siempre se confirma. */
+    fun requestDisconnect() {
+        if (!_uiState.value.canDisconnect) return
+        _uiState.update { it.copy(disconnectConfirmPending = true) }
+    }
+
+    fun dismissDisconnect() {
+        _uiState.update { it.copy(disconnectConfirmPending = false) }
+    }
+
+    fun confirmDisconnect() {
+        val current = _uiState.value
+        if (!current.disconnectConfirmPending) return
+        _uiState.update { it.copy(disconnectConfirmPending = false) }
+        if (current.canDisconnect) onDisconnectToScan()
+    }
+
+    /** Reabre el mismo servidor y dispositivo, sin cambiar de pestaña ni enviar C03. */
+    fun reconnect() {
+        val current = _uiState.value
+        if (!current.needsReconnect || current.connecting) return
+        open(current.remoteUrl, restoring = true)
+    }
+
+    /** Incluso un callback viejo debe respetar la inspección que pudo comenzar entretanto. */
     fun onDisconnectToScan() {
-        repository?.close()
-        repository = null
-        snapshotsJob?.cancel()
-        saved[KEY_MODE] = ""
+        if (!_uiState.value.canDisconnect) return
+        connection.disconnect()
+        lastSnapshot = null
+        setConnectStep(ConnectStep.Operator)
         _uiState.update {
             it.copy(
                 connected = false,
@@ -451,7 +600,21 @@ class HabitatViewModel(
     }
 
     fun selectPropertyForPlan(propertyId: String) {
-        _uiState.update { it.copy(selectedPropertyId = propertyId, screen = Screen.Plan) }
+        val current = _uiState.value
+        if (current.domain.properties.none { it.id == propertyId }) return
+        if (current.locked && current.selectedProperty?.id != propertyId) return
+        if (current.selectedProperty?.id != propertyId) {
+            _uiState.update { it.copy(
+                selectedPropertyId = propertyId, screen = Screen.Plan,
+                checkItems = List(MockData.prechecks.size) { false },
+                domain = it.domain.copy(checks = false, checksPropertyId = null),
+                propertyChecksResetPending = true,
+                pendingDialog = null,
+            ) }
+            dispatchDomain(DomainAction.SetChecks(false, propertyId))
+        } else {
+            _uiState.update { it.copy(selectedPropertyId = propertyId, screen = Screen.Plan) }
+        }
         persistNavigation()
     }
 
@@ -459,63 +622,71 @@ class HabitatViewModel(
         val state = _uiState.value
         saved[KEY_SCREEN] = state.screen
         saved[KEY_PROPERTY] = state.selectedPropertyId
+        saved[KEY_CHECKS_RESET] = state.propertyChecksResetPending
         saved[KEY_MISSION_VIEW] = state.missionViewId
     }
 
     fun openCreatePropertySheet() {
+        if (_uiState.value.locked) return
+        draftPropertyId = UUID.randomUUID().toString()
         _uiState.update {
             it.copy(propertySheetMode = PropertySheetMode.Create, editingProperty = null)
         }
     }
 
     fun openEditPropertySheet(property: Property) {
+        if (_uiState.value.locked) return
         _uiState.update {
             it.copy(propertySheetMode = PropertySheetMode.Edit, editingProperty = property)
         }
     }
 
     fun closePropertySheet() {
+        draftPropertyId = null
         _uiState.update {
             it.copy(propertySheetMode = PropertySheetMode.Closed, editingProperty = null)
         }
     }
 
-    fun savePropertyFromSheet(
+    suspend fun savePropertyFromSheet(
         existing: Property?,
         name: String,
         address: String,
         roomsText: String,
         roomCount: Int,
     ): String {
-        val names = if (existing != null) {
-            roomsText.lines().map { it.trim() }
+        val current = _uiState.value
+        if (current.locked) return "No se pueden editar propiedades durante una inspección o con una orden pendiente."
+        if (current.dataSource == DataSource.Cache) return "Sin conexión: no se pudo guardar la propiedad."
+        val names = if (existing != null || roomsText.isNotBlank() || roomCount == 0) {
+            roomsText.lines().map { it.trim() }.filter { it.isNotEmpty() }
         } else {
-            val options = _uiState.value.roomOptions
-            List(roomCount.coerceAtMost(options.size)) { index -> options[index] }
+            val options = current.roomOptions
+            if (roomCount !in 1..minOf(10, options.size)) return "Elegí entre 1 y 10 ambientes disponibles en el plano."
+            List(roomCount) { index -> options[index] }
         }
         val sameRooms = existing != null && names == existing.rooms
         val property = Property(
-            id = existing?.id ?: UUID.randomUUID().toString(),
+            id = existing?.id ?: (draftPropertyId ?: UUID.randomUUID().toString().also { draftPropertyId = it }),
             name = name.trim(),
-            address = address.trim().ifBlank { "Dirección sin especificar" },
+            address = address.trim(),
             rooms = names,
             route = if (sameRooms && existing != null) existing.route else names,
         )
-        val validationError = HabitatDomain.validateProperty(property)
+        val validationError = HabitatDomain.propertySaveReason(current.domain, property)
         if (validationError.isNotBlank()) return validationError
 
-        val repo = repository ?: return ""
-        viewModelScope.launch {
-            // El formulario se cierra solo si el guardado llegó; si no, queda abierto con el aviso.
-            repo.dispatch(DomainAction.SaveProperty(property))
-                .onSuccess {
-                    _uiState.update {
-                        it.copy(selectedPropertyId = property.id, propertySheetMode = PropertySheetMode.Closed, editingProperty = null)
-                    }
-                    persistNavigation()
-                }
-                .onFailure { error -> _uiState.update { it.copy(actionError = describeFailure(DomainAction.SaveProperty(property), error)) } }
+        if (!connection.state.value.connected) return "Sin conexión: no se pudo guardar la propiedad."
+        val action = DomainAction.SaveProperty(property)
+        val result = connection.dispatch(action)
+        result.exceptionOrNull()?.let { return describeFailure(action, it) }
+        _uiState.update {
+            it.copy(selectedPropertyId = property.id, editingProperty = property,
+                propertySheetMode = PropertySheetMode.Edit,
+                checkItems = List(MockData.prechecks.size) { false },
+                domain = it.domain.copy(checks = false, checksPropertyId = null))
         }
+        persistNavigation()
         return ""
     }
 
@@ -538,14 +709,15 @@ class HabitatViewModel(
 
     fun togglePrecheck(index: Int) {
         val current = _uiState.value
-        if (current.locked || index !in current.checkItems.indices) return
+        if (current.locked || current.propertyChecksResetPending || current.dataSource == DataSource.Cache || index !in current.checkItems.indices) return
         val next = current.checkItems.mapIndexed { i, checked -> if (i == index) !checked else checked }
         _uiState.update { it.copy(checkItems = next) }
-        dispatchDomain(DomainAction.SetChecks(next.all { it }))
+        dispatchDomain(DomainAction.SetChecks(next.all { it }, current.selectedProperty?.id))
     }
 
     fun requestCommand(command: Command, args: CommandArgs = CommandArgs()) {
         val current = _uiState.value
+        if (command == Command.C01 && !canConfirmStart(current, args)) return
         val isCriticalAck = command == Command.C07 &&
             current.domain.alerts.find { it.id == args.alertId }?.severity == AlertSeverity.Critical
         if (command in setOf(Command.C01, Command.C04, Command.C05, Command.C06) || isCriticalAck) {
@@ -560,6 +732,11 @@ class HabitatViewModel(
         dispatchDomain(DomainAction.SendCommand(command, args))
     }
 
+    private fun canConfirmStart(state: HabitatUiState, args: CommandArgs): Boolean =
+        state.dataSource != DataSource.Cache && !state.propertyChecksResetPending && state.checkItems.all { it } &&
+            state.selectedProperty?.id == args.property?.id && state.domain.checks &&
+            state.domain.checksPropertyId == args.property?.id && !state.locked
+
     fun setDialogPresence(checked: Boolean) {
         _uiState.update { it.copy(dialogPresenceChecked = checked) }
     }
@@ -571,6 +748,10 @@ class HabitatViewModel(
     fun confirmDialog() {
         val current = _uiState.value
         val dialog = current.pendingDialog ?: return
+        if (dialog.command == Command.C01 && !canConfirmStart(current, dialog.args)) {
+            dismissDialog()
+            return
+        }
         val args = dialog.args.copy(confirmed = true, presence = current.dialogPresenceChecked)
         dispatchDomain(DomainAction.SendCommand(dialog.command, args))
         _uiState.update { state ->
@@ -596,6 +777,18 @@ class HabitatViewModel(
 
     fun setRecoveryPresence(checked: Boolean) {
         _uiState.update { it.copy(recoveryPresenceChecked = checked) }
+    }
+
+    fun setClearPathPresence(checked: Boolean) {
+        _uiState.update { it.copy(clearPathPresenceChecked = checked) }
+    }
+
+    /** «Ya despejé el paso»: exige la presencia del operador; reanudar sigue siendo C03. */
+    fun confirmPathCleared() {
+        val current = _uiState.value
+        if (!current.clearPathPresenceChecked || !current.canClearPath) return
+        dispatchDomain(DomainAction.ClearPath(presence = true))
+        _uiState.update { it.copy(clearPathPresenceChecked = false) }
     }
 
     fun recoverRobot() {
@@ -637,17 +830,17 @@ class HabitatViewModel(
     }
 
     companion object {
-        private const val KEY_MODE = "mode"
+        private const val KEY_CONNECT_STEP = "connect_step"
         private const val KEY_SCREEN = "screen"
         private const val KEY_PROPERTY = "selected_property"
+        private const val KEY_CHECKS_RESET = "property_checks_reset"
         private const val KEY_MISSION_VIEW = "mission_view"
-        private const val MODE_DEMO = "demo"
         const val DISCOVERY_TIMEOUT_MS = 6_000L
 
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as HabitatApplication).container
-                HabitatViewModel(createSavedStateHandle(), container, container.settings, container.discovery, container.alertNotifier)
+                HabitatViewModel(createSavedStateHandle(), container.connection, container.settings, container.discovery)
             }
         }
 
@@ -655,9 +848,10 @@ class HabitatViewModel(
             val what = when (action) {
                 is DomainAction.SendCommand -> "«${action.command.label}»"
                 is DomainAction.SaveProperty -> "la propiedad «${action.property.name}»"
+                is DomainAction.ClearPath -> "«Ya despejé el paso»"
                 else -> "la acción"
             }
-            val reason = (error.message?.takeIf { it.isNotBlank() } ?: error::class.java.simpleName).trimEnd('.')
+            val reason = presentationFailure(error).trimEnd('.')
             val stopWarning = if (action is DomainAction.SendCommand && action.command == Command.C06) {
                 " El robot puede NO haberse detenido: acudí al lugar y usá medios físicos."
             } else {

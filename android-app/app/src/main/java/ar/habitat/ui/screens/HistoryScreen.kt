@@ -1,5 +1,6 @@
 package ar.habitat.ui.screens
 
+import ar.habitat.ui.state.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -32,6 +33,8 @@ import ar.habitat.model.Mission
 import ar.habitat.model.MissionStatus
 import ar.habitat.ui.components.TopBar
 import ar.habitat.ui.state.HabitatFormatters
+import ar.habitat.ui.components.AutoFitText
+import ar.habitat.ui.components.SectionHeader
 import ar.habitat.ui.theme.*
 
 @Composable
@@ -55,13 +58,14 @@ fun HistoryScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = ScreenContentPadding,
+            verticalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             item(key = "history_metrics") {
+                // IntrinsicSize.Min: las dos tarjetas miden lo mismo aunque un subtítulo ocupe más líneas.
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                 ) {
                     HistoryStatCard(
                         label = stringResource(R.string.history_inspections),
@@ -70,7 +74,7 @@ fun HistoryScreen(
                         containerColor = HabitatTheme.colors.heroSurface,
                         labelColor = HabitatTheme.colors.onHero.copy(alpha = 0.55f),
                         valueColor = HabitatTheme.colors.onHero,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                     HistoryStatCard(
                         label = stringResource(R.string.history_completed),
@@ -79,25 +83,16 @@ fun HistoryScreen(
                         containerColor = HabitatTheme.colors.accentStrong,
                         labelColor = HabitatTheme.colors.onAccentStrong,
                         valueColor = HabitatTheme.colors.onAccentStrong,
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                 }
             }
 
             item(key = "recent_header") {
-                Column(modifier = Modifier.padding(top = 12.dp)) {
-                    Text(
-                        text = stringResource(R.string.history_recent_title),
-                        style = MaterialTheme.typography.titleSmall,
-                        color = HabitatTheme.colors.onSurface,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(R.string.history_recent_sub),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = HabitatTheme.colors.textMuted,
-                    )
-                }
+                SectionHeader(
+                    title = stringResource(R.string.history_recent_title),
+                    subtitle = stringResource(R.string.history_recent_sub),
+                )
             }
 
             if (reversed.isEmpty()) {
@@ -105,14 +100,14 @@ fun HistoryScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 56.dp),
+                            .padding(vertical = Spacing.xxxl),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Schedule,
                             contentDescription = null,
                             tint = HabitatTheme.colors.accent,
-                            modifier = Modifier.size(34.dp),
+                            modifier = Modifier.size(IconSize.hero),
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
@@ -147,12 +142,14 @@ private fun HistoryStatCard(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
+        shape = MaterialTheme.shapes.large,
         color = containerColor,
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
+        Column(modifier = Modifier.fillMaxHeight().padding(16.dp)) {
             Text(
-                text = label.uppercase(),
+                text = label,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                 color = labelColor,
             )
@@ -168,6 +165,8 @@ private fun HistoryStatCard(
                 text = subtitle,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal),
                 color = labelColor,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
         }
     }
@@ -179,10 +178,10 @@ private fun HistoryMissionCard(
     progress: Int,
     onClick: () -> Unit,
 ) {
-    val completed = mission.status == MissionStatus.Completed
+    val completed = HabitatDomain.computeReport(mission).favorable
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         color = HabitatTheme.colors.surfaceContainerLowest,
         border = BorderStroke(1.dp, HabitatTheme.colors.outlineVariant),
         shadowElevation = 1.dp,
@@ -195,21 +194,21 @@ private fun HistoryMissionCard(
         ) {
             Row(
                 modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                 verticalAlignment = Alignment.Top,
             ) {
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(MaterialTheme.shapes.small)
                         .background(if (completed) HabitatTheme.colors.iconContainerSoft else HabitatTheme.colors.warningCard),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         imageVector = if (completed) Icons.Outlined.CheckCircle else Icons.Outlined.WarningAmber,
-                        contentDescription = mission.status.label,
+                        contentDescription = HabitatDomain.computeReport(mission).verdict,
                         tint = if (completed) HabitatTheme.colors.iconAccent else HabitatTheme.colors.warningAccent,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(IconSize.row),
                     )
                 }
                 Column(modifier = Modifier.weight(1f)) {
@@ -238,7 +237,7 @@ private fun HistoryMissionCard(
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = stringResource(R.string.history_mission_status, mission.status.label, progress),
+                        text = stringResource(R.string.history_mission_status, mission.status.label.ui(), progress),
                         style = MaterialTheme.typography.labelSmall,
                         color = HabitatTheme.colors.textMuted,
                     )
@@ -250,7 +249,7 @@ private fun HistoryMissionCard(
                 tint = HabitatTheme.colors.chevron,
                 modifier = Modifier
                     .padding(top = 4.dp)
-                    .size(18.dp),
+                    .size(IconSize.action),
             )
         }
     }

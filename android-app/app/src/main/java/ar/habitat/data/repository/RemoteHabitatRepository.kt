@@ -32,6 +32,8 @@ import java.io.IOException
 class RemoteHabitatRepository(
     private val baseUrl: String,
     private val operator: String,
+    /** Identifica a este teléfono ante el backend: la sesión viva solo la reabre el mismo dispositivo. */
+    private val deviceId: String,
     private val service: HabitatService,
     private val telemetry: TelemetrySource,
     private val cache: HabitatCache,
@@ -81,7 +83,7 @@ class RemoteHabitatRepository(
     }
 
     private suspend fun openSession(): Result<Session> =
-        call { service.openSession(SessionRequest(operator, pairingCode?.ifBlank { null })) }.onSuccess { token = it.token }
+        call { service.openSession(SessionRequest(operator, deviceId, pairingCode?.ifBlank { null })) }.onSuccess { token = it.token }
 
     private suspend fun publish(snapshot: Snapshot) {
         val previous = _snapshots.value
@@ -100,7 +102,7 @@ class RemoteHabitatRepository(
             var reconnecting = false
             while (isActive) {
                 // Sin sesión (arrancó desde lo guardado) o al reconectar (el servidor pudo reiniciarse y olvidarla), se
-                // reabre: el mismo operador reemplaza su token. Si la tomó otro, se sigue mirando sin poder operar.
+                // reabre: el mismo dispositivo reemplaza su token. Si la tomó otro, se sigue mirando sin poder operar.
                 if (reconnecting || token == null) openSession()
                 reconnecting = true
                 try {

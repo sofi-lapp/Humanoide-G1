@@ -16,7 +16,7 @@ import androidx.compose.ui.unit.dp
 import ar.habitat.R
 import ar.habitat.model.Command
 import ar.habitat.model.MissionStatus
-import ar.habitat.ui.theme.HabitatTheme
+import ar.habitat.ui.theme.*
 
 @Composable
 fun OperatorControls(
@@ -24,7 +24,6 @@ fun OperatorControls(
     pauseOrResumeReason: String,
     returnReason: String,
     cancelReason: String,
-    stopReason: String,
     onRequestCommand: (Command) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -33,43 +32,47 @@ fun OperatorControls(
 
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
-            text = stringResource(R.string.mission_operator_commands).uppercase(),
+            text = stringResource(R.string.mission_operator_commands),
             style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
             color = HabitatTheme.colors.textMuted,
         )
-        Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                HabitatButton(
-                    text = primaryCmd.label,
-                    onClick = { onRequestCommand(primaryCmd) },
-                    modifier = Modifier.fillMaxWidth(),
-                    tone = ButtonTone.Secondary,
-                    enabled = pauseOrResumeReason.isBlank(),
-                    icon = primaryIcon,
-                )
-                if (pauseOrResumeReason.isNotBlank()) {
-                    DisabledHint(pauseOrResumeReason)
-                }
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                HabitatButton(
-                    text = Command.C05.label,
-                    onClick = { onRequestCommand(Command.C05) },
-                    modifier = Modifier.fillMaxWidth(),
-                    tone = ButtonTone.Secondary,
-                    enabled = returnReason.isBlank(),
-                    icon = Icons.Outlined.LocationOn,
-                )
-                if (returnReason.isNotBlank()) {
-                    DisabledHint(returnReason)
-                }
+        Spacer(modifier = Modifier.height(Spacing.sm))
+        // Con fuente grande los dos botones pasan a ocupar una fila cada uno; si no, van lado a lado con el mismo alto.
+        val stacked = isLargeFont()
+        val primaryButton: @Composable (Modifier) -> Unit = { m ->
+            HabitatButton(
+                text = primaryCmd.label,
+                onClick = { onRequestCommand(primaryCmd) },
+                modifier = m,
+                tone = ButtonTone.Secondary,
+                enabled = pauseOrResumeReason.isBlank(),
+                icon = primaryIcon,
+            )
+        }
+        val returnButton: @Composable (Modifier) -> Unit = { m ->
+            HabitatButton(
+                text = Command.C05.label,
+                onClick = { onRequestCommand(Command.C05) },
+                modifier = m,
+                tone = ButtonTone.Secondary,
+                enabled = returnReason.isBlank(),
+                icon = Icons.Outlined.LocationOn,
+            )
+        }
+        if (stacked) {
+            primaryButton(Modifier.fillMaxWidth())
+            Spacer(modifier = Modifier.height(Spacing.sm))
+            returnButton(Modifier.fillMaxWidth())
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            ) {
+                primaryButton(Modifier.weight(1f).fillMaxHeight())
+                returnButton(Modifier.weight(1f).fillMaxHeight())
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Spacing.sm))
         HabitatButton(
             text = Command.C04.label,
             onClick = { onRequestCommand(Command.C04) },
@@ -78,74 +81,51 @@ fun OperatorControls(
             enabled = cancelReason.isBlank(),
             icon = Icons.Outlined.Close,
         )
-        if (cancelReason.isNotBlank()) {
-            DisabledHint(cancelReason)
-        }
-        Spacer(modifier = Modifier.height(12.dp))
-        HabitatButton(
-            text = Command.C06.label,
-            onClick = { onRequestCommand(Command.C06) },
-            modifier = Modifier.fillMaxWidth(),
-            tone = ButtonTone.Danger,
-            enabled = stopReason.isBlank(),
-            icon = Icons.Outlined.GppMaybe,
-        )
-        DisabledHint(
-            text = stopReason.ifBlank { stringResource(R.string.mission_stop_disclaimer) },
-        )
+        // Un motivo por grupo: si varios botones están deshabilitados por la misma causa, se explica una sola vez.
+        listOf(pauseOrResumeReason, returnReason, cancelReason)
+            .filter { it.isNotBlank() }
+            .distinct()
+            .forEach { DisabledHint(it) }
     }
 }
 
 @Composable
-private fun DisabledHint(text: String) {
+private fun DisabledHint(text: String, maxLines: Int = Int.MAX_VALUE) {
     Text(
         text = text,
         style = MaterialTheme.typography.bodySmall,
         color = HabitatTheme.colors.textMuted,
-        modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 4.dp),
+        maxLines = maxLines,
+        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+        modifier = Modifier.padding(start = Spacing.sm, end = Spacing.sm, top = Spacing.xs),
     )
 }
 
-// Barra fija con la acción principal y la detención (Fitts): siempre al alcance aunque se desplace la lista.
-// Los motivos de deshabilitado se ven en OperatorControls; la confirmación la pide el ViewModel.
+// El Scaffold mide esta superficie y reserva su alto real, también con fuentes grandes.
+// La confirmación y la habilitación siguen siendo las de C06.
 @Composable
-fun OperatorQuickBar(
-    missionStatus: MissionStatus,
-    pauseOrResumeReason: String,
+fun GlobalStopBar(
     stopReason: String,
     onRequestCommand: (Command) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val primaryCmd = if (missionStatus == MissionStatus.Running) Command.C02 else Command.C03
-    val primaryIcon = if (primaryCmd == Command.C02) Icons.Outlined.Pause else Icons.Outlined.PlayArrow
-
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = MaterialTheme.shapes.medium,
         color = HabitatTheme.colors.surface,
         border = BorderStroke(1.dp, HabitatTheme.colors.cardBorder),
         shadowElevation = 6.dp,
     ) {
-        Row(
-            modifier = Modifier.padding(8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            HabitatButton(
-                text = primaryCmd.label,
-                onClick = { onRequestCommand(primaryCmd) },
-                modifier = Modifier.weight(1f),
-                tone = ButtonTone.Secondary,
-                enabled = pauseOrResumeReason.isBlank(),
-                icon = primaryIcon,
-            )
+        Column(modifier = Modifier.padding(Spacing.sm)) {
             HabitatButton(
                 text = Command.C06.label,
                 onClick = { onRequestCommand(Command.C06) },
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.fillMaxWidth(),
                 tone = ButtonTone.Danger,
                 enabled = stopReason.isBlank(),
                 icon = Icons.Outlined.GppMaybe,
             )
+            DisabledHint(stopReason.ifBlank { stringResource(R.string.mission_stop_disclaimer) }, maxLines = 2)
         }
     }
 }

@@ -1,5 +1,6 @@
 package ar.habitat.ui.screens
 
+import ar.habitat.ui.state.ui
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -43,6 +44,8 @@ fun InspectionScreen(
     onRecoverRobot: () -> Unit,
     onOpenReport: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onClearPathPresenceChange: (Boolean) -> Unit = {},
+    onClearPath: () -> Unit = {},
 ) {
     val domain = uiState.domain
     val latest = uiState.latestMission
@@ -64,7 +67,7 @@ fun InspectionScreen(
     ) {
         TopBar(
             title = stringResource(R.string.mission_title),
-            eyebrow = latest?.status?.label ?: stringResource(R.string.mission_no_active_eyebrow),
+            eyebrow = latest?.status?.label?.ui() ?: stringResource(R.string.mission_no_active_eyebrow),
             action = {
                 if (reversedMissions.isNotEmpty() && latest != null) {
                     ChoiceField(
@@ -77,6 +80,7 @@ fun InspectionScreen(
                         textColor = HabitatTheme.colors.primary,
                         cornerRadiusDp = 50,
                         minHeightDp = 48,
+                        singleLine = true,
                         modifier = Modifier.width(150.dp),
                     )
                 }
@@ -87,14 +91,14 @@ fun InspectionScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 24.dp),
+                    .padding(horizontal = Spacing.xxl),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(
                         modifier = Modifier
                             .size(80.dp)
-                            .clip(RoundedCornerShape(26.dp))
+                            .clip(MaterialTheme.shapes.large)
                             .background(HabitatTheme.colors.iconContainerAlt),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -102,28 +106,32 @@ fun InspectionScreen(
                             imageVector = Icons.Outlined.Map,
                             contentDescription = null,
                             tint = HabitatTheme.colors.onSurface,
-                            modifier = Modifier.size(34.dp),
+                            modifier = Modifier.size(IconSize.hero),
                         )
                     }
-                    Spacer(modifier = Modifier.height(20.dp))
+                    Spacer(modifier = Modifier.height(Spacing.xl))
                     Text(
                         text = stringResource(R.string.mission_empty_title),
                         style = MaterialTheme.typography.headlineSmall,
                         color = HabitatTheme.colors.onSurface,
                         textAlign = TextAlign.Center,
                     )
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Spacing.sm))
                     Text(
                         text = stringResource(R.string.mission_empty_body),
                         style = MaterialTheme.typography.bodyLarge,
                         color = HabitatTheme.colors.textSubtle,
                         textAlign = TextAlign.Center,
                     )
-                    Spacer(modifier = Modifier.height(24.dp))
-                    HabitatButton(
-                        text = stringResource(R.string.mission_choose_property),
-                        onClick = onGoToProperties,
-                    )
+                    Spacer(modifier = Modifier.height(Spacing.xxl))
+                    if (domain.robot == RobotState.Fallen || domain.robot == RobotState.Stopped) {
+                        RecoveryGuidance(uiState, onRecoveryPresenceChange, onRecoverRobot)
+                    } else {
+                        HabitatButton(
+                            text = stringResource(R.string.mission_choose_property),
+                            onClick = onGoToProperties,
+                        )
+                    }
                 }
             }
             return@Column
@@ -140,15 +148,7 @@ fun InspectionScreen(
         val cancelReason = HabitatDomain.disabledReason(
             domain, Command.C04, uiState.nowMs, CommandArgs(confirmed = true),
         )
-        val stopReason = HabitatDomain.disabledReason(
-            domain, Command.C06, uiState.nowMs, CommandArgs(confirmed = true),
-        )
-        // Fitts: la acción principal y la detención quedan fijas justo encima de la NavigationBar
-        // (el Scaffold ya descuenta su alto vía innerPadding)
-        val showQuickBar = active != null || domain.robot == RobotState.Fallen
-        val quickBarBottom = 12.dp
-        // Con la barra rápida, la lista reserva su alto (~72dp) para que el último ítem quede visible
-        val listBottomPadding = if (showQuickBar) quickBarBottom + 72.dp + 12.dp else 24.dp
+        // El Scaffold reserva el alto real de la detención global; no hay barra flotante local.
         val currentPointLabel = when {
             latest.status == MissionStatus.Returning -> stringResource(R.string.mission_returning_to_safe_point)
             shownIndex >= latest.property.route.size -> stringResource(R.string.mission_safe_point)
@@ -158,11 +158,28 @@ fun InspectionScreen(
         Box(modifier = Modifier.fillMaxSize()) {
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = listBottomPadding),
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = ScreenContentPadding,
+                verticalArrangement = Arrangement.spacedBy(Spacing.md),
             ) {
                 item(key = "next_action") {
                     NextActionBanner(action = uiState.nextAction)
+                }
+
+                if (domain.robot == RobotState.Fallen || domain.robot == RobotState.Stopped) {
+                    item(key = "recovery_card") {
+                        RecoveryGuidance(uiState, onRecoveryPresenceChange, onRecoverRobot)
+                    }
+                }
+
+                if (uiState.showClearPath) {
+                    item(key = "clear_path") {
+                        ClearPathCard(
+                            presenceChecked = uiState.clearPathPresenceChecked,
+                            actionEnabled = uiState.clearPathPresenceChecked && uiState.canClearPath,
+                            onPresenceChange = onClearPathPresenceChange,
+                            onClearPath = onClearPath,
+                        )
+                    }
                 }
 
                 item(key = "progress_header") {
@@ -172,7 +189,8 @@ fun InspectionScreen(
                     )
                 }
 
-                uiState.lastOrder?.let { order ->
+                // Sin inspección activa la última orden es historia vieja: el aviso de arriba y el informe ya explican el resultado.
+                uiState.lastOrder?.takeIf { active != null }?.let { order ->
                     item(key = "last_order") {
                         val tone = when (order.status) {
                             OrderStatus.Pending -> PillTone.Warning
@@ -180,25 +198,25 @@ fun InspectionScreen(
                             OrderStatus.Rejected, OrderStatus.NoResponse -> PillTone.Error
                         }
                         Surface(
-                            shape = RoundedCornerShape(16.dp),
+                            shape = MaterialTheme.shapes.medium,
                             color = HabitatTheme.colors.surfaceContainerLowest,
                             border = BorderStroke(1.dp, HabitatTheme.colors.cardBorder),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
+                            Column(modifier = Modifier.padding(Spacing.lg)) {
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = stringResource(R.string.mission_last_order).uppercase(),
+                                        text = stringResource(R.string.mission_last_order),
                                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                         color = HabitatTheme.colors.textMuted,
                                     )
-                                    StatusPill(text = order.status.label, tone = tone)
+                                    StatusPill(text = order.status.label.ui(), tone = tone)
                                 }
-                                Spacer(modifier = Modifier.height(8.dp))
+                                Spacer(modifier = Modifier.height(Spacing.sm))
                                 Text(
                                     text = order.command.label,
                                     style = MaterialTheme.typography.titleSmall,
@@ -206,9 +224,10 @@ fun InspectionScreen(
                                 )
                                 val detail = order.reason.ifBlank { order.effect }
                                 if (detail.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Spacer(modifier = Modifier.height(Spacing.xs))
                                     Text(
-                                        text = detail,
+                                        text = if (detail.startsWith("efecto verificado"))
+                                            stringResource(R.string.mission_effect_verified) else detail.ui(),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = HabitatTheme.colors.textSubtle,
                                     )
@@ -218,15 +237,36 @@ fun InspectionScreen(
                     }
                 }
 
-                item(key = "operator_controls") {
-                    OperatorControls(
-                        missionStatus = latest.status,
-                        pauseOrResumeReason = pauseOrResumeReason,
-                        returnReason = returnReason,
-                        cancelReason = cancelReason,
-                        stopReason = stopReason,
-                        onRequestCommand = onRequestCommand,
-                    )
+                if (active != null) {
+                    item(key = "operator_controls") {
+                        OperatorControls(
+                            missionStatus = latest.status,
+                            pauseOrResumeReason = pauseOrResumeReason,
+                            returnReason = returnReason,
+                            cancelReason = cancelReason,
+                            onRequestCommand = onRequestCommand,
+                        )
+                    }
+                } else {
+                    // Sin inspección activa los comandos del operador no aplican: en vez de botones apagados
+                    // con la misma explicación, se ofrece el próximo paso.
+                    item(key = "finished_actions") {
+                        Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+                            HabitatButton(
+                                text = stringResource(R.string.mission_new_inspection),
+                                onClick = onGoToProperties,
+                                modifier = Modifier.fillMaxWidth(),
+                                icon = Icons.Outlined.Add,
+                            )
+                            HabitatButton(
+                                text = stringResource(R.string.mission_view_report),
+                                onClick = { onOpenReport(latest.id) },
+                                modifier = Modifier.fillMaxWidth(),
+                                tone = ButtonTone.Secondary,
+                                icon = Icons.Outlined.Description,
+                            )
+                        }
+                    }
                 }
 
                 item(key = "floor_map") {
@@ -248,57 +288,69 @@ fun InspectionScreen(
                 // Dark "Instrucción actual" bar
                 item(key = "current_instruction") {
                     Surface(
-                        shape = RoundedCornerShape(16.dp),
+                        shape = MaterialTheme.shapes.medium,
                         color = HabitatTheme.colors.heroSurface,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(HabitatTheme.colors.onHero.copy(alpha = 0.10f))
-                                    .alpha(if (domain.movement) moveAlpha else 1f),
-                                contentAlignment = Alignment.Center,
+                        // Ícono + columna (rótulo arriba, instrucción abajo): nada compite por el ancho. La antigüedad del
+                        // dato va debajo como pie de tarjeta y solo cuando aporta (la telemetría ya muestra la última actualización).
+                        Column(modifier = Modifier.padding(Spacing.lg)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                             ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.SmartToy,
-                                    contentDescription = null,
-                                    tint = HabitatTheme.colors.onHero,
-                                    modifier = Modifier.size(19.dp),
-                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(36.dp)
+                                        .clip(MaterialTheme.shapes.small)
+                                        .background(HabitatTheme.colors.onHero.copy(alpha = 0.10f))
+                                        .alpha(if (domain.movement) moveAlpha else 1f),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.SmartToy,
+                                        contentDescription = null,
+                                        tint = HabitatTheme.colors.onHero,
+                                        modifier = Modifier.size(IconSize.action),
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = stringResource(R.string.mission_current_instruction),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = HabitatTheme.colors.onHero.copy(alpha = 0.55f),
+                                    )
+                                    Text(
+                                        text = if (domain.movement) {
+                                            stringResource(R.string.mission_instruction_moving, domain.location)
+                                        } else {
+                                            stringResource(R.string.mission_instruction_status, latest.status.label)
+                                        },
+                                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.ExtraBold),
+                                        color = HabitatTheme.colors.onHero,
+                                    )
+                                }
                             }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = stringResource(R.string.mission_current_instruction).uppercase(),
-                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                                    color = HabitatTheme.colors.onHero.copy(alpha = 0.55f),
-                                )
-                                Text(
-                                    text = if (domain.movement) {
-                                        stringResource(R.string.mission_instruction_moving, domain.location)
-                                    } else {
-                                        stringResource(R.string.mission_instruction_status, latest.status.label)
-                                    },
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
-                                    color = HabitatTheme.colors.onHero,
-                                    maxLines = 2, // una línea cortaba «Inspección completada»
-                                    overflow = TextOverflow.Ellipsis,
-                                )
+                            if (!(uiState.isRemote && uiState.freshness == TelemetryFreshness.Recent)) {
+                                Spacer(modifier = Modifier.height(Spacing.sm))
+                                Row(
+                                    verticalAlignment = Alignment.Top,
+                                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Schedule,
+                                        contentDescription = null,
+                                        tint = HabitatTheme.colors.accentLight,
+                                        modifier = Modifier.size(IconSize.inline),
+                                    )
+                                    Text(
+                                        text = uiState.latencyLabel,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = HabitatTheme.colors.accentLight,
+                                    )
+                                }
                             }
-                            // Ancho acotado: sin esto la antigüedad del dato le quitaba lugar a la instrucción y al rótulo
-                            Text(
-                                text = uiState.latencyLabel,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = HabitatTheme.colors.accentLight,
-                                textAlign = TextAlign.End,
-                                maxLines = 2,
-                                modifier = Modifier.widthIn(max = 112.dp),
-                            )
                         }
                     }
                 }
@@ -325,38 +377,26 @@ fun InspectionScreen(
                     }
                 }
 
-                // Recovery card when fallen or stopped
-                if (domain.robot == RobotState.Fallen || domain.robot == RobotState.Stopped) {
-                    item(key = "recovery_card") {
-                        RecoveryCard(
-                            presenceChecked = uiState.recoveryPresenceChecked,
-                            recoverEnabled = uiState.recoveryPresenceChecked && domain.battery > 10 && active == null,
-                            onPresenceChange = onRecoveryPresenceChange,
-                            onRecover = onRecoverRobot,
-                        )
-                    }
-                }
-
-                // Evidence card opening MissionReport sheet
-                item(key = "evidence_card") {
+                // Evidence card opening MissionReport sheet (terminada: el informe ya está en las acciones de arriba)
+                if (active != null) item(key = "evidence_card") {
                     Surface(
                         onClick = { onOpenReport(latest.id) },
-                        shape = RoundedCornerShape(16.dp),
+                        shape = MaterialTheme.shapes.medium,
                         color = HabitatTheme.colors.iconContainerSoft,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Row(
-                            modifier = Modifier.padding(16.dp),
+                            modifier = Modifier.padding(Spacing.lg),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = stringResource(R.string.mission_evidence_label).uppercase(),
+                                    text = stringResource(R.string.mission_evidence_label),
                                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                                     color = HabitatTheme.colors.textMuted,
                                 )
-                                Spacer(modifier = Modifier.height(4.dp))
+                                Spacer(modifier = Modifier.height(Spacing.xs))
                                 Text(
                                     text = stringResource(R.string.mission_evidence_cta),
                                     style = MaterialTheme.typography.titleSmall,
@@ -367,26 +407,31 @@ fun InspectionScreen(
                                 imageVector = Icons.Outlined.ChevronRight,
                                 contentDescription = null,
                                 tint = HabitatTheme.colors.onSurface,
-                                modifier = Modifier.size(18.dp),
+                                modifier = Modifier.size(IconSize.action),
                             )
                         }
                     }
                 }
             }
 
-            if (showQuickBar) {
-                OperatorQuickBar(
-                    missionStatus = latest.status,
-                    pauseOrResumeReason = pauseOrResumeReason,
-                    stopReason = stopReason,
-                    onRequestCommand = onRequestCommand,
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(start = 20.dp, end = 20.dp, bottom = quickBarBottom),
-                )
-            }
         }
     }
+}
+
+@Composable
+private fun RecoveryGuidance(
+    uiState: HabitatUiState,
+    onPresenceChange: (Boolean) -> Unit,
+    onRecover: () -> Unit,
+) {
+    RecoveryCard(
+        presenceChecked = uiState.recoveryPresenceChecked,
+        recoverEnabled = uiState.recoveryPresenceChecked && uiState.domain.battery > 10 && uiState.activeMission == null &&
+            uiState.domain.link && uiState.freshness == TelemetryFreshness.Recent &&
+            uiState.dataSource != ar.habitat.data.repository.DataSource.Cache,
+        onPresenceChange = onPresenceChange,
+        onRecover = onRecover,
+    )
 }
 
 @Preview(name = "Inspección con simulador", showBackground = true)

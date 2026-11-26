@@ -24,7 +24,7 @@ import androidx.compose.ui.unit.sp
  * | bodyMedium     | texto de lectura secundario (13)                        |
  * | bodySmall      | texto de ayuda y metadatos; con `copy` para rótulos (12)|
  * | labelLarge     | texto de botón (13)                                     |
- * | labelMedium    | «eyebrow»: rótulo en mayúsculas con tracking (11)       |
+ * | labelMedium    | «eyebrow»: rótulo en minúsculas y sin tracking, no compite con el título (11)       |
  * | labelSmall     | chip, estado y rótulo de métrica (11)                   |
  */
 val HabitatTypography = Typography(
@@ -92,10 +92,10 @@ val HabitatTypography = Typography(
     ),
     labelMedium = TextStyle(
         fontFamily = FontFamily.SansSerif,
-        fontWeight = FontWeight.ExtraBold,
-        fontSize = 11.sp,
-        lineHeight = 15.sp,
-        letterSpacing = 1.5.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+        letterSpacing = 0.4.sp,
     ),
     labelSmall = TextStyle(
         fontFamily = FontFamily.SansSerif,
@@ -109,3 +109,9 @@ val HabitatTypography = Typography(
 /** Texto que se escribe en un campo: 16 sp como el default de Material, más cómodo para tipear. */
 val FieldTextStyle: TextStyle
     @Composable get() = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Normal)
+
+/** Interletrado de los rótulos de marca (encabezado del hero y chip del plano); el resto vive en HabitatTypography. */
+object HabitatLetterSpacing {
+    val brand = 2.sp
+    val badge = 1.sp
+}

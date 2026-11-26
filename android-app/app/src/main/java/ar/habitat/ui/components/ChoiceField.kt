@@ -35,6 +35,7 @@ fun ChoiceField(
     textColor: Color = HabitatTheme.colors.ink,
     cornerRadiusDp: Int = 12,
     minHeightDp: Int = 44,
+    singleLine: Boolean = false,
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -58,7 +59,8 @@ fun ChoiceField(
                     text = value,
                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
                     color = if (enabled) textColor else textColor.copy(alpha = 0.6f),
-                    maxLines = 1,
+                    softWrap = !singleLine,
+                    maxLines = if (singleLine) 1 else Int.MAX_VALUE,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
@@ -66,7 +68,7 @@ fun ChoiceField(
                     imageVector = Icons.Outlined.ExpandMore,
                     contentDescription = stringResource(R.string.cd_show_options),
                     tint = HabitatTheme.colors.textMuted,
-                    modifier = Modifier.size(18.dp),
+                    modifier = Modifier.size(IconSize.action),
                 )
             }
         }

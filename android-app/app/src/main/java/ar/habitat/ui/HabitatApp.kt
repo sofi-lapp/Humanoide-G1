@@ -108,7 +108,12 @@ fun HabitatApp(viewModel: HabitatViewModel) {
     val context = LocalContext.current
     val notificationsEnabled = rememberNotificationsEnabled()
     // Se pide después de la primera conexión, no al abrir la app: recién ahí se entiende para qué sirve.
-    NotificationPermissionPrompt(promptDone = state.notificationsPromptDone, onDone = viewModel::markNotificationsPromptDone)
+    val hasDialog = state.popupAlert != null || state.pendingDialog != null || state.disconnectConfirmPending
+    val hasSheet = state.propertySheetMode != PropertySheetMode.Closed ||
+        state.selectedAlert != null || state.reportMission != null
+    if (!hasDialog && !hasSheet) {
+        NotificationPermissionPrompt(promptDone = state.notificationsPromptDone, onDone = viewModel::markNotificationsPromptDone)
+    }
 
     BackHandler(enabled = state.screen != Screen.Properties) {
         viewModel.navigate(Screen.Properties)
@@ -270,7 +275,7 @@ fun HabitatApp(viewModel: HabitatViewModel) {
             )
         }
 
-        if (state.propertySheetMode != PropertySheetMode.Closed) {
+        if (!hasDialog && state.propertySheetMode != PropertySheetMode.Closed) {
             PropertySheet(
                 property = state.editingProperty,
                 locked = state.locked,
@@ -288,7 +293,7 @@ fun HabitatApp(viewModel: HabitatViewModel) {
             )
         }
 
-        state.selectedAlert?.let { alert ->
+        state.selectedAlert?.takeIf { !hasDialog && state.propertySheetMode == PropertySheetMode.Closed }?.let { alert ->
             val reason = HabitatDomain.disabledReason(
                 state = state.domain,
                 command = Command.C07,
@@ -305,7 +310,7 @@ fun HabitatApp(viewModel: HabitatViewModel) {
             )
         }
 
-        state.reportMission?.let { mission ->
+        state.reportMission?.takeIf { !hasDialog && state.propertySheetMode == PropertySheetMode.Closed && state.selectedAlert == null }?.let { mission ->
             ReportSheet(
                 mission = mission,
                 report = HabitatDomain.computeReport(mission),
@@ -314,7 +319,7 @@ fun HabitatApp(viewModel: HabitatViewModel) {
             )
         }
 
-        state.popupAlert?.let { alert ->
+        state.popupAlert?.takeIf { !state.disconnectConfirmPending && state.pendingDialog == null }?.let { alert ->
             IncidentPopupDialog(
                 alert = alert,
                 onClose = viewModel::dismissPopupAlert,
@@ -322,7 +327,7 @@ fun HabitatApp(viewModel: HabitatViewModel) {
             )
         }
 
-        state.pendingDialog?.let { dialog ->
+        state.pendingDialog?.takeIf { !state.disconnectConfirmPending }?.let { dialog ->
             val confirmDisabled = (dialog.command == Command.C07 && !state.dialogPresenceChecked) ||
                 HabitatDomain.disabledReason(
                     state = state.domain,

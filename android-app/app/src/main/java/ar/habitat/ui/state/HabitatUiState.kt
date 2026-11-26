@@ -13,6 +13,7 @@ import ar.habitat.data.MockData
 import ar.habitat.data.remote.DiscoveredRobot
 import ar.habitat.data.remote.HabitatNetwork
 import ar.habitat.data.remote.RobotDiscovery
+import ar.habitat.data.repository.AlertNotifier
 import ar.habitat.data.repository.DataSource
 import ar.habitat.data.repository.HabitatRepository
 import ar.habitat.data.repository.RepoSnapshot
@@ -80,6 +81,8 @@ data class HabitatUiState(
     val operatorName: String = "",
     /** Código de emparejamiento guardado (opcional). */
     val pairingCode: String = "",
+    /** null mientras DataStore no respondió: así la explicación del permiso no aparece y desaparece al arrancar. */
+    val notificationsPromptDone: Boolean? = null,
 ) {
     val isRemote: Boolean
         get() = remoteUrl.isNotEmpty()
@@ -212,6 +215,7 @@ class HabitatViewModel(
     private val repositories: RepositoryFactory,
     private val settings: SettingsStore,
     private val discovery: RobotDiscovery,
+    private val notifier: AlertNotifier,
     /** Cada cuánto avanza el reloj de la interfaz; 0 lo apaga (los tests manejan el tiempo a mano). */
     private val uiClockMs: Long = 500L,
     private val clock: () -> Long = System::currentTimeMillis,
@@ -235,6 +239,13 @@ class HabitatViewModel(
     /** Diferencia entre el reloj del servidor y el del teléfono: la antigüedad del dato se mide con el del servidor. */
     private var clockOffsetMs: Long = 0L
 
+    /**
+     * Alertas ya vistas (por id): cada crítica se notifica una sola vez aunque lleguen estados repetidos o se
+     * reconecte. El primer estado de cada conexión solo siembra el conjunto: lo histórico no se notifica.
+     */
+    private val seenAlertIds = mutableSetOf<String>()
+    private var alertsSeeded = false
+
     init {
         if (uiClockMs > 0) viewModelScope.launch {
             // Solo avanza el reloj de la interfaz: si dejan de llegar estados, la antigüedad crece sola. Se publica un
@@ -251,6 +262,9 @@ class HabitatViewModel(
         viewModelScope.launch { settings.serverUrl.collect { url -> _uiState.update { it.copy(savedServerUrl = url) } } }
         viewModelScope.launch { settings.operatorName.collect { name -> _uiState.update { it.copy(operatorName = name) } } }
         viewModelScope.launch { settings.pairingCode.collect { code -> _uiState.update { it.copy(pairingCode = code) } } }
+        viewModelScope.launch {
+            settings.notificationsPromptDone.collect { done -> _uiState.update { it.copy(notificationsPromptDone = done) } }
+        }
         when (val mode = saved.get<String>(KEY_MODE).orEmpty()) {
             "" -> startDiscovery()
             MODE_DEMO -> open(null, restoring = true)
@@ -297,7 +311,19 @@ class HabitatViewModel(
         )
     }
 
+    private fun notifyNewCriticals(alerts: List<AlertItem>) {
+        val fresh = alerts.filter { seenAlertIds.add(it.id) }
+        if (!alertsSeeded) {
+            alertsSeeded = true
+            return
+        }
+        fresh.filter { it.severity == AlertSeverity.Critical && it.active && !it.acknowledged }
+            .forEach(notifier::notifyCritical)
+    }
+
     private fun applySnapshot(snapshot: RepoSnapshot) {
+        // Solo el estado en vivo avisa: lo guardado en el teléfono es historia.
+        if (snapshot.source == DataSource.Live) notifyNewCriticals(snapshot.state.alerts) else alertsSeeded = false
         clockOffsetMs = if (snapshot.source == DataSource.Live) snapshot.serverNowMs - clock() else 0L
         _uiState.update { current ->
             // Si el servidor reinició o cambió de historial, la lista de alertas puede achicarse: no hay popup.
@@ -380,6 +406,7 @@ class HabitatViewModel(
             saved[KEY_MODE] = url ?: MODE_DEMO
             if (url != null) settings.saveServerUrl(url)
             snapshotsJob?.cancel()
+            alertsSeeded = false // conexión nueva: su primer estado siembra, no notifica
             snapshotsJob = launch { repo.snapshots.filterNotNull().collect(::applySnapshot) }
             _uiState.update { state ->
                 state.copy(
@@ -411,6 +438,11 @@ class HabitatViewModel(
             )
         }
         startDiscovery()
+    }
+
+    /** El operador ya vio la explicación del permiso (lo concedió, lo negó o eligió «Ahora no»). */
+    fun markNotificationsPromptDone() {
+        viewModelScope.launch { settings.saveNotificationsPromptDone() }
     }
 
     fun navigate(screen: Screen) {
@@ -615,7 +647,7 @@ class HabitatViewModel(
         val Factory: ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val container = (this[APPLICATION_KEY] as HabitatApplication).container
-                HabitatViewModel(createSavedStateHandle(), container, container.settings, container.discovery)
+                HabitatViewModel(createSavedStateHandle(), container, container.settings, container.discovery, container.alertNotifier)
             }
         }
 

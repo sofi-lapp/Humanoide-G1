@@ -10,7 +10,10 @@ import ar.habitat.data.repository.HabitatRepository
 import ar.habitat.data.repository.RepoSnapshot
 import ar.habitat.data.repository.RepositoryFactory
 import ar.habitat.data.repository.SettingsStore
+import ar.habitat.data.repository.AlertNotifier
 import ar.habitat.domain.DomainAction
+import ar.habitat.model.AlertItem
+import ar.habitat.model.AlertSeverity
 import ar.habitat.model.Command
 import ar.habitat.model.CommandArgs
 import ar.habitat.model.Screen
@@ -47,9 +50,55 @@ class HabitatViewModelTest {
     private val factory = FakeFactory()
 
     private val discovery = FakeDiscovery()
+    private val notifier = FakeNotifier()
 
     private fun TestScope.vm(handle: SavedStateHandle = SavedStateHandle()) =
-        HabitatViewModel(handle, factory, settings, discovery, uiClockMs = 0).also { runCurrent() }
+        HabitatViewModel(handle, factory, settings, discovery, notifier, uiClockMs = 0).also { runCurrent() }
+
+    private fun alert(id: String, severity: AlertSeverity = AlertSeverity.Critical, acknowledged: Boolean = false) =
+        AlertItem(id, "Alerta $id", severity, acknowledged = acknowledged, active = true, occurredAtMs = 2_000L)
+
+    @Test fun `una alerta critica nueva se notifica una sola vez`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        factory.remote.pushAlert(alert("caida")); runCurrent()
+        factory.remote.pushChecks(true); runCurrent() // otro estado con la misma alerta: no repite
+        assertEquals(listOf("caida"), notifier.notified.map { it.id })
+    }
+
+    @Test fun `una advertencia no se notifica fuera de la app`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        factory.remote.pushAlert(alert("bateria", AlertSeverity.Warning)); runCurrent()
+        factory.remote.pushAlert(alert("vieja", acknowledged = true)); runCurrent() // ya reconocida: tampoco
+        assertTrue(notifier.notified.isEmpty())
+    }
+
+    @Test fun `las alertas que ya estaban al conectar no se notifican`() = runTest(dispatcher) {
+        factory.remote.initialAlerts = listOf(alert("historica"))
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        assertTrue(notifier.notified.isEmpty())
+    }
+
+    @Test fun `al reconectar no se repite una alerta ya notificada`() = runTest(dispatcher) {
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        factory.remote.pushAlert(alert("caida")); runCurrent()
+        vm.onDisconnectToScan(); runCurrent()
+        factory.remote.initialAlerts = listOf(alert("caida"))
+        vm.connect("http://robot:8000"); runCurrent()
+        factory.remote.pushAlert(alert("bloqueo")); runCurrent()
+        assertEquals(listOf("caida", "bloqueo"), notifier.notified.map { it.id })
+    }
+
+    @Test fun `la explicacion del permiso de notificaciones se recuerda`() = runTest(dispatcher) {
+        val vm = vm()
+        assertEquals(false, vm.uiState.value.notificationsPromptDone)
+        vm.markNotificationsPromptDone(); runCurrent()
+        assertTrue(settings.promptDone.value)
+        assertEquals(true, vm.uiState.value.notificationsPromptDone)
+    }
 
     @Test fun `muestra los robots que encuentra en la red y conecta al elegido`() = runTest(dispatcher) {
         val vm = vm()
@@ -134,7 +183,7 @@ class HabitatViewModelTest {
 
     @Test fun `el reloj no publica estados nuevos si nada visible cambio`() = runTest(dispatcher) {
         val base = 1_000L // el estado falso tiene lastUpdateMs = 1000: dato recién llegado
-        val vm = HabitatViewModel(SavedStateHandle(), factory, settings, discovery, uiClockMs = 500, clock = { base + testScheduler.currentTime })
+        val vm = HabitatViewModel(SavedStateHandle(), factory, settings, discovery, notifier, uiClockMs = 500, clock = { base + testScheduler.currentTime })
         vm.connect("http://robot:8000"); runCurrent()
         val emitted = mutableListOf<HabitatUiState>()
         val job = launch { vm.uiState.collect { emitted += it } }
@@ -221,6 +270,11 @@ class FakeRepository : HabitatRepository {
     var available: List<String>? = null
     var testActions = true
     var checks = false
+    /** Alertas que el backend ya tiene al conectar; null = las del estado de demo. */
+    var initialAlerts: List<AlertItem>? = null
+    fun pushAlert(alert: AlertItem) {
+        flow.value = flow.value!!.let { it.copy(state = it.state.copy(alerts = it.state.alerts + alert)) }
+    }
     fun pushChecks(value: Boolean) {
         flow.value = flow.value!!.let { it.copy(state = it.state.copy(checks = value)) }
     }
@@ -228,7 +282,11 @@ class FakeRepository : HabitatRepository {
 
     override suspend fun start(): Result<DataSource> {
         startError?.let { return Result.failure(IllegalStateException(it)) }
-        flow.value = RepoSnapshot(MockData.createDemoState(1_000L).copy(availableRooms = available, checks = checks), 1_000L, source, testActions = testActions)
+        val base = MockData.createDemoState(1_000L)
+        flow.value = RepoSnapshot(
+            base.copy(availableRooms = available, checks = checks, alerts = initialAlerts ?: base.alerts),
+            1_000L, source, testActions = testActions,
+        )
         return Result.success(source)
     }
 
@@ -256,12 +314,20 @@ class FakeSettings : SettingsStore {
     val url = MutableStateFlow("")
     val name = MutableStateFlow("Martina") // la mayoría de los tests ya tienen un operador guardado
     val code = MutableStateFlow("")
+    val promptDone = MutableStateFlow(false)
     override val serverUrl = url
     override val operatorName = name
     override val pairingCode = code
     override suspend fun saveServerUrl(url: String) { this.url.value = url }
     override suspend fun saveOperatorName(name: String) { this.name.value = name }
     override suspend fun savePairingCode(code: String) { this.code.value = code }
+    override val notificationsPromptDone = promptDone
+    override suspend fun saveNotificationsPromptDone() { promptDone.value = true }
+}
+
+class FakeNotifier : AlertNotifier {
+    val notified = mutableListOf<AlertItem>()
+    override fun notifyCritical(alert: AlertItem) { notified += alert }
 }
 
 class FakeDiscovery : RobotDiscovery {

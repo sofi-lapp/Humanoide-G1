@@ -9,11 +9,13 @@ import ar.habitat.data.remote.CombinedRobotDiscovery
 import ar.habitat.data.remote.NsdRobotDiscovery
 import ar.habitat.data.remote.ProbeRobotDiscovery
 import ar.habitat.data.remote.RobotDiscovery
+import ar.habitat.data.repository.AlertNotifier
 import ar.habitat.data.repository.DemoHabitatRepository
 import ar.habitat.data.repository.HabitatRepository
 import ar.habitat.data.repository.RemoteHabitatRepository
 import ar.habitat.data.repository.RepositoryFactory
 import ar.habitat.data.repository.SettingsStore
+import ar.habitat.ui.notifications.AndroidAlertNotifier
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,6 +35,9 @@ class AppContainer(context: Context) : RepositoryFactory {
         NsdRobotDiscovery(context),
         ProbeRobotDiscovery(network, settings.serverUrl.map { saved -> listOf(saved, ProbeRobotDiscovery.EMULATOR_URL) }),
     )
+
+    /** Notificaciones del sistema para alertas críticas con la app en segundo plano. */
+    val alertNotifier: AlertNotifier by lazy { AndroidAlertNotifier(context) }
 
     override fun demo(operator: String): HabitatRepository =
         DemoHabitatRepository(RoomHabitatCache(demoDb.dao(), "demo"), newScope(), operator = operator)

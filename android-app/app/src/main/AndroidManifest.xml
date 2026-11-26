@@ -1,5 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Android 13+: permiso en tiempo de ejecución para avisar alertas críticas con la app en segundo plano. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- usesCleartextTraffic: solo desarrollo, el backend local va por http. Restringir a la red local o pasar a https antes de producción. -->
     <application

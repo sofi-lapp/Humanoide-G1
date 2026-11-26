@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,6 +47,9 @@ import ar.habitat.ui.components.ActionErrorBanner
 import ar.habitat.ui.components.ConfirmationDialog
 import ar.habitat.ui.components.IncidentPopupDialog
 import ar.habitat.ui.components.OfflineCacheBanner
+import ar.habitat.ui.notifications.NotificationPermissionPrompt
+import ar.habitat.ui.notifications.openNotificationSettings
+import ar.habitat.ui.notifications.rememberNotificationsEnabled
 import ar.habitat.ui.screens.*
 import ar.habitat.ui.state.HabitatViewModel
 import ar.habitat.ui.state.PropertySheetMode
@@ -69,6 +73,11 @@ fun HabitatApp(viewModel: HabitatViewModel) {
         )
         return
     }
+
+    val context = LocalContext.current
+    val notificationsEnabled = rememberNotificationsEnabled()
+    // Se pide después de la primera conexión, no al abrir la app: recién ahí se entiende para qué sirve.
+    NotificationPermissionPrompt(promptDone = state.notificationsPromptDone, onDone = viewModel::markNotificationsPromptDone)
 
     BackHandler(enabled = state.screen != Screen.Properties) {
         viewModel.navigate(Screen.Properties)
@@ -164,6 +173,9 @@ fun HabitatApp(viewModel: HabitatViewModel) {
                     alerts = state.domain.alerts,
                     activeCausesCount = state.activeCausesCount,
                     onSelectAlert = { viewModel.openAlertDetail(it.id) },
+                    // Solo después de haber preguntado: antes, la explicación del permiso ya cubre el caso.
+                    notificationsBlocked = !notificationsEnabled && state.notificationsPromptDone == true,
+                    onOpenNotificationSettings = { openNotificationSettings(context) },
                     modifier = screenModifier,
                 )
 

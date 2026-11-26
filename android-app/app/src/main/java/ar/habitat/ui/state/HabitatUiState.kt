@@ -338,6 +338,45 @@ class HabitatViewModel(
     /** Último aviso de monitoreo ya mostrado: así un ViewModel nuevo no repite fallos viejos. */
     private var seenMonitoringFailures = connection.state.value.monitoringFailures
     private var lastSnapshot: RepoSnapshot? = null
+    private var alertQueue = AlertDialogQueue(saved.get<ArrayList<String>>(KEY_PENDING_ALERTS).orEmpty())
+    private var alertCooldown: Job? = null
+    private data class ModalRequest(val dialog: PendingDialog? = null)
+    private val modalRequests = ArrayDeque<ModalRequest>()
+
+    /** Confirmations are explicit intents, never execution; none are persisted or automatically confirmed. */
+    private fun advanceModals() {
+        val state = _uiState.value
+        if (state.popupAlert != null || state.pendingDialog != null || state.disconnectConfirmPending) return
+        if (modalRequests.isNotEmpty()) {
+            val request = modalRequests.removeFirst()
+            if (request.dialog == null && !state.canDisconnect) {
+                advanceModals()
+                return
+            }
+            _uiState.update { it.copy(pendingDialog = request.dialog,
+                disconnectConfirmPending = request.dialog == null, dialogPresenceChecked = false) }
+        } else if (alertCooldown == null && state.connected) {
+            val next = alertQueue.next(state.domain.alerts)
+            _uiState.update { it.copy(popupAlert = next) }
+        }
+        persistAlertQueue()
+    }
+
+    private fun persistAlertQueue() {
+        saved[KEY_PENDING_ALERTS] = ArrayList(alertQueue.pendingIds)
+    }
+
+    private fun releasePopup() {
+        if (_uiState.value.popupAlert == null) return
+        _uiState.update { it.copy(popupAlert = null) }
+        alertCooldown?.cancel()
+        alertCooldown = viewModelScope.launch {
+            delay(2_000L)
+            alertCooldown = null
+            advanceModals()
+        }
+        advanceModals()
+    }
 
     init {
         if (uiClockMs > 0) viewModelScope.launch {
@@ -386,8 +425,11 @@ class HabitatViewModel(
 
     private fun onConnectionState(live: InspectionConnection.State) {
         live.snapshot?.takeIf { it !== lastSnapshot }?.let { snapshot ->
+            alertQueue.reconcile(snapshot.state.alerts, baseline = lastSnapshot == null)
             lastSnapshot = snapshot
             applySnapshot(snapshot, live.clockOffsetMs)
+            persistAlertQueue()
+            advanceModals()
         }
         if (live.monitoringFailures != seenMonitoringFailures) {
             seenMonitoringFailures = live.monitoringFailures
@@ -420,8 +462,6 @@ class HabitatViewModel(
     }
 
     private fun withDomain(current: HabitatUiState, nextDomain: DomainState, now: Long): HabitatUiState {
-        val prevAlertCount = current.domain.alerts.size
-        val newAlert = if (nextDomain.alerts.size > prevAlertCount) nextDomain.alerts.lastOrNull() else null
         val selectedId = HabitatDomain.activeMission(nextDomain)?.property?.id
             ?: nextDomain.properties.find { it.id == current.selectedPropertyId }?.id
             ?: nextDomain.properties.firstOrNull()?.id
@@ -437,7 +477,6 @@ class HabitatViewModel(
             domain = nextDomain,
             selectedPropertyId = selectedId.orEmpty(),
             nowMs = now,
-            popupAlert = newAlert ?: current.popupAlert,
             checkItems = nextChecks,
             propertyChecksResetPending = resetPending,
             // No heredar la comprobación al terminar la inspección o desaparecer el bloqueo/la demora.
@@ -570,6 +609,7 @@ class HabitatViewModel(
                         )
                     }
                     persistNavigation()
+                    advanceModals()
                 }
             }
         }
@@ -578,18 +618,21 @@ class HabitatViewModel(
     /** «Desconectar y buscar otro robot»: no se ofrece con una inspección activa y enlace vivo; siempre se confirma. */
     fun requestDisconnect() {
         if (!_uiState.value.canDisconnect) return
-        _uiState.update { it.copy(disconnectConfirmPending = true) }
+        modalRequests.addLast(ModalRequest())
+        advanceModals()
     }
 
     fun dismissDisconnect() {
+        if (!_uiState.value.disconnectConfirmPending) return
         _uiState.update { it.copy(disconnectConfirmPending = false) }
+        advanceModals()
     }
 
     fun confirmDisconnect() {
         val current = _uiState.value
         if (!current.disconnectConfirmPending) return
         _uiState.update { it.copy(disconnectConfirmPending = false) }
-        if (current.canDisconnect) onDisconnectToScan()
+        if (current.canDisconnect) onDisconnectToScan() else advanceModals()
     }
 
     /** Reabre el mismo servidor y dispositivo, sin cambiar de pestaña ni enviar C03. */
@@ -602,12 +645,21 @@ class HabitatViewModel(
     /** Incluso un callback viejo debe respetar la inspección que pudo comenzar entretanto. */
     fun onDisconnectToScan() {
         if (!_uiState.value.canDisconnect) return
+        alertCooldown?.cancel()
+        alertCooldown = null
+        modalRequests.clear()
+        alertQueue = AlertDialogQueue()
+        persistAlertQueue()
         connection.disconnect()
         lastSnapshot = null
         setConnectStep(ConnectStep.Operator)
         _uiState.update {
             it.copy(
                 connected = false,
+                popupAlert = null,
+                pendingDialog = null,
+                disconnectConfirmPending = false,
+                dialogPresenceChecked = false,
                 remoteUrl = "",
                 connecting = false,
                 dataSource = DataSource.Live,
@@ -637,7 +689,6 @@ class HabitatViewModel(
                 checkItems = List(MockData.prechecks.size) { false },
                 domain = it.domain.copy(checks = false, checksPropertyId = null),
                 propertyChecksResetPending = true,
-                pendingDialog = null,
             ) }
             dispatchDomain(DomainAction.SetChecks(false, propertyId))
         } else {
@@ -749,12 +800,8 @@ class HabitatViewModel(
         val isCriticalAck = command == Command.C07 &&
             current.domain.alerts.find { it.id == args.alertId }?.severity == AlertSeverity.Critical
         if (command in setOf(Command.C01, Command.C04, Command.C05, Command.C06) || isCriticalAck) {
-            _uiState.update {
-                it.copy(
-                    dialogPresenceChecked = false,
-                    pendingDialog = PendingDialog(command, args),
-                )
-            }
+            modalRequests.addLast(ModalRequest(PendingDialog(command, args)))
+            advanceModals()
             return
         }
         dispatchDomain(DomainAction.SendCommand(command, args))
@@ -770,7 +817,9 @@ class HabitatViewModel(
     }
 
     fun dismissDialog() {
+        if (_uiState.value.pendingDialog == null) return
         _uiState.update { it.copy(pendingDialog = null, dialogPresenceChecked = false) }
+        advanceModals()
     }
 
     fun confirmDialog() {
@@ -792,6 +841,7 @@ class HabitatViewModel(
             )
         }
         persistNavigation()
+        advanceModals()
     }
 
     fun selectViewedMission(missionId: String) {
@@ -833,19 +883,12 @@ class HabitatViewModel(
         _uiState.update { it.copy(selectedAlertId = null) }
     }
 
-    fun dismissPopupAlert() {
-        _uiState.update { it.copy(popupAlert = null) }
-    }
+    fun dismissPopupAlert() = releasePopup()
 
     fun viewPopupAlert() {
-        _uiState.update { state ->
-            val alert = state.popupAlert
-            state.copy(
-                selectedAlertId = alert?.id,
-                popupAlert = null,
-                screen = Screen.Alerts,
-            )
-        }
+        val alert = _uiState.value.popupAlert ?: return
+        _uiState.update { it.copy(selectedAlertId = alert.id, screen = Screen.Alerts) }
+        releasePopup()
         persistNavigation()
     }
 
@@ -858,6 +901,7 @@ class HabitatViewModel(
     }
 
     companion object {
+        private const val KEY_PENDING_ALERTS = "pending_alert_ids"
         private const val KEY_CONNECT_STEP = "connect_step"
         private const val KEY_SELECTED_ROBOT = "selected_robot"
         private const val KEY_SCREEN = "screen"

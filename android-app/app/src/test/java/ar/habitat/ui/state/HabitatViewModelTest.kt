@@ -290,6 +290,169 @@ class HabitatViewModelTest {
         assertEquals(listOf("caida", "bloqueo"), notifier.notified.map { it.id })
     }
 
+    private suspend fun TestScope.queueVm(handle: SavedStateHandle = SavedStateHandle()): HabitatViewModel {
+        factory.remote.initialAlerts = emptyList()
+        return vm(handle).also { it.connect("http://robot:8000"); runCurrent() }
+    }
+
+    @Test fun `queue retains visible alert and waits exactly two seconds`() = runTest(dispatcher) {
+        val vm = queueVm()
+        factory.remote.pushAlert(alert("first", AlertSeverity.Warning)); runCurrent()
+        factory.remote.pushAlert(alert("second")); runCurrent()
+        assertEquals("first", vm.uiState.value.popupAlert?.id)
+        vm.dismissPopupAlert(); runCurrent()
+        advanceTimeBy(1_999); runCurrent()
+        assertNull(vm.uiState.value.popupAlert)
+        factory.remote.pushAlert(alert("third")); runCurrent()
+        assertNull(vm.uiState.value.popupAlert)
+        advanceTimeBy(1); runCurrent()
+        assertEquals("second", vm.uiState.value.popupAlert?.id)
+        vm.dismissPopupAlert(); advanceTimeBy(2_000); runCurrent()
+        assertEquals("third", vm.uiState.value.popupAlert?.id)
+        assertTrue(factory.remote.sent.isEmpty())
+    }
+
+    @Test fun `queue critical priority FIFO ignores timestamp edits and reordered snapshots`() = runTest(dispatcher) {
+        val vm = queueVm()
+        vm.requestCommand(Command.C06)
+        val warning = alert("warning", AlertSeverity.Warning)
+        val first = alert("first").copy(occurredAtMs = 9_000)
+        val second = alert("second").copy(occurredAtMs = 1_000)
+        factory.remote.pushAlert(warning); runCurrent()
+        factory.remote.pushAlert(first); runCurrent()
+        factory.remote.pushAlert(second); runCurrent()
+        factory.remote.pushAlerts(listOf(second, warning, first.copy(occurredAtMs = 99_000))); runCurrent()
+        assertEquals(Command.C06, vm.uiState.value.pendingDialog?.command)
+        assertNull(vm.uiState.value.popupAlert)
+        vm.dismissDialog(); runCurrent()
+        assertEquals("first", vm.uiState.value.popupAlert?.id)
+        vm.dismissPopupAlert(); advanceTimeBy(2_000); runCurrent()
+        assertEquals("second", vm.uiState.value.popupAlert?.id)
+        vm.dismissPopupAlert(); advanceTimeBy(2_000); runCurrent()
+        assertEquals("warning", vm.uiState.value.popupAlert?.id)
+    }
+
+    @Test fun `queue discards acknowledged inactive and missing IDs detects same count replacement`() = runTest(dispatcher) {
+        val vm = queueVm()
+        vm.requestCommand(Command.C06)
+        factory.remote.pushAlerts(listOf(alert("ack"), alert("inactive"), alert("missing"))); runCurrent()
+        factory.remote.pushAlerts(listOf(alert("ack", acknowledged = true), alert("inactive").copy(active = false), alert("new"))); runCurrent()
+        vm.dismissDialog(); runCurrent()
+        assertEquals("new", vm.uiState.value.popupAlert?.id)
+        vm.dismissPopupAlert(); advanceTimeBy(2_000); runCurrent()
+        factory.remote.pushChecks(true); runCurrent()
+        assertNull(vm.uiState.value.popupAlert)
+    }
+
+    @Test fun `queue command intent during popup waits and existing confirmation cannot be replaced`() = runTest(dispatcher) {
+        val vm = queueVm()
+        factory.remote.pushAlert(alert("visible")); runCurrent()
+        vm.requestCommand(Command.C06)
+        assertNull(vm.uiState.value.pendingDialog)
+        assertEquals("visible", vm.uiState.value.popupAlert?.id)
+        vm.dismissPopupAlert(); runCurrent()
+        assertEquals(Command.C06, vm.uiState.value.pendingDialog?.command)
+        vm.requestCommand(Command.C05)
+        assertEquals(Command.C06, vm.uiState.value.pendingDialog?.command)
+        factory.remote.pushAlert(alert("waiting")); runCurrent()
+        advanceTimeBy(2_000); runCurrent()
+        assertNull(vm.uiState.value.popupAlert)
+        vm.confirmDialog(); runCurrent()
+        assertEquals(Command.C05, vm.uiState.value.pendingDialog?.command)
+        vm.dismissDialog(); runCurrent()
+        assertEquals("waiting", vm.uiState.value.popupAlert?.id)
+        assertEquals(1, factory.remote.sent.size)
+    }
+
+    @Test fun `queue restores only eligible pending IDs not commands or baseline alerts`() = runTest(dispatcher) {
+        val handle = SavedStateHandle()
+        val first = queueVm(handle)
+        first.requestCommand(Command.C06)
+        factory.remote.pushAlerts(listOf(alert("keep"), alert("stale"))); runCurrent()
+        first.viewModelScope.cancel()
+        factory.remote.pushAlerts(listOf(alert("keep"), alert("stale", acknowledged = true), alert("baseline"))); runCurrent()
+        val restored = vm(handle)
+        assertNull(restored.uiState.value.pendingDialog)
+        assertEquals("keep", restored.uiState.value.popupAlert?.id)
+        restored.dismissPopupAlert(); advanceTimeBy(2_000); runCurrent()
+        assertNull(restored.uiState.value.popupAlert)
+        assertTrue(factory.remote.sent.isEmpty())
+    }
+
+    @Test fun `queue disconnect confirmation waits for popup then cleans pending and cooldown`() = runTest(dispatcher) {
+        val vm = queueVm()
+        factory.remote.pushAlert(alert("visible")); runCurrent()
+        vm.requestDisconnect()
+        assertFalse(vm.uiState.value.disconnectConfirmPending)
+        vm.dismissPopupAlert(); runCurrent()
+        assertTrue(vm.uiState.value.disconnectConfirmPending)
+        factory.remote.pushAlert(alert("waiting")); runCurrent()
+        vm.dismissDisconnect(); runCurrent()
+        advanceTimeBy(1_999); runCurrent()
+        assertNull(vm.uiState.value.popupAlert)
+        vm.requestDisconnect(); vm.confirmDisconnect(); runCurrent()
+        advanceTimeBy(1); runCurrent()
+        assertNull(vm.uiState.value.popupAlert)
+        assertNull(vm.uiState.value.pendingDialog)
+        assertFalse(vm.uiState.value.connected)
+        assertTrue(factory.remote.sent.isEmpty())
+    }
+
+    @Test fun `queue viewing popup closes without acknowledgement and starts quiet gap`() = runTest(dispatcher) {
+        val vm = queueVm()
+        factory.remote.pushAlerts(listOf(alert("view"), alert("next"))); runCurrent()
+        vm.viewPopupAlert(); runCurrent()
+        assertEquals("view", vm.uiState.value.selectedAlertId)
+        assertEquals(Screen.Alerts, vm.uiState.value.screen)
+        assertTrue(vm.uiState.value.domain.alerts.none { it.acknowledged })
+        assertTrue(factory.remote.sent.isEmpty())
+        advanceTimeBy(1_999); runCurrent()
+        assertNull(vm.uiState.value.popupAlert)
+        advanceTimeBy(1); runCurrent()
+        assertEquals("next", vm.uiState.value.popupAlert?.id)
+    }
+
+    @Test fun `queue confirmation finishing during cooldown cannot start next alert early`() = runTest(dispatcher) {
+        val vm = queueVm()
+        factory.remote.pushAlert(alert("visible")); runCurrent()
+        vm.dismissPopupAlert(); runCurrent()
+        vm.requestCommand(Command.C06)
+        factory.remote.pushAlert(alert("waiting")); runCurrent()
+        advanceTimeBy(1_000); runCurrent()
+        vm.confirmDialog(); runCurrent()
+        assertNull(vm.uiState.value.popupAlert)
+        advanceTimeBy(999); runCurrent()
+        assertNull(vm.uiState.value.popupAlert)
+        advanceTimeBy(1); runCurrent()
+        assertEquals("waiting", vm.uiState.value.popupAlert?.id)
+        assertEquals(1, factory.remote.sent.size)
+    }
+
+    @Test fun `queue stale alerts do not interrupt confirmation and disconnect intent waits`() = runTest(dispatcher) {
+        val vm = queueVm()
+        vm.requestCommand(Command.C06)
+        factory.remote.pushAlert(alert("stale")); runCurrent()
+        vm.requestDisconnect()
+        factory.remote.pushAlerts(listOf(alert("stale", acknowledged = true))); runCurrent()
+        assertEquals(Command.C06, vm.uiState.value.pendingDialog?.command)
+        assertFalse(vm.uiState.value.disconnectConfirmPending)
+        assertNull(vm.uiState.value.popupAlert)
+        vm.dismissDialog(); runCurrent()
+        assertTrue(vm.uiState.value.disconnectConfirmPending)
+        vm.dismissDisconnect(); runCurrent()
+        assertNull(vm.uiState.value.popupAlert)
+        assertTrue(factory.remote.sent.isEmpty())
+    }
+
+    @Test fun `queue new connection seeds old alerts without opening popups`() = runTest(dispatcher) {
+        factory.remote.initialAlerts = listOf(alert("old1"), alert("old2"), alert("old3"))
+        val vm = vm()
+        vm.connect("http://robot:8000"); runCurrent()
+        assertNull(vm.uiState.value.popupAlert)
+        factory.remote.pushAlert(alert("new")); runCurrent()
+        assertEquals("new", vm.uiState.value.popupAlert?.id)
+    }
+
     private val g1 = DiscoveredRobot("Habitat · notebook", "http://192.168.0.15:8000", "mujoco")
     private val g1b = DiscoveredRobot("Habitat · lab", "http://192.168.0.20:8000", "mujoco")
 
@@ -782,7 +945,10 @@ class FakeRepository : HabitatRepository {
     /** Alertas que el backend ya tiene al conectar; null = las del estado de demo. */
     var initialAlerts: List<AlertItem>? = null
     fun pushAlert(alert: AlertItem) {
-        flow.value = flow.value!!.let { it.copy(state = it.state.copy(alerts = it.state.alerts + alert)) }
+        pushAlerts(flow.value!!.state.alerts + alert)
+    }
+    fun pushAlerts(alerts: List<AlertItem>) {
+        flow.value = flow.value!!.let { it.copy(state = it.state.copy(alerts = alerts)) }
     }
     fun pushActiveMission(stuck: Boolean = false) {
         flow.value = flow.value!!.let { snap ->

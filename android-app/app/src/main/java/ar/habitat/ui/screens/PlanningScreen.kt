@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -57,7 +58,7 @@ fun PlanningScreen(
                 onBack = onBack,
                 action = {
                     StatusPill(
-                        text = stringResource(R.string.plan_points_count, property?.route?.size ?: 0),
+                        text = pluralStringResource(R.plurals.plan_points_count, property?.route?.size ?: 0, property?.route?.size ?: 0),
                         tone = PillTone.Neutral,
                     )
                 },

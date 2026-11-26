@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -129,7 +130,7 @@ private fun ReportSheetBody(
                 )
                 Spacer(modifier = Modifier.height(Spacing.sm))
                 Text(
-                    text = stringResource(R.string.report_summary, report.progress, report.totalObstacles),
+                    text = pluralStringResource(R.plurals.report_summary, report.totalObstacles, report.progress, report.totalObstacles),
                     style = MaterialTheme.typography.bodyLarge,
                     color = HabitatTheme.colors.onHero.copy(alpha = 0.72f),
                 )

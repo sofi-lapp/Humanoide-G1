@@ -37,7 +37,7 @@ fun InspectionProgressHeader(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.mission_current_point).uppercase(),
+                    text = stringResource(R.string.mission_current_point),
                     style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
                     color = HabitatTheme.colors.textMuted,
                 )
@@ -61,7 +61,7 @@ fun InspectionProgressHeader(
                 )
             }
         }
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(Spacing.md))
         // Relleno HabitatTheme.colors.accentStrong sobre HabitatTheme.colors.progressTrack: ≥3:1 (WCAG 1.4.11); TalkBack lo lee como barra de progreso
         Box(
             modifier = Modifier

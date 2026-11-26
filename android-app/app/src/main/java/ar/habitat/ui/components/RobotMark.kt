@@ -1,5 +1,7 @@
 package ar.habitat.ui.components
 
+import androidx.compose.material3.MaterialTheme
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -25,8 +27,8 @@ fun RobotMark(
 ) {
     val containerSize = if (compact) 48.dp else 96.dp
     val imageSize = if (compact) 46.dp else 91.dp
-    val outerShape = RoundedCornerShape(22.dp)
-    val innerShape = RoundedCornerShape(14.dp)
+    val outerShape = MaterialTheme.shapes.large
+    val innerShape = MaterialTheme.shapes.small
 
     Box(
         modifier = modifier

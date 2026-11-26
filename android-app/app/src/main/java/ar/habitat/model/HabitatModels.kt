@@ -221,7 +221,8 @@ data class DomainState(
     val lastUpdateMs: Long = System.currentTimeMillis(),
     val movement: Boolean = false,
     val location: String = "P",
-    val checks: Boolean = false,
+    var checks: Boolean = false,
+    val checksPropertyId: String? = null,
     val reconciled: Boolean = true,
     val returnPossible: Boolean = true,
     val scenario: Scenario = Scenario.Normal,
@@ -232,4 +233,9 @@ data class DomainState(
     val nextStepMs: Long = System.currentTimeMillis() + 1000L,
     /** Ambientes del plano cargado (los publica el backend según el robot); null = sin plano, vale cualquiera. */
     val availableRooms: List<String>? = null,
-)
+) {
+    init {
+        // Cachés anteriores solo guardaban un booleano global: no prueban qué vivienda se comprobó.
+        if (checksPropertyId.isNullOrBlank() || properties.none { it.id == checksPropertyId }) checks = false
+    }
+}

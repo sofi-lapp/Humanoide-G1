@@ -14,7 +14,7 @@ Integrantes: Santiago Baldassare · Sofía Lappano · Valentino Tomás Ruiz · M
 ```
 
 - **La app no decide**: muestra lo que publica el backend y manda intenciones (C01 iniciar … C07 reconocer alerta). Sin backend corre en **modo demo**, con el mismo dominio dentro del teléfono.
-- **Alertas críticas fuera de la app**: si el operador cambió de app, una caída, un paso bloqueado o un enlace perdido llegan también como notificación del sistema (el permiso se pide en Android 13+ después de conectar). Funciona mientras el proceso sigue vivo en segundo plano (el WebSocket sigue recibiendo); si Android lo mata, haría falta un *foreground service*, que queda fuera de alcance para no mantener una conexión permanente con notificación fija.
+- **Alertas críticas fuera de la app**: durante una inspección remota activa, un *foreground service* de tipo `connectedDevice` mantiene el monitoreo y el único WebSocket compartido con la Activity. Usa un aviso silencioso separado de las alertas críticas y se libera al terminar, cancelar, abortar o desconectar. Sin permiso de notificaciones no se prometen alertas del sistema. Un proceso nuevo empieza desconectado, sin restaurar movimiento ni reinicio `START_STICKY`. La verificación independiente incluyó una falla física controlada de MuJoCo después de HOME +27 s, no una certificación de estabilidad natural. Ver [arquitectura, permisos y límites del monitoreo Android](android-app/README.md).
 - **El dominio no conoce al robot**: pide al `RobotAdapter` que avance y recibe lo observado. Cambiar el simulador por el G1 real no toca ni el dominio ni la app.
 
 | Carpeta | Qué hay |

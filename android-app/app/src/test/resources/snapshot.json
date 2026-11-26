@@ -425,7 +425,7 @@
                 "createdAtMs": 1795563402114,
                 "updatedAtMs": 1795563404291,
                 "reason": "",
-                "effect": "efecto verificado en telemetr\u00eda simulada",
+                "effect": "efecto verificado en la telemetría",
                 "args": {
                     "property": {
                         "id": "p-balcon",
@@ -454,7 +454,7 @@
                 "createdAtMs": 1795563433869,
                 "updatedAtMs": 1795563436012,
                 "reason": "",
-                "effect": "efecto verificado en telemetr\u00eda simulada",
+                "effect": "efecto verificado en la telemetría",
                 "args": {
                     "property": null,
                     "confirmed": false,
@@ -471,7 +471,7 @@
                 "createdAtMs": 1795563458613,
                 "updatedAtMs": 1795563460683,
                 "reason": "",
-                "effect": "efecto verificado en telemetr\u00eda simulada",
+                "effect": "efecto verificado en la telemetría",
                 "args": {
                     "property": null,
                     "confirmed": true,
@@ -488,7 +488,7 @@
                 "createdAtMs": 1795563534236,
                 "updatedAtMs": 1795563536262,
                 "reason": "",
-                "effect": "efecto verificado en telemetr\u00eda simulada",
+                "effect": "efecto verificado en la telemetría",
                 "args": {
                     "property": {
                         "id": "p-fondo",
@@ -517,7 +517,7 @@
                 "createdAtMs": 1795563656129,
                 "updatedAtMs": 1795563658607,
                 "reason": "",
-                "effect": "efecto verificado en telemetr\u00eda simulada",
+                "effect": "efecto verificado en la telemetría",
                 "args": {
                     "property": null,
                     "confirmed": true,
@@ -636,7 +636,7 @@
             {
                 "id": "e-10",
                 "atMs": 1795563404291,
-                "text": "o-6: efecto verificado en telemetr\u00eda simulada",
+                "text": "o-6: efecto verificado en la telemetría",
                 "missionId": "m-8"
             },
             {
@@ -654,7 +654,7 @@
             {
                 "id": "e-14",
                 "atMs": 1795563409763,
-                "text": "Causa de paso/demora/estabilizaci\u00f3n resuelta simuladamente; no reanuda.",
+                "text": "Causa de paso/demora/estabilizaci\u00f3n resuelta; no reanuda.",
                 "missionId": "m-8"
             },
             {
@@ -672,7 +672,7 @@
             {
                 "id": "e-18",
                 "atMs": 1795563436012,
-                "text": "o-15: efecto verificado en telemetr\u00eda simulada",
+                "text": "o-15: efecto verificado en la telemetría",
                 "missionId": "m-8"
             },
             {
@@ -696,7 +696,7 @@
             {
                 "id": "e-24",
                 "atMs": 1795563460683,
-                "text": "o-21: efecto verificado en telemetr\u00eda simulada",
+                "text": "o-21: efecto verificado en la telemetría",
                 "missionId": "m-8"
             },
             {
@@ -726,7 +726,7 @@
             {
                 "id": "e-31",
                 "atMs": 1795563536262,
-                "text": "o-27: efecto verificado en telemetr\u00eda simulada",
+                "text": "o-27: efecto verificado en la telemetría",
                 "missionId": "m-29"
             },
             {
@@ -756,7 +756,7 @@
             {
                 "id": "e-38",
                 "atMs": 1795563658607,
-                "text": "o-35: efecto verificado en telemetr\u00eda simulada",
+                "text": "o-35: efecto verificado en la telemetría",
                 "missionId": "m-29"
             },
             {

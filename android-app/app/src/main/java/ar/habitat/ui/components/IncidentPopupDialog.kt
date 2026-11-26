@@ -1,8 +1,11 @@
 package ar.habitat.ui.components
 
+import ar.habitat.ui.state.ui
 import android.media.AudioManager
 import android.media.ToneGenerator
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -84,133 +87,103 @@ fun IncidentPopupDialog(
                 .padding(horizontal = 16.dp, vertical = 20.dp),
             contentAlignment = Alignment.TopCenter,
         ) {
+            // Superficie del tema (clara u oscura): el rojo/ámbar queda solo en franja, ícono y botón principal.
             Surface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 420.dp),
-                shape = RoundedCornerShape(26.dp),
-                color = HabitatTheme.colors.popupSurface,
-                border = BorderStroke(1.dp, HabitatTheme.colors.popupOutline),
+                shape = MaterialTheme.shapes.large,
+                color = HabitatTheme.colors.surface,
+                border = BorderStroke(1.dp, HabitatTheme.colors.cardBorder),
                 shadowElevation = 14.dp,
             ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    // 4dp colored top bar
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(4.dp)
                             .background(stripeColor),
                     )
-                    Column(modifier = Modifier.padding(20.dp)) {
+                    Column(modifier = Modifier.padding(start = 20.dp, end = 12.dp, top = 12.dp, bottom = 20.dp)) {
+                        // Ícono, severidad y cierre en una fila: el título de abajo arranca en el mismo borde izquierdo.
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            verticalAlignment = Alignment.Top,
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .size(40.dp)
+                                    .clip(MaterialTheme.shapes.small)
                                     .background(iconBoxBg),
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Icon(
                                     imageVector = if (isCritical) Icons.Outlined.GppMaybe else Icons.Outlined.WarningAmber,
-                                    contentDescription = alert.severity.label,
+                                    contentDescription = null,
                                     tint = iconTint,
-                                    modifier = Modifier.size(24.dp),
+                                    modifier = Modifier.size(IconSize.row),
                                 )
                             }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
+                            Text(
+                                text = alert.severity.label.ui(),
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = if (isCritical) HabitatTheme.colors.error else HabitatTheme.colors.warningAccent,
+                            )
+                            // Área táctil de 48dp con el círculo visible de 32dp
+                            Box(
+                                modifier = Modifier
+                                    .size(48.dp)
+                                    .clip(CircleShape)
+                                    .clickable(role = Role.Button, onClick = onClose),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(32.dp)
+                                        .clip(CircleShape)
+                                        .background(HabitatTheme.colors.onSurface.copy(alpha = 0.08f)),
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    Text(
-                                        text = stringResource(R.string.alerts_popup_eyebrow).uppercase(),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = labelColor,
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = stringResource(R.string.cd_close),
+                                        tint = HabitatTheme.colors.onSurface,
+                                        modifier = Modifier.size(IconSize.inline),
                                     )
-                                    // Área táctil de 48dp con el círculo visible de 32dp
-                                    Box(
-                                        modifier = Modifier
-                                            .size(48.dp)
-                                            .clip(CircleShape)
-                                            .clickable(role = Role.Button, onClick = onClose),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .size(32.dp)
-                                                .clip(CircleShape)
-                                                .background(HabitatTheme.colors.onHero.copy(alpha = 0.10f)),
-                                            contentAlignment = Alignment.Center,
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.Close,
-                                                contentDescription = stringResource(R.string.cd_close),
-                                                tint = HabitatTheme.colors.onHero,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                        }
-                                    }
                                 }
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = alert.text,
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = HabitatTheme.colors.onHero,
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = alert.severity.label,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = HabitatTheme.colors.onHero.copy(alpha = 0.55f),
-                                )
                             }
                         }
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = stringResource(R.string.alerts_popup_body),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = HabitatTheme.colors.onHero.copy(alpha = 0.75f),
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            OutlinedButton(
-                                onClick = onClose,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 44.dp),
-                                shape = RoundedCornerShape(16.dp),
-                                border = BorderStroke(1.dp, HabitatTheme.colors.onHero.copy(alpha = 0.15f)),
-                                colors = ButtonDefaults.outlinedButtonColors(
-                                    contentColor = HabitatTheme.colors.onHero.copy(alpha = 0.75f),
-                                ),
+                        Column(modifier = Modifier.padding(end = 8.dp)) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = alert.text.ui(),
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = HabitatTheme.colors.onSurface,
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = stringResource(R.string.alerts_popup_body),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = HabitatTheme.colors.textSubtle,
+                            )
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                             ) {
-                                Text(
+                                HabitatButton(
                                     text = stringResource(R.string.alerts_popup_close),
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    onClick = onClose,
+                                    tone = ButtonTone.Secondary,
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
                                 )
-                            }
-                            Button(
-                                onClick = onViewAlert,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .defaultMinSize(minHeight = 44.dp),
-                                shape = RoundedCornerShape(16.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = iconBoxBg,
-                                    contentColor = iconTint,
-                                ),
-                            ) {
-                                Text(
+                                HabitatButton(
                                     text = stringResource(R.string.alerts_popup_view),
-                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
+                                    onClick = onViewAlert,
+                                    tone = if (isCritical) ButtonTone.Danger else ButtonTone.Primary,
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
                                 )
                             }
                         }

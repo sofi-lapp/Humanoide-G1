@@ -13,7 +13,7 @@ class MissionOperatorTest {
     private val t0 = 1_700_000_000_000L
 
     private fun started(args: CommandArgs): ar.habitat.model.Mission {
-        var s = HabitatDomain.transition(MockData.createDemoState(t0), DomainAction.SetChecks(true), t0)
+        var s = HabitatDomain.transition(MockData.createDemoState(t0), DomainAction.SetChecks(true, args.property?.id), t0)
         s = HabitatDomain.transition(s, DomainAction.SendCommand(Command.C01, args), t0)
         s = HabitatDomain.transition(s, DomainAction.Tick, t0 + 1_000) // el robot acepta la orden
         return s.missions.last()

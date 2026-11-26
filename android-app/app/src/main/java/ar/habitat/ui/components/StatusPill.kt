@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import ar.habitat.model.PillTone
+import ar.habitat.ui.state.ui
 import ar.habitat.ui.theme.*
 
 @Composable
@@ -29,14 +30,14 @@ fun StatusPill(
         PillTone.Neutral -> HabitatTheme.colors.disabledContainer to HabitatTheme.colors.onSurfaceVariant
     }
     Surface(
-        modifier = modifier.defaultMinSize(minHeight = 30.dp),
+        modifier = modifier.defaultMinSize(minHeight = 32.dp),
         shape = CircleShape,
         color = bg,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
             if (showDot) {
                 Box(
@@ -47,7 +48,7 @@ fun StatusPill(
                 )
             }
             Text(
-                text = text,
+                text = text.ui(),
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = fg,
             )

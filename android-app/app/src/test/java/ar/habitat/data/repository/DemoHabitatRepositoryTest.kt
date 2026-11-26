@@ -33,7 +33,7 @@ class DemoHabitatRepositoryTest {
         var now = 1_000L
         val repo = DemoHabitatRepository(FakeCache(), backgroundScope, clock = { now }, seed = { seed }, operator = "Martina")
         repo.start()
-        repo.dispatch(DomainAction.SetChecks(true))
+        repo.dispatch(DomainAction.SetChecks(true, seed.properties.first().id))
         val prop = seed.properties.first()
         assertTrue(repo.dispatch(DomainAction.SendCommand(Command.C01, CommandArgs(property = prop))).isSuccess)
         now = 2_500L

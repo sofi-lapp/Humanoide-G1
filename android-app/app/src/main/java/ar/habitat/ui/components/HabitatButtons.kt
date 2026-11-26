@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,8 +33,9 @@ fun HabitatButton(
     tone: ButtonTone = ButtonTone.Primary,
     enabled: Boolean = true,
     icon: ImageVector? = null,
+    loading: Boolean = false,
 ) {
-    val contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
+    val contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm)
     val baseModifier = modifier.defaultMinSize(minHeight = 48.dp)
 
     if (tone == ButtonTone.Secondary) {
@@ -50,11 +53,11 @@ fun HabitatButton(
             ),
             contentPadding = contentPadding,
         ) {
-            ButtonLabel(text = text, icon = icon)
+            ButtonLabel(text = text, icon = icon, loading = loading)
         }
     } else {
-        val container = if (tone == ButtonTone.Danger) HabitatTheme.colors.error else HabitatTheme.colors.primary
-        val content = if (tone == ButtonTone.Danger) HabitatTheme.colors.onError else HabitatTheme.colors.onPrimary
+        val container = if (tone == ButtonTone.Danger) HabitatTheme.colors.danger else HabitatTheme.colors.primary
+        val content = if (tone == ButtonTone.Danger) HabitatTheme.colors.onDanger else HabitatTheme.colors.onPrimary
         Button(
             onClick = onClick,
             modifier = baseModifier,
@@ -73,18 +76,22 @@ fun HabitatButton(
             ),
             contentPadding = contentPadding,
         ) {
-            ButtonLabel(text = text, icon = icon)
+            ButtonLabel(text = text, icon = icon, loading = loading)
         }
     }
 }
 
 @Composable
-private fun RowScope.ButtonLabel(text: String, icon: ImageVector?) {
-    if (icon != null) {
+private fun RowScope.ButtonLabel(text: String, icon: ImageVector?, loading: Boolean) {
+    if (loading) {
+        // El progreso va dentro del botón: nunca un indicador flotante suelto en la pantalla.
+        CircularProgressIndicator(modifier = Modifier.size(IconSize.inline), strokeWidth = 2.dp, color = LocalContentColor.current)
+        Spacer(modifier = Modifier.width(8.dp))
+    } else if (icon != null) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            modifier = Modifier.size(17.dp),
+            modifier = Modifier.size(IconSize.inline),
         )
         Spacer(modifier = Modifier.width(8.dp))
     }
@@ -92,7 +99,6 @@ private fun RowScope.ButtonLabel(text: String, icon: ImageVector?) {
         text = text,
         style = MaterialTheme.typography.labelLarge,
         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
+        softWrap = true,
     )
 }

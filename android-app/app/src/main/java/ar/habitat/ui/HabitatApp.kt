@@ -13,6 +13,8 @@ import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -23,6 +25,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,23 +48,46 @@ import ar.habitat.model.CommandArgs
 import ar.habitat.model.Screen
 import ar.habitat.ui.components.ActionErrorBanner
 import ar.habitat.ui.components.ConfirmationDialog
+import ar.habitat.ui.components.HabitatAlertDialog
 import ar.habitat.ui.components.IncidentPopupDialog
+import ar.habitat.ui.components.AutoFitText
+import ar.habitat.ui.components.rememberAutoFitGroup
+import androidx.compose.ui.platform.LocalConfiguration
 import ar.habitat.ui.components.OfflineCacheBanner
+import ar.habitat.ui.components.GlobalStopBar
+import ar.habitat.ui.components.LocalTopBarNotices
 import ar.habitat.ui.notifications.NotificationPermissionPrompt
 import ar.habitat.ui.notifications.openNotificationSettings
 import ar.habitat.ui.notifications.rememberNotificationsEnabled
 import ar.habitat.ui.screens.*
+import ar.habitat.ui.state.ConnectStep
 import ar.habitat.ui.state.HabitatViewModel
 import ar.habitat.ui.state.PropertySheetMode
-import ar.habitat.ui.theme.HabitatTheme
+import ar.habitat.ui.theme.*
 
 @Composable
 fun HabitatApp(viewModel: HabitatViewModel) {
     // Con lifecycle: la pantalla deja de colectar estados cuando la app no está visible.
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val window = (LocalContext.current as? android.app.Activity)?.window
+    val darkTheme = androidx.compose.foundation.isSystemInDarkTheme()
+    androidx.compose.runtime.SideEffect {
+        window?.let {
+            // Conectar siempre tiene un hero oscuro detrás de la barra, incluso en tema claro.
+            androidx.core.view.WindowCompat.getInsetsController(it, it.decorView)
+                .isAppearanceLightStatusBars = state.connected && !darkTheme
+        }
+    }
 
     if (!state.connected) {
+        // Atrás en el paso del robot vuelve al del nombre; en el primero sale de la app como siempre.
+        BackHandler(enabled = state.connectStep == ConnectStep.Robot && !state.connecting) {
+            viewModel.backToOperatorStep()
+        }
         ConnectScreen(
+            step = state.connectStep,
+            onContinue = viewModel::continueToRobotStep,
+            onChangeOperator = viewModel::backToOperatorStep,
             onConnect = viewModel::connect,
             connecting = state.connecting,
             error = state.connectError,
@@ -70,6 +96,7 @@ fun HabitatApp(viewModel: HabitatViewModel) {
             initialPairingCode = state.pairingCode,
             discoveredRobots = state.discoveredRobots,
             discovering = state.discovering,
+            onSearchAgain = viewModel::searchAgain,
         )
         return
     }
@@ -95,6 +122,21 @@ fun HabitatApp(viewModel: HabitatViewModel) {
         // Scaffold reserva el espacio de la barra inferior: las pantallas reciben innerPadding.
         // Sin topBar, cada pantalla sigue manejando la barra de estado (TopBar); por eso no se
         // pasan insets al contenido y la NavigationBar consume el inset de navegación.
+        CompositionLocalProvider(LocalTopBarNotices provides {
+            if (state.needsReconnect || state.actionError != null) {
+                Column(modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.sm)) {
+                    if (state.needsReconnect) {
+                        OfflineCacheBanner(
+                            cached = state.dataSource == DataSource.Cache,
+                            reconnecting = state.connecting,
+                            onReconnect = viewModel::reconnect,
+                            onGoToConnect = if (state.canDisconnect) viewModel::requestDisconnect else null,
+                        )
+                    }
+                    state.actionError?.let { ActionErrorBanner(message = it, onDismiss = viewModel::dismissActionError) }
+                }
+            }
+        }) {
         Scaffold(
             modifier = Modifier
                 .fillMaxSize()
@@ -102,11 +144,22 @@ fun HabitatApp(viewModel: HabitatViewModel) {
             containerColor = HabitatTheme.colors.surface,
             contentWindowInsets = WindowInsets(0, 0, 0, 0),
             bottomBar = {
-                HabitatNavigationBar(
-                    currentScreen = state.screen,
-                    alertCount = state.unacknowledgedCount,
-                    onNavigate = viewModel::navigate,
-                )
+                Column {
+                    if (state.showStopBar) {
+                        GlobalStopBar(
+                            stopReason = HabitatDomain.disabledReason(
+                                state.domain, Command.C06, state.nowMs, CommandArgs(confirmed = true),
+                            ),
+                            onRequestCommand = { viewModel.requestCommand(it) },
+                            modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs),
+                        )
+                    }
+                    HabitatNavigationBar(
+                        currentScreen = state.screen,
+                        alertCount = state.activeCausesCount,
+                        onNavigate = viewModel::navigate,
+                    )
+                }
             },
         ) { innerPadding ->
             val screenModifier = Modifier.padding(innerPadding)
@@ -117,14 +170,22 @@ fun HabitatApp(viewModel: HabitatViewModel) {
                     battery = state.domain.battery,
                     linkOnline = state.domain.link,
                     freshness = state.freshness,
-                    latencyLabel = state.latencyLabel,
+                    latencyLabel = state.compactLinkLabel,
                     robotState = state.domain.robot,
                     warning = state.domain.warning,
                     locked = state.locked,
                     onSelectProperty = { viewModel.selectPropertyForPlan(it.id) },
                     onCreateProperty = viewModel::openCreatePropertySheet,
                     onEditProperty = viewModel::openEditPropertySheet,
-                    onRepeatRobotScan = viewModel::onDisconnectToScan,
+                    onRepeatRobotScan = viewModel::requestDisconnect,
+                    canDisconnect = state.canDisconnect,
+                    linkLost = state.needsReconnect,
+                    onGoToInspection = { viewModel.navigate(Screen.Mission) },
+                    storageLabel = stringResource(when {
+                        state.dataSource == DataSource.Cache -> R.string.storage_cached
+                        state.isRemote -> R.string.storage_remote
+                        else -> R.string.storage_demo
+                    }),
                     modifier = screenModifier,
                 )
 
@@ -165,6 +226,8 @@ fun HabitatApp(viewModel: HabitatViewModel) {
                     onDispatchSimulator = viewModel::dispatchDomain,
                     onRecoveryPresenceChange = viewModel::setRecoveryPresence,
                     onRecoverRobot = viewModel::recoverRobot,
+                    onClearPathPresenceChange = viewModel::setClearPathPresence,
+                    onClearPath = viewModel::confirmPathCleared,
                     onOpenReport = viewModel::openMissionReport,
                     modifier = screenModifier,
                 )
@@ -186,6 +249,21 @@ fun HabitatApp(viewModel: HabitatViewModel) {
                     modifier = screenModifier,
                 )
             }
+        }
+
+        }
+
+        if (state.disconnectConfirmPending) {
+            HabitatAlertDialog(
+                title = stringResource(R.string.disconnect_title),
+                text = stringResource(if (state.needsReconnect) R.string.disconnect_guidance_offline else R.string.disconnect_guidance),
+                confirmText = stringResource(R.string.disconnect_confirm),
+                onConfirm = viewModel::confirmDisconnect,
+                dismissText = stringResource(R.string.disconnect_cancel),
+                onDismiss = viewModel::dismissDisconnect,
+                destructive = true,
+                confirmEnabled = state.canDisconnect,
+            )
         }
 
         if (state.propertySheetMode != PropertySheetMode.Closed) {
@@ -238,16 +316,6 @@ fun HabitatApp(viewModel: HabitatViewModel) {
                 onClose = viewModel::dismissPopupAlert,
                 onViewAlert = viewModel::viewPopupAlert,
             )
-        }
-
-        Column(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(horizontal = 12.dp, vertical = 8.dp),
-        ) {
-            if (state.dataSource == DataSource.Cache) OfflineCacheBanner()
-            state.actionError?.let { ActionErrorBanner(message = it, onDismiss = viewModel::dismissActionError) }
         }
 
         state.pendingDialog?.let { dialog ->
@@ -304,6 +372,8 @@ private fun HabitatNavigationBar(
         unselectedIconColor = HabitatTheme.colors.onSurfaceVariant,
         unselectedTextColor = HabitatTheme.colors.onSurfaceVariant,
     )
+    // Un único factor de achique para las cuatro etiquetas: con fuente grande todas miden igual
+    val labelGroup = rememberAutoFitGroup(LocalConfiguration.current.fontScale)
     NavigationBar(containerColor = HabitatTheme.colors.navigationBar) {
         navDestinations.forEach { dest ->
             // Planificación pertenece al flujo de Inspección
@@ -327,15 +397,14 @@ private fun HabitatNavigationBar(
                     }
                 },
                 label = {
-                    Text(
+                    AutoFitText(
                         text = stringResource(dest.labelRes),
-                        // 11sp y sin tracking (como antes) para que "Propiedades" entre en 4 pestañas
+                        // Una línea que se achica solo si hace falta: la palabra nunca se parte (escala de fuente 1.5)
                         style = MaterialTheme.typography.labelSmall.copy(
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         ),
-                        letterSpacing = 0.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        group = labelGroup,
                     )
                 },
                 colors = itemColors,

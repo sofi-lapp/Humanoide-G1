@@ -35,8 +35,11 @@ data class Snapshot(
     val state: DomainState,
 )
 
-/** Pedido y respuesta de `POST /api/session`: un solo operador manda órdenes; el token va en cada una. */
-data class SessionRequest(val operator: String, val code: String? = null)
+/**
+ * Pedido y respuesta de `POST /api/session`: un solo operador manda órdenes; el token va en cada una. La sesión es
+ * del dispositivo ([deviceId], aleatorio y guardado en DataStore): solo este teléfono la reabre mientras esté viva.
+ */
+data class SessionRequest(val operator: String, val deviceId: String, val code: String? = null)
 data class Session(val token: String, val operator: String)
 
 const val SESSION_HEADER = "X-Habitat-Session"
@@ -156,13 +159,14 @@ private fun argsBody(a: CommandArgs) = buildMap {
 internal fun actionBody(action: DomainAction): Map<String, Any?>? = when (action) {
     DomainAction.Tick -> null
     is DomainAction.SendCommand -> mapOf("type" to "SendCommand", "command" to action.command.name, "args" to argsBody(action.args))
-    is DomainAction.SetChecks -> mapOf("type" to "SetChecks", "value" to action.value)
+    is DomainAction.SetChecks -> mapOf("type" to "SetChecks", "value" to action.value, "propertyId" to action.propertyId)
     is DomainAction.SetScenario -> mapOf("type" to "SetScenario", "value" to action.value.name)
     is DomainAction.SaveProperty -> mapOf("type" to "SaveProperty", "property" to propertyBody(action.property))
     is DomainAction.SetNetwork -> mapOf("type" to "SetNetwork", "online" to action.online)
     is DomainAction.SetBattery -> mapOf("type" to "SetBattery", "value" to action.value)
     DomainAction.SimulateFall -> mapOf("type" to "SimulateFall")
     is DomainAction.Recover -> mapOf("type" to "Recover", "presence" to action.presence)
+    is DomainAction.ClearPath -> mapOf("type" to "ClearPath", "presence" to action.presence)
     DomainAction.BlockPath -> mapOf("type" to "BlockPath")
     DomainAction.ResolveCause -> mapOf("type" to "ResolveCause")
     is DomainAction.SetTimeRatio -> mapOf("type" to "SetTimeRatio", "value" to action.value.toDouble())

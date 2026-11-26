@@ -1,5 +1,6 @@
 package ar.habitat.ui.components
 
+import ar.habitat.ui.state.ui
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -40,6 +41,101 @@ fun ConfirmationDialog(
     onDismiss: () -> Unit,
     onConfirm: () -> Unit,
 ) {
+    HabitatDialogShell(onDismiss = onDismiss) {
+                    Text(
+                        text = if (command == Command.C07) stringResource(R.string.dialog_ack_critical_title)
+                        else stringResource(R.string.dialog_confirm_title, command.label),
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = HabitatTheme.colors.onSurface,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = description,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = HabitatTheme.colors.textSubtle,
+                    )
+                    if (command == Command.C01 && property != null) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Surface(
+                            shape = MaterialTheme.shapes.medium,
+                            color = HabitatTheme.colors.surfaceContainerLowest,
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+                            ) {
+                                SummaryRow(stringResource(R.string.dialog_summary_property), property.name)
+                                SummaryRow(
+                                    stringResource(R.string.dialog_summary_route),
+                                    stringResource(R.string.dialog_summary_route_value, property.route.joinToString(" → ")),
+                                )
+                                SummaryRow(stringResource(R.string.dialog_summary_scenario), scenario.label.ui())
+                                SummaryRow(stringResource(R.string.metric_battery), stringResource(R.string.percent_value, battery))
+                                SummaryRow(
+                                    stringResource(R.string.metric_link),
+                                    stringResource(
+                                        if (freshness == TelemetryFreshness.Recent) R.string.metric_link_recent else R.string.dialog_link_unverified,
+                                    ),
+                                )
+                            }
+                        }
+                    }
+                    if (command == Command.C07) {
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Surface(
+                            shape = MaterialTheme.shapes.small,
+                            color = HabitatTheme.colors.warningCard,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onPresenceChange(!presenceChecked) },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = Spacing.sm, vertical = Spacing.sm),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Checkbox(
+                                    checked = presenceChecked,
+                                    onCheckedChange = onPresenceChange,
+                                    colors = CheckboxDefaults.colors(checkedColor = HabitatTheme.colors.primary),
+                                )
+                                Text(
+                                    text = stringResource(R.string.dialog_c07_presence),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = HabitatTheme.colors.onSurface,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(20.dp))
+                    HabitatButton(
+                        text = command.label,
+                        onClick = onConfirm,
+                        modifier = Modifier.fillMaxWidth(),
+                        tone = if (command == Command.C06 || command == Command.C04) ButtonTone.Danger else ButtonTone.Primary,
+                        enabled = confirmEnabled,
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    HabitatButton(
+                        text = stringResource(R.string.dialog_cancel_cta),
+                        onClick = onDismiss,
+                        modifier = Modifier.fillMaxWidth(),
+                        tone = ButtonTone.Secondary,
+                    )
+    }
+}
+
+/**
+ * Carcasa única de todos los diálogos de la app: superficie, forma y sombra de la paleta Habitat (nunca los colores
+ * por defecto de Material). El contenido ya viene con el padding interno.
+ */
+@Composable
+fun HabitatDialogShell(
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false),
@@ -54,7 +150,7 @@ fun ConfirmationDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 384.dp),
-                shape = RoundedCornerShape(28.dp),
+                shape = MaterialTheme.shapes.extraLarge,
                 color = HabitatTheme.colors.surface,
                 shadowElevation = 12.dp,
             ) {
@@ -62,90 +158,39 @@ fun ConfirmationDialog(
                     modifier = Modifier
                         .verticalScroll(rememberScrollState())
                         .padding(24.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.dialog_confirm_title, command.label),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = HabitatTheme.colors.onSurface,
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = description,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = HabitatTheme.colors.textSubtle,
-                    )
-                    if (command == Command.C01 && property != null) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Surface(
-                            shape = RoundedCornerShape(16.dp),
-                            color = HabitatTheme.colors.surfaceContainerLowest,
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                SummaryRow(stringResource(R.string.dialog_summary_property), property.name)
-                                SummaryRow(
-                                    stringResource(R.string.dialog_summary_route),
-                                    stringResource(R.string.dialog_summary_route_value, property.route.joinToString(" → ")),
-                                )
-                                SummaryRow(stringResource(R.string.dialog_summary_scenario), scenario.label)
-                                SummaryRow(stringResource(R.string.metric_battery), stringResource(R.string.percent_value, battery))
-                                SummaryRow(
-                                    stringResource(R.string.metric_link),
-                                    stringResource(
-                                        if (freshness == TelemetryFreshness.Recent) R.string.metric_link_recent else R.string.dialog_link_unverified,
-                                    ),
-                                )
-                            }
-                        }
-                    }
-                    if (command == Command.C07) {
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = HabitatTheme.colors.warningCard,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onPresenceChange(!presenceChecked) },
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Checkbox(
-                                    checked = presenceChecked,
-                                    onCheckedChange = onPresenceChange,
-                                    colors = CheckboxDefaults.colors(checkedColor = HabitatTheme.colors.primary),
-                                )
-                                Text(
-                                    text = stringResource(R.string.dialog_c07_presence),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = HabitatTheme.colors.onSurface,
-                                )
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(20.dp))
-                    HabitatButton(
-                        text = stringResource(R.string.dialog_confirm_cta),
-                        onClick = onConfirm,
-                        modifier = Modifier.fillMaxWidth(),
-                        tone = if (command == Command.C06) ButtonTone.Danger else ButtonTone.Primary,
-                        enabled = confirmEnabled,
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    HabitatButton(
-                        text = stringResource(R.string.dialog_cancel_cta),
-                        onClick = onDismiss,
-                        modifier = Modifier.fillMaxWidth(),
-                        tone = ButtonTone.Secondary,
-                    )
-                }
+                    content = content,
+                )
             }
         }
+    }
+}
+
+/** Diálogo simple de confirmación: acción principal con el pill relleno (roja si es destructiva) y «cancelar» outlined. */
+@Composable
+fun HabitatAlertDialog(
+    title: String,
+    text: String,
+    confirmText: String,
+    onConfirm: () -> Unit,
+    dismissText: String,
+    onDismiss: () -> Unit,
+    destructive: Boolean = false,
+    confirmEnabled: Boolean = true,
+) {
+    HabitatDialogShell(onDismiss = onDismiss) {
+        Text(text = title, style = MaterialTheme.typography.headlineSmall, color = HabitatTheme.colors.onSurface)
+        Spacer(modifier = Modifier.height(12.dp))
+        Text(text = text, style = MaterialTheme.typography.bodyLarge, color = HabitatTheme.colors.textSubtle)
+        Spacer(modifier = Modifier.height(20.dp))
+        HabitatButton(
+            text = confirmText,
+            onClick = onConfirm,
+            enabled = confirmEnabled,
+            tone = if (destructive) ButtonTone.Danger else ButtonTone.Primary,
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        HabitatButton(text = dismissText, onClick = onDismiss, tone = ButtonTone.Secondary, modifier = Modifier.fillMaxWidth())
     }
 }
 
@@ -160,7 +205,7 @@ private fun SummaryRow(label: String, value: String) {
             text = label,
             style = MaterialTheme.typography.bodySmall,
             color = HabitatTheme.colors.textMuted,
-            modifier = Modifier.weight(1f),
+            softWrap = false,
         )
         Spacer(modifier = Modifier.width(12.dp))
         Text(
@@ -168,7 +213,7 @@ private fun SummaryRow(label: String, value: String) {
             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.ExtraBold),
             color = HabitatTheme.colors.onSurface,
             textAlign = TextAlign.End,
-            modifier = Modifier.weight(1.3f),
+            modifier = Modifier.weight(1f),
         )
     }
 }

@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -25,6 +26,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ar.habitat.R
 import ar.habitat.ui.theme.*
+
+/** Avisos compartidos debajo de los controles, sin repetir parámetros en cada pantalla. */
+val LocalTopBarNotices = staticCompositionLocalOf<@Composable () -> Unit> { {} }
 
 @Composable
 fun TopBar(
@@ -52,14 +56,14 @@ fun TopBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 64.dp)
-                    .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 12.dp),
+                    .padding(start = Spacing.screen, end = Spacing.screen, top = Spacing.md, bottom = Spacing.md),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.md),
                 ) {
                     if (onBack != null) {
                         // Área táctil de 48dp; el círculo visible sigue siendo de 40dp
@@ -81,7 +85,7 @@ fun TopBar(
                                         imageVector = Icons.AutoMirrored.Outlined.ArrowBack,
                                         contentDescription = stringResource(R.string.cd_back),
                                         tint = HabitatTheme.colors.ink,
-                                        modifier = Modifier.size(19.dp),
+                                        modifier = Modifier.size(IconSize.action),
                                     )
                                 }
                             }
@@ -90,22 +94,19 @@ fun TopBar(
                     Column(modifier = Modifier.weight(1f)) {
                         if (!eyebrow.isNullOrBlank()) {
                             Text(
-                                text = eyebrow.uppercase(),
+                                text = eyebrow,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = HabitatTheme.colors.textMuted,
-                                letterSpacing = 1.76.sp,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                softWrap = true,
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                            Spacer(modifier = Modifier.height(Spacing.xs))
                         }
                         Text(
                             text = title,
                             style = MaterialTheme.typography.titleLarge,
                             color = HabitatTheme.colors.onSurface,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                            softWrap = true,
                             modifier = Modifier.semantics { heading() },
                         )
                     }
@@ -115,6 +116,7 @@ fun TopBar(
                     action()
                 }
             }
+            LocalTopBarNotices.current.invoke()
         }
     }
 }

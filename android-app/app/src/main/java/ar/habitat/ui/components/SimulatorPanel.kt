@@ -37,25 +37,25 @@ fun SimulatorPanel(
     Column(modifier = modifier.fillMaxWidth()) {
         Surface(
             onClick = onToggle,
-            shape = RoundedCornerShape(16.dp),
+            shape = MaterialTheme.shapes.medium,
             color = HabitatTheme.colors.simulatorSurface,
             border = BorderStroke(1.dp, HabitatTheme.colors.simulatorBorder),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                modifier = Modifier.padding(horizontal = Spacing.lg, vertical = Spacing.lg),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Tune,
                         contentDescription = null,
                         tint = HabitatTheme.colors.textHelp,
-                        modifier = Modifier.size(16.dp),
+                        modifier = Modifier.size(IconSize.inline),
                     )
                     Text(
                         text = stringResource(R.string.mission_simulator_toggle),
@@ -68,26 +68,26 @@ fun SimulatorPanel(
                     contentDescription = null,
                     tint = HabitatTheme.colors.textHelp,
                     modifier = Modifier
-                        .size(18.dp)
+                        .size(IconSize.action)
                         .rotate(if (uiState.showSimulator) 180f else 0f),
                 )
             }
         }
 
         if (uiState.showSimulator) {
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(Spacing.md))
             Surface(
-                shape = RoundedCornerShape(22.dp),
+                shape = MaterialTheme.shapes.large,
                 color = HabitatTheme.colors.simulatorSurface,
                 border = BorderStroke(1.dp, HabitatTheme.colors.simulatorBorder),
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.md),
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = MaterialTheme.shapes.small,
                         color = HabitatTheme.colors.surfaceContainerLowest,
                     ) {
                         Text(
@@ -176,13 +176,14 @@ private data class SimAction(
 
 @Composable
 private fun SimButtonRow(left: SimAction, right: SimAction?) {
+    // IntrinsicSize.Min: los dos chips miden lo mismo aunque una etiqueta ocupe dos líneas.
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Min),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
     ) {
-        SimChipButton(action = left, modifier = Modifier.weight(1f))
+        SimChipButton(action = left, modifier = Modifier.weight(1f).fillMaxHeight())
         if (right != null) {
-            SimChipButton(action = right, modifier = Modifier.weight(1f))
+            SimChipButton(action = right, modifier = Modifier.weight(1f).fillMaxHeight())
         } else {
             Spacer(modifier = Modifier.weight(1f))
         }
@@ -196,13 +197,13 @@ private fun SimChipButton(action: SimAction, modifier: Modifier = Modifier) {
     Surface(
         onClick = action.onClick,
         enabled = action.enabled,
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.small,
         color = HabitatTheme.colors.surfaceContainerLowest.copy(alpha = if (action.enabled) 1f else 0.55f),
         border = BorderStroke(1.dp, border.copy(alpha = if (action.enabled) 1f else 0.4f)),
         modifier = modifier.defaultMinSize(minHeight = 44.dp),
     ) {
         Box(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            modifier = Modifier.padding(horizontal = Spacing.md, vertical = Spacing.sm),
             contentAlignment = Alignment.Center,
         ) {
             Text(

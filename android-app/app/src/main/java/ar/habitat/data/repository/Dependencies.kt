@@ -7,8 +7,11 @@ import kotlinx.coroutines.flow.Flow
 interface RepositoryFactory {
     fun demo(operator: String): HabitatRepository
 
-    /** [operator] abre la sesión de operador único en el backend; [pairingCode] solo si el backend lo exige. */
-    fun remote(baseUrl: String, operator: String, pairingCode: String?): HabitatRepository
+    /**
+     * [operator] abre la sesión de operador único en el backend desde [deviceId] (este teléfono); [pairingCode] solo
+     * si el backend lo exige.
+     */
+    fun remote(baseUrl: String, operator: String, pairingCode: String?, deviceId: String): HabitatRepository
 }
 
 /** Preferencias chicas que sobreviven a cerrar la app (DataStore). */
@@ -27,6 +30,9 @@ interface SettingsStore {
     /** Ya se explicó (y pidió, si hacía falta) el permiso de notificaciones: no se vuelve a insistir. */
     val notificationsPromptDone: Flow<Boolean>
     suspend fun saveNotificationsPromptDone()
+
+    /** Id aleatorio de este teléfono: se genera la primera vez y después siempre devuelve el mismo. Nunca se muestra. */
+    suspend fun deviceId(): String
 }
 
 /**
@@ -35,4 +41,12 @@ interface SettingsStore {
  */
 interface AlertNotifier {
     fun notifyCritical(alert: AlertItem)
+}
+
+/**
+ * Interruptor del monitoreo en primer plano durante una inspección. Solo mantiene viva la ejecución del proceso:
+ * nunca abre repositorios ni envía órdenes. La implementación de Android vive en `ui/notifications`.
+ */
+fun interface InspectionMonitoring {
+    fun setActive(active: Boolean)
 }

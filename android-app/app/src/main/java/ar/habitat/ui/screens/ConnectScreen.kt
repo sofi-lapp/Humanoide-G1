@@ -4,6 +4,7 @@ import android.content.res.Configuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -17,8 +18,13 @@ import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Dns
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.SmartToy
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -32,7 +38,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -45,16 +55,21 @@ import ar.habitat.R
 import ar.habitat.data.remote.DiscoveredRobot
 import ar.habitat.ui.components.HabitatButton
 import ar.habitat.ui.components.RobotScannerHero
+import ar.habitat.ui.state.ConnectStep
 import ar.habitat.ui.theme.*
 
 /**
  * Pantalla de conexión. Ya no simula un escaneo de 3 s que siempre "encontraba" el robot: el robot se conoce
- * recién cuando el backend responde. La dirección del servidor es una opción avanzada, colapsada por defecto:
- * quien opera no debería ver "http://10.0.2.2" como lo primero de la app. El nombre del operador es obligatorio:
- * el backend acepta órdenes de un solo operador identificado.
+ * recién cuando el backend responde. Dos pasos en la misma hoja: 1) quién opera
+ * (el nombre es obligatorio: el backend acepta órdenes de un solo operador identificado) y 2) qué robot. La
+ * dirección del servidor es un último recurso que se despliega a pedido: nadie debería ver "http://10.0.2.2" primero.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ConnectScreen(
+    step: ConnectStep = ConnectStep.Operator,
+    onContinue: (operatorName: String) -> Unit = {},
+    onChangeOperator: () -> Unit = {},
     onConnect: (serverUrl: String?, operatorName: String, pairingCode: String) -> Unit,
     connecting: Boolean = false,
     error: String = "",
@@ -64,109 +79,79 @@ fun ConnectScreen(
     initiallyShowServer: Boolean = false,
     discoveredRobots: List<DiscoveredRobot> = emptyList(),
     discovering: Boolean = false,
+    onSearchAgain: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     // La última URL usada llega de DataStore; si todavía no hay ninguna, la del emulador.
-    var serverUrl by rememberSaveable(initialServerUrl) { mutableStateOf(initialServerUrl.ifBlank { "http://10.0.2.2:8000" }) }
+    var serverUrl by rememberSaveable { mutableStateOf(initialServerUrl.ifBlank { "http://10.0.2.2:8000" }) }
+    var manualEndpointEdited by rememberSaveable { mutableStateOf(false) }
+    // DataStore puede llegar después: nunca pisa una dirección que el operador ya editó.
+    LaunchedEffect(initialServerUrl) {
+        if (!manualEndpointEdited) serverUrl = initialServerUrl.ifBlank { "http://10.0.2.2:8000" }
+    }
+    val manualEndpointBlank = manualEndpointEdited && serverUrl.isBlank()
     var showServer by rememberSaveable { mutableStateOf(initiallyShowServer) }
     var operatorName by rememberSaveable(initialOperatorName) { mutableStateOf(initialOperatorName) }
     var pairingCode by rememberSaveable(initialPairingCode) { mutableStateOf(initialPairingCode) }
     // Sin nombre, el error es del nombre (se marca ahí); cualquier otro va junto a la dirección del servidor.
     val operatorError = error.isNotBlank() && operatorName.isBlank()
-    // Si la conexión falla, el motivo está junto a la dirección: se despliega sola para poder corregirla.
-    LaunchedEffect(error) { if (error.isNotBlank() && !operatorError) showServer = true }
     val connectTo = { url: String? -> onConnect(url, operatorName, pairingCode) }
 
-    BoxWithConstraints(
+    // La hoja mide lo que mide su contenido; el hero ocupa el resto y se achica si hace falta (teclado, fuente grande).
+    val listMaxHeight = (LocalConfiguration.current.screenHeightDp * 0.4f).dp
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .background(HabitatTheme.colors.heroBackground),
+            .background(HabitatTheme.colors.heroBackground)
+            .statusBarsPadding()
+            .imePadding(),
     ) {
-        val heroHeight = maxHeight * 0.48f
+        RobotScannerHero(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+        )
 
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                .background(HabitatTheme.colors.connectSheet)
+                // Con el teclado abierto el inset de navegación ya lo cubre imePadding: no se suma dos veces.
+                .navigationBarsPadding()
+                .padding(horizontal = Spacing.xl, vertical = Spacing.xl),
         ) {
-            RobotScannerHero(
+            Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(heroHeight),
+                    .align(Alignment.CenterHorizontally)
+                    .size(width = 48.dp, height = 6.dp)
+                    .clip(CircleShape)
+                    .background(HabitatTheme.colors.dragHandle),
             )
+            Spacer(modifier = Modifier.height(16.dp))
 
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .defaultMinSize(minHeight = this@BoxWithConstraints.maxHeight - heroHeight)
-                    .clip(RoundedCornerShape(topStart = 34.dp, topEnd = 34.dp))
-                    .background(HabitatTheme.colors.connectSheet)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 20.dp, vertical = 24.dp),
-            ) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.CenterHorizontally)
-                        .size(width = 48.dp, height = 6.dp)
-                        .clip(CircleShape)
-                        .background(HabitatTheme.colors.dragHandle),
-                )
-                Spacer(modifier = Modifier.height(20.dp))
+            Text(
+                text = stringResource(if (step == ConnectStep.Operator) R.string.connect_step_1 else R.string.connect_step_2),
+                style = MaterialTheme.typography.labelMedium,
+                color = HabitatTheme.colors.textMuted,
+            )
+            Spacer(modifier = Modifier.height(Spacing.xs))
+            Text(
+                text = stringResource(
+                    if (step == ConnectStep.Operator) R.string.connect_who_title else R.string.connect_pick_title,
+                ),
+                style = MaterialTheme.typography.headlineSmall,
+                color = HabitatTheme.colors.ink,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
 
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(HabitatTheme.colors.iconContainerSoft),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.SmartToy,
-                            contentDescription = null,
-                            tint = HabitatTheme.colors.iconAccent,
-                            modifier = Modifier.size(23.dp),
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = stringResource(R.string.connect_eyebrow).uppercase(),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = HabitatTheme.colors.textMuted,
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = stringResource(if (connecting) R.string.connect_entering else R.string.connect_title),
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = HabitatTheme.colors.ink,
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = stringResource(R.string.connect_robot_name),
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                            color = HabitatTheme.colors.textMuted,
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-                Text(
-                    text = stringResource(R.string.connect_body),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = HabitatTheme.colors.textMuted,
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
+            if (step == ConnectStep.Operator) {
                 OutlinedTextField(
                     value = operatorName,
                     onValueChange = { operatorName = it.take(40) },
                     textStyle = FieldTextStyle,
                     label = { Text(stringResource(R.string.connect_operator_label)) },
                     singleLine = true,
-                    enabled = !connecting,
                     isError = operatorError,
                     supportingText = {
                         Text(
@@ -176,48 +161,96 @@ fun ConnectScreen(
                     },
                     modifier = Modifier.fillMaxWidth(),
                 )
-
                 Spacer(modifier = Modifier.height(8.dp))
-                DiscoveredRobots(
-                    robots = discoveredRobots,
-                    discovering = discovering,
-                    enabled = !connecting,
-                    onConnect = { connectTo(it.url) },
-                )
-
-                // Un error sin desplegar la configuración igual se ve: el motivo nunca queda escondido.
-                if (error.isNotBlank() && !showServer && !operatorError) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(text = error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
-                }
-
-                Spacer(modifier = Modifier.height(20.dp))
                 HabitatButton(
-                    text = stringResource(if (connecting) R.string.connect_cta_loading else R.string.connect_cta),
-                    // Si hay un robot en la red, ese; si no, la dirección configurada abajo.
-                    onClick = { connectTo(discoveredRobots.firstOrNull()?.url ?: serverUrl) },
-                    enabled = !connecting,
+                    text = stringResource(R.string.connect_continue),
+                    onClick = { onContinue(operatorName) },
+                    enabled = operatorName.isNotBlank(),
                     modifier = Modifier.fillMaxWidth(),
                 )
-                TextButton(
-                    onClick = { connectTo(null) },
-                    enabled = !connecting,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
+            } else {
+                // Lo que puede crecer (robots, dirección manual) scrollea; las acciones de abajo quedan fijas.
+                Column(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .verticalScroll(rememberScrollState()),
                 ) {
-                    Text(stringResource(R.string.connect_demo), style = MaterialTheme.typography.bodyMedium, color = HabitatTheme.colors.textMuted)
-                }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.connect_operating_as, operatorName.trim()),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = HabitatTheme.colors.textMuted,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = onChangeOperator, enabled = !connecting) {
+                            Text(stringResource(R.string.connect_change), style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold))
+                        }
+                    }
+                    Box(modifier = Modifier.heightIn(max = listMaxHeight).verticalScroll(rememberScrollState())) {
+                        DiscoveredRobots(
+                            robots = discoveredRobots,
+                            discovering = discovering,
+                            enabled = !connecting,
+                            connecting = connecting,
+                            onConnect = { connectTo(it.url) },
+                            onSearchAgain = onSearchAgain,
+                        )
+                    }
 
-                Spacer(modifier = Modifier.height(12.dp))
-                ServerSettings(
-                    expanded = showServer,
-                    onToggle = { showServer = !showServer },
-                    serverUrl = serverUrl,
-                    onServerUrlChange = { serverUrl = it },
-                    pairingCode = pairingCode,
-                    onPairingCodeChange = { pairingCode = it },
-                    error = if (operatorError) "" else error,
-                    enabled = !connecting,
-                )
+                    // Un error sin la dirección manual desplegada igual se ve: el motivo nunca queda escondido.
+                    if (error.isNotBlank() && !showServer) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        Text(text = error, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                    }
+
+                    AnimatedVisibility(visible = showServer) {
+                        Column {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            ManualAddress(
+                                serverUrl = serverUrl,
+                                onServerUrlChange = {
+                                    manualEndpointEdited = true
+                                    serverUrl = it
+                                },
+                                pairingCode = pairingCode,
+                                onPairingCodeChange = { pairingCode = it },
+                                error = if (manualEndpointBlank) stringResource(R.string.connect_server_required) else error,
+                                enabled = !connecting,
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            HabitatButton(
+                                text = stringResource(if (connecting) R.string.connect_cta_loading else R.string.connect_cta),
+                                onClick = { if (serverUrl.isNotBlank()) connectTo(serverUrl) },
+                                enabled = !connecting && serverUrl.isNotBlank(),
+                                loading = connecting,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+                // Acciones secundarias: píldoras compactas con ícono, lado a lado (se acomodan en dos filas si no entran).
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+                ) {
+                    SecondaryPill(
+                        text = stringResource(R.string.connect_manual_toggle),
+                        icon = Icons.Outlined.Edit,
+                        onClick = { showServer = !showServer },
+                        enabled = !connecting,
+                    )
+                    SecondaryPill(
+                        text = stringResource(R.string.connect_demo),
+                        icon = Icons.Outlined.PlayArrow,
+                        onClick = { connectTo(null) },
+                        enabled = !connecting,
+                    )
+                }
             }
         }
     }
@@ -230,55 +263,164 @@ private fun DiscoveredRobots(
     discovering: Boolean,
     enabled: Boolean,
     onConnect: (DiscoveredRobot) -> Unit,
+    connecting: Boolean = false,
+    onSearchAgain: () -> Unit = {},
 ) {
     when {
-        robots.isNotEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                text = stringResource(R.string.connect_found_in_network).uppercase(),
-                style = MaterialTheme.typography.labelMedium,
-                color = HabitatTheme.colors.textMuted,
-            )
+        robots.isNotEmpty() -> Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
             robots.forEach { robot ->
                 Surface(
                     onClick = { onConnect(robot) },
                     enabled = enabled,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = MaterialTheme.shapes.medium,
                     color = HabitatTheme.colors.surfaceContainerLowest,
                     border = BorderStroke(2.dp, HabitatTheme.colors.primary),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Row(
-                        modifier = Modifier.padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Icon(Icons.Outlined.Wifi, contentDescription = null, tint = HabitatTheme.colors.iconAccent)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(robot.name, style = MaterialTheme.typography.titleSmall, color = HabitatTheme.colors.ink)
-                            Text(
-                                text = listOf(robot.robot, robot.url.removePrefix("http://")).filter { it.isNotBlank() }.joinToString(" · "),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = HabitatTheme.colors.textMuted,
-                            )
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(Spacing.md)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.lg),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(72.dp)
+                                    .clip(MaterialTheme.shapes.medium)
+                                    .background(HabitatTheme.colors.heroBackground),
+                            ) {
+                                Image(
+                                    painter = painterResource(R.drawable.unitree_full),
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.fillMaxSize().padding(4.dp),
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                // Nombre amigable: ni el adaptador/escenario ni IP:puerto son para quien opera.
+                                Text(stringResource(R.string.connect_robot_name), style = MaterialTheme.typography.headlineSmall, color = HabitatTheme.colors.ink)
+                                Text(
+                                    text = robot.name,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = HabitatTheme.colors.textMuted,
+                                )
+                            }
                         }
-                        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = HabitatTheme.colors.ink)
+                        HabitatButton(
+                            text = stringResource(if (connecting) R.string.connect_cta_loading else R.string.connect_connect),
+                            onClick = { onConnect(robot) },
+                            enabled = enabled,
+                            loading = connecting,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
                     }
                 }
             }
         }
-        discovering -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = HabitatTheme.colors.iconAccent)
-            Text(stringResource(R.string.connect_searching), style = MaterialTheme.typography.bodyMedium, color = HabitatTheme.colors.textMuted)
-        }
-        else -> Text(stringResource(R.string.connect_none_found), style = MaterialTheme.typography.bodyMedium, color = HabitatTheme.colors.textMuted)
+        connecting -> Unit
+        else -> RobotSearchState(searching = discovering, onSearchAgain = onSearchAgain)
     }
 }
 
-/** Configuración avanzada: la dirección del backend. Colapsada muestra la dirección actual en una línea. */
+/** Acción secundaria compacta: contorno y color primario con ícono, para que se lea como botón sin competir con el principal. */
 @Composable
-private fun ServerSettings(
-    expanded: Boolean,
-    onToggle: () -> Unit,
+private fun SecondaryPill(text: String, icon: ImageVector, onClick: () -> Unit, enabled: Boolean) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        border = BorderStroke(1.dp, if (enabled) HabitatTheme.colors.primary.copy(alpha = 0.45f) else HabitatTheme.colors.disabledContainer),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = HabitatTheme.colors.primary),
+        contentPadding = PaddingValues(horizontal = Spacing.md, vertical = Spacing.sm),
+        modifier = Modifier.defaultMinSize(minHeight = 48.dp),
+    ) {
+        Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(IconSize.inline))
+        Spacer(modifier = Modifier.width(Spacing.sm))
+        Text(text = text, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+    }
+}
+
+/**
+ * Estado sin robots: un radar con pulsos alrededor de la miniatura del G1. Mientras busca los anillos se expanden;
+ * si la búsqueda terminó sin resultados quedan quietos y se ofrece repetirla.
+ */
+@Composable
+private fun RobotSearchState(searching: Boolean, onSearchAgain: () -> Unit) {
+    val ring = HabitatTheme.colors.accent
+    val transition = rememberInfiniteTransition(label = "radar")
+    val phase by transition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(durationMillis = 2400, easing = LinearEasing)),
+        label = "radarPhase",
+    )
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(modifier = Modifier.size(120.dp), contentAlignment = Alignment.Center) {
+            Canvas(modifier = Modifier.matchParentSize()) {
+                val maxRadius = size.minDimension / 2f
+                val minRadius = maxRadius * 0.42f
+                if (searching) {
+                    // Tres ondas desfasadas: nacen junto a la miniatura y se desvanecen al expandirse.
+                    repeat(3) { i ->
+                        val t = (phase + i / 3f) % 1f
+                        drawCircle(
+                            color = ring.copy(alpha = 0.9f * (1f - t)),
+                            radius = minRadius + (maxRadius - minRadius) * t,
+                            style = Stroke(width = 2.dp.toPx()),
+                        )
+                    }
+                } else {
+                    drawCircle(color = ring.copy(alpha = 0.28f), radius = maxRadius * 0.72f, style = Stroke(width = 1.5.dp.toPx()))
+                    drawCircle(color = ring.copy(alpha = 0.14f), radius = maxRadius, style = Stroke(width = 1.dp.toPx()))
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .clip(CircleShape)
+                    .background(HabitatTheme.colors.heroBackground),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.unitree_full),
+                    contentDescription = null,
+                    contentScale = ContentScale.Fit,
+                    alpha = if (searching) 0.9f else 0.45f,
+                    modifier = Modifier.fillMaxSize().padding(Spacing.sm),
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = stringResource(if (searching) R.string.connect_searching else R.string.connect_none_found),
+            style = MaterialTheme.typography.titleMedium,
+            color = HabitatTheme.colors.ink,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(modifier = Modifier.height(Spacing.xs))
+        Text(
+            text = stringResource(if (searching) R.string.connect_searching_hint else R.string.connect_none_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = HabitatTheme.colors.textMuted,
+            textAlign = TextAlign.Center,
+        )
+        if (!searching) {
+            Spacer(modifier = Modifier.height(12.dp))
+            HabitatButton(
+                text = stringResource(R.string.connect_search_again),
+                onClick = onSearchAgain,
+                icon = Icons.Outlined.Refresh,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+/** Dirección manual del backend (y código de emparejamiento), para cuando el robot no se anuncia en la red. */
+@Composable
+private fun ManualAddress(
     serverUrl: String,
     onServerUrlChange: (String) -> Unit,
     pairingCode: String,
@@ -286,79 +428,34 @@ private fun ServerSettings(
     error: String,
     enabled: Boolean,
 ) {
-    val expandedLabel = stringResource(R.string.cd_expanded)
-    val collapsedLabel = stringResource(R.string.cd_collapsed)
-    Surface(
-        shape = RoundedCornerShape(16.dp),
-        color = HabitatTheme.colors.surfaceContainerLowest,
-        border = BorderStroke(1.dp, HabitatTheme.colors.cardBorder),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable(role = Role.Button, onClick = onToggle)
-                    .semantics { stateDescription = if (expanded) expandedLabel else collapsedLabel }
-                    .padding(horizontal = 16.dp, vertical = 12.dp)
-                    .defaultMinSize(minHeight = 24.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Icon(Icons.Outlined.Dns, contentDescription = null, tint = HabitatTheme.colors.textMuted, modifier = Modifier.size(20.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.connect_server_section),
-                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
-                        color = HabitatTheme.colors.ink,
-                    )
-                    if (!expanded) {
-                        Text(text = serverUrl, style = MaterialTheme.typography.bodySmall, color = HabitatTheme.colors.textMuted, maxLines = 1)
-                    }
-                }
-                Icon(
-                    imageVector = Icons.Outlined.ExpandMore,
-                    contentDescription = null,
-                    tint = HabitatTheme.colors.textMuted,
-                    modifier = Modifier.rotate(if (expanded) 180f else 0f),
+    Column {
+        OutlinedTextField(
+            value = serverUrl,
+            onValueChange = onServerUrlChange,
+            textStyle = FieldTextStyle,
+            label = { Text(stringResource(R.string.connect_server_label)) },
+            singleLine = true,
+            enabled = enabled,
+            isError = error.isNotBlank(),
+            supportingText = {
+                Text(
+                    text = error.ifBlank { stringResource(R.string.connect_server_hint) },
+                    style = MaterialTheme.typography.bodySmall,
                 )
-            }
-            AnimatedVisibility(visible = expanded) {
-              Column {
-                OutlinedTextField(
-                    value = serverUrl,
-                    onValueChange = onServerUrlChange,
-                    textStyle = FieldTextStyle,
-                    label = { Text(stringResource(R.string.connect_server_label)) },
-                    singleLine = true,
-                    enabled = enabled,
-                    isError = error.isNotBlank(),
-                    supportingText = {
-                        Text(
-                            text = error.ifBlank { stringResource(R.string.connect_server_hint) },
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                )
-                // Solo si el backend tiene HABITAT_PAIRING_CODE: evita que cualquiera en la red tome el robot.
-                OutlinedTextField(
-                    value = pairingCode,
-                    onValueChange = onPairingCodeChange,
-                    textStyle = FieldTextStyle,
-                    label = { Text(stringResource(R.string.connect_pairing_label)) },
-                    singleLine = true,
-                    enabled = enabled,
-                    supportingText = { Text(stringResource(R.string.connect_pairing_hint), style = MaterialTheme.typography.bodySmall) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                )
-              }
-            }
-        }
+            },
+            modifier = Modifier.fillMaxWidth(),
+        )
+        // Solo si el backend tiene HABITAT_PAIRING_CODE: evita que cualquiera en la red tome el robot.
+        OutlinedTextField(
+            value = pairingCode,
+            onValueChange = onPairingCodeChange,
+            textStyle = FieldTextStyle,
+            label = { Text(stringResource(R.string.connect_pairing_label)) },
+            singleLine = true,
+            enabled = enabled,
+            supportingText = { Text(stringResource(R.string.connect_pairing_hint), style = MaterialTheme.typography.bodySmall) },
+            modifier = Modifier.fillMaxWidth(),
+        )
     }
 }
 
@@ -375,6 +472,8 @@ private fun ConnectPreview() {
 private fun ConnectFoundPreview() {
     HabitatTheme {
         ConnectScreen(
+            step = ConnectStep.Robot,
+            initialOperatorName = "Tester",
             onConnect = { _, _, _ -> },
             discoveredRobots = listOf(DiscoveredRobot("Habitat · notebook", "http://192.168.0.15:8000", "mujoco:depto_2_ambientes")),
         )
@@ -385,7 +484,7 @@ private fun ConnectFoundPreview() {
 @Composable
 private fun ConnectErrorPreview() {
     HabitatTheme {
-        ConnectScreen(onConnect = { _, _, _ -> }, error = "No se pudo conectar con http://10.0.2.2:8000. Connection refused")
+        ConnectScreen(step = ConnectStep.Robot, initialOperatorName = "Tester", onConnect = { _, _, _ -> }, error = "No se pudo conectar con http://10.0.2.2:8000. Connection refused")
     }
 }
 
@@ -394,6 +493,6 @@ private fun ConnectErrorPreview() {
 @Composable
 private fun ConnectDarkPreview() {
     HabitatTheme {
-        ConnectScreen(onConnect = { _, _, _ -> }, initiallyShowServer = true)
+        ConnectScreen(step = ConnectStep.Robot, onConnect = { _, _, _ -> }, initialOperatorName = "Tester", initiallyShowServer = true)
     }
 }

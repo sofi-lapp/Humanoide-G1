@@ -67,10 +67,11 @@ object ParityContract {
             Command.valueOf(body["command"] as String),
             args(body["args"] as Map<String, Any?>?),
         )
-        "SetChecks" -> DomainAction.SetChecks(body["value"] as Boolean)
+        "SetChecks" -> DomainAction.SetChecks(body["value"] as Boolean, body["propertyId"] as String?)
         "SetScenario" -> DomainAction.SetScenario(Scenario.valueOf(body["value"] as String))
         "SaveProperty" -> DomainAction.SaveProperty(property(body["property"]))
         "Recover" -> DomainAction.Recover(body["presence"] as Boolean? ?: false)
+        "ClearPath" -> DomainAction.ClearPath(body["presence"] as Boolean? ?: false)
         "SetNetwork" -> DomainAction.SetNetwork(body["online"] as Boolean)
         "SetBattery" -> DomainAction.SetBattery((body["value"] as Number).toInt())
         "SimulateFall" -> DomainAction.SimulateFall
@@ -113,10 +114,12 @@ object ParityContract {
             "movement" to state.movement,
             "battery" to state.battery,
             "checks" to state.checks,
+            "checksPropertyId" to state.checksPropertyId,
             "alerts" to state.alerts.filter { it.active }.map { it.kind.name },
             "orders" to state.orders.filter { it.id !in seedOrders }.map { "${it.id} ${it.command.name} ${it.status.name}" },
             "disabled" to PROBED.associate {
                 it.name to HabitatDomain.disabledReason(state, it, nowMs, probeArgs(state, it, probeProperty))
             },
+            "clearPath" to HabitatDomain.clearPathReason(state, presence = true),
         )
 }

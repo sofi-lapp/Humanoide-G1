@@ -1,17 +1,15 @@
 package ar.habitat.ui.screens
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.Remove
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -19,19 +17,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import ar.habitat.R
 import ar.habitat.data.MockData
 import ar.habitat.model.Property
 import ar.habitat.ui.components.HabitatButton
+import ar.habitat.ui.components.SheetDragHandle
+import ar.habitat.ui.components.SheetHeader
 import ar.habitat.ui.theme.*
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -39,7 +37,7 @@ fun PropertySheet(
     property: Property?,
     locked: Boolean,
     onClose: () -> Unit,
-    onSubmit: (name: String, address: String, roomsText: String, roomCount: Int) -> String,
+    onSubmit: suspend (name: String, address: String, roomsText: String, roomCount: Int) -> String,
     /** Ambientes elegibles: los del plano cargado si el backend los publica. */
     roomOptions: List<String> = MockData.roomOptions,
 ) {
@@ -47,41 +45,47 @@ fun PropertySheet(
     var name by rememberSaveable(sheetKey) { mutableStateOf(property?.name.orEmpty()) }
     var address by rememberSaveable(sheetKey) { mutableStateOf(property?.address.orEmpty()) }
     var roomsText by rememberSaveable(sheetKey) {
-        mutableStateOf(property?.rooms?.joinToString("\n") ?: "Living\nCocina\nDormitorio\nBaño")
+        mutableStateOf(property?.rooms?.joinToString("\n") ?: roomOptions.take(3).joinToString("\n"))
     }
     var roomCount by rememberSaveable(sheetKey) { mutableIntStateOf((property?.rooms?.size ?: 3).coerceAtMost(roomOptions.size)) }
     var error by rememberSaveable(sheetKey) { mutableStateOf("") }
+    var saving by remember { mutableStateOf(false) }
+    var savedSuccessfully by rememberSaveable { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     ModalBottomSheet(
         onDismissRequest = onClose,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        shape = MaterialTheme.shapes.extraLarge.copy(bottomStart = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)),
         containerColor = HabitatTheme.colors.surface,
-        dragHandle = {
-            Box(
-                modifier = Modifier
-                    .padding(top = 14.dp, bottom = 10.dp)
-                    .size(width = 44.dp, height = 6.dp)
-                    .clip(CircleShape)
-                    .background(HabitatTheme.colors.dragHandle),
-            )
-        },
+        dragHandle = { SheetDragHandle() },
     ) {
         PropertySheetBody(
             isEditing = property != null,
             name = name,
             address = address,
             roomsText = roomsText,
-            roomCount = roomCount,
             roomOptions = roomOptions,
             error = error,
-            locked = locked,
-            onNameChange = { name = it },
-            onAddressChange = { address = it },
-            onRoomsTextChange = { roomsText = it },
-            onRoomCountChange = { roomCount = it.coerceIn(1, roomOptions.size) },
+            feedback = if (saving) "Guardando…" else if (savedSuccessfully) "Propiedad guardada." else "",
+            locked = locked || saving,
+            onNameChange = { name = it; savedSuccessfully = false },
+            onAddressChange = { address = it; savedSuccessfully = false },
+            onRoomsTextChange = { roomsText = it; savedSuccessfully = false },
+            onRoomCountChange = { roomCount = it.coerceIn(0, roomOptions.size) },
             onClose = onClose,
-            onSave = { error = onSubmit(name, address, roomsText, roomCount) },
+            onSave = {
+                if (!saving) scope.launch {
+                    saving = true
+                    savedSuccessfully = false
+                    try {
+                        error = onSubmit(name, address, roomsText, roomCount)
+                        savedSuccessfully = error.isBlank()
+                    } finally {
+                        saving = false
+                    }
+                }
+            },
         )
     }
 }
@@ -92,7 +96,6 @@ private fun PropertySheetBody(
     name: String,
     address: String,
     roomsText: String,
-    roomCount: Int,
     roomOptions: List<String>,
     error: String,
     locked: Boolean,
@@ -102,170 +105,170 @@ private fun PropertySheetBody(
     onRoomCountChange: (Int) -> Unit,
     onClose: () -> Unit,
     onSave: () -> Unit,
+    feedback: String = "",
 ) {
+    // El contenido scrollea y la barra de guardado queda fija abajo: el botón siempre se ve y no tapa el último campo.
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .imePadding()
-            .verticalScroll(rememberScrollState())
-            .padding(start = 20.dp, end = 20.dp, bottom = 28.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .imePadding(),
     ) {
+        Column(
+            modifier = Modifier
+                .weight(1f, fill = false)
+                .verticalScroll(rememberScrollState())
+                .padding(start = Spacing.screen, end = Spacing.screen, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.lg),
+        ) {
+            SheetHeader(
+                title = stringResource(if (isEditing) R.string.sheet_edit_property else R.string.sheet_create_property),
+                eyebrow = stringResource(R.string.sheet_local_config),
+                onClose = onClose,
+            )
+
+            PropertyField(
+                label = stringResource(R.string.sheet_name_label),
+                value = name,
+                placeholder = stringResource(R.string.sheet_name_placeholder),
+                enabled = !locked,
+                singleLine = true,
+                onValueChange = onNameChange,
+                error = if (error.isNotBlank() && name.trim().length !in 3..60) "Escribí un nombre de 3–60 caracteres." else "",
+            )
+
+            PropertyField(
+                label = stringResource(R.string.sheet_address_label),
+                value = address,
+                placeholder = stringResource(R.string.sheet_address_placeholder),
+                enabled = !locked,
+                singleLine = true,
+                onValueChange = onAddressChange,
+                error = if (error.isNotBlank() && address.trim().length !in 5..120) "Escribí una dirección de 5–120 caracteres." else "",
+            )
+
+            val selectedRooms = roomsText.lines().filter { it.isNotBlank() }
+            RoomsPicker(
+                roomOptions = roomOptions,
+                selectedRooms = selectedRooms,
+                enabled = !locked,
+                onChange = { next ->
+                    onRoomsTextChange(next.joinToString("\n"))
+                    onRoomCountChange(next.size)
+                },
+            )
+        }
+
+        HorizontalDivider(color = HabitatTheme.colors.dividerSoft)
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.screen, top = 12.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(Spacing.sm),
+        ) {
+            if (error.isNotBlank()) {
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = HabitatTheme.colors.errorContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(
+                        text = error,
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = HabitatTheme.colors.onErrorContainer,
+                        modifier = Modifier.padding(Spacing.md),
+                    )
+                }
+            }
+            if (feedback.isNotBlank()) {
+                Text(feedback, style = MaterialTheme.typography.bodyMedium, color = HabitatTheme.colors.onSurface)
+            }
+            HabitatButton(
+                text = stringResource(R.string.sheet_save_cta),
+                onClick = onSave,
+                enabled = !locked,
+                icon = Icons.Outlined.Save,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+    }
+}
+
+private const val MAX_ROOMS = 10
+
+/**
+ * Selección de ambientes: rótulo con contador y chips que se acomodan en filas. El texto de ayuda o de error aparece
+ * solo cuando hace falta (nada seleccionado, tope alcanzado o ambientes que ya no existen en el plano).
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RoomsPicker(
+    roomOptions: List<String>,
+    selectedRooms: List<String>,
+    enabled: Boolean,
+    onChange: (List<String>) -> Unit,
+) {
+    val unavailable = selectedRooms.filter { it !in roomOptions }
+    val message = when {
+        unavailable.isNotEmpty() -> stringResource(R.string.sheet_rooms_unavailable)
+        selectedRooms.isEmpty() -> stringResource(R.string.sheet_rooms_min)
+        selectedRooms.size >= MAX_ROOMS -> stringResource(R.string.sheet_rooms_max)
+        else -> ""
+    }
+    val invalid = unavailable.isNotEmpty() || selectedRooms.isEmpty()
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.Top,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.sheet_local_config).uppercase(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = HabitatTheme.colors.textSubtle,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = stringResource(
-                        if (isEditing) R.string.sheet_edit_property else R.string.sheet_create_property,
-                    ),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = HabitatTheme.colors.onSurface,
-                )
-            }
-            Surface(
-                onClick = onClose,
-                shape = CircleShape,
-                color = HabitatTheme.colors.iconContainerMuted,
-                modifier = Modifier.size(36.dp),
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = Icons.Outlined.Close,
-                        contentDescription = stringResource(R.string.cd_close),
-                        tint = HabitatTheme.colors.iconSecondary,
-                        modifier = Modifier.size(18.dp),
-                    )
-                }
-            }
-        }
-
-        PropertyField(
-            label = stringResource(R.string.sheet_name_label),
-            value = name,
-            placeholder = stringResource(R.string.sheet_name_placeholder),
-            enabled = !locked,
-            singleLine = true,
-            onValueChange = onNameChange,
-        )
-
-        PropertyField(
-            label = stringResource(R.string.sheet_address_label),
-            value = address,
-            placeholder = stringResource(R.string.sheet_address_placeholder),
-            enabled = !locked,
-            singleLine = true,
-            onValueChange = onAddressChange,
-        )
-
-        // Prevención de errores: se ven los ambientes válidos antes de guardar, no al iniciar la inspección.
-        Text(
-            text = stringResource(
-                if (isEditing) R.string.sheet_rooms_available_edit else R.string.sheet_rooms_available_new,
-                roomOptions.joinToString(", "),
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            color = HabitatTheme.colors.textMuted,
-        )
-
-        if (isEditing) {
-            PropertyField(
-                label = stringResource(R.string.sheet_rooms_label),
-                value = roomsText,
-                placeholder = "",
-                enabled = !locked,
-                singleLine = false,
-                onValueChange = onRoomsTextChange,
+            Text(
+                text = stringResource(R.string.sheet_rooms_label),
+                style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
+                color = HabitatTheme.colors.textLabel,
+                modifier = Modifier.weight(1f),
             )
-        } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.sheet_room_count_label),
-                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
-                        color = HabitatTheme.colors.textLabel,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = stringResource(R.string.sheet_room_count_hint),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = HabitatTheme.colors.textMuted,
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = HabitatTheme.colors.surfaceContainerLowest,
-                    border = BorderStroke(1.dp, HabitatTheme.colors.cardBorderAlt),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(1.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        val canDec = !locked && roomCount > 1
-                        val canInc = !locked && roomCount < roomOptions.size
-                        CounterButton(
-                            icon = Icons.Outlined.Remove,
-                            contentDescription = stringResource(R.string.cd_remove_room),
-                            enabled = canDec,
-                            color = HabitatTheme.colors.dividerSoft,
-                            onClick = { onRoomCountChange(roomCount - 1) },
-                        )
-                        Text(
-                            text = roomCount.toString(),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = HabitatTheme.colors.onSurface,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.width(22.dp),
-                        )
-                        CounterButton(
-                            icon = Icons.Outlined.Add,
-                            contentDescription = stringResource(R.string.cd_add_room),
-                            enabled = canInc,
-                            color = HabitatTheme.colors.accent,
-                            onClick = { onRoomCountChange(roomCount + 1) },
-                        )
-                    }
-                }
-            }
+            Text(
+                text = pluralStringResource(R.plurals.sheet_rooms_selected, selectedRooms.size, selectedRooms.size),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (invalid) MaterialTheme.colorScheme.error else HabitatTheme.colors.textMuted,
+            )
         }
-
-        HabitatButton(
-            text = stringResource(R.string.sheet_save_cta),
-            onClick = onSave,
-            enabled = !locked,
-            icon = Icons.Outlined.Save,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        if (error.isNotBlank()) {
-            Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = HabitatTheme.colors.errorContainer,
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = error,
-                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = HabitatTheme.colors.onErrorContainer,
-                    modifier = Modifier.padding(12.dp),
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(Spacing.sm),
+            verticalArrangement = Arrangement.spacedBy(Spacing.xs),
+        ) {
+            (roomOptions + unavailable).forEach { room ->
+                val checked = room in selectedRooms
+                val available = room in roomOptions
+                FilterChip(
+                    selected = checked,
+                    enabled = enabled && (checked || (available && selectedRooms.size < MAX_ROOMS)),
+                    onClick = { onChange(if (checked) selectedRooms - room else selectedRooms + room) },
+                    label = { Text(room, style = MaterialTheme.typography.labelLarge, maxLines = 1) },
+                    leadingIcon = if (checked) {
+                        { Icon(Icons.Outlined.Check, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize)) }
+                    } else null,
+                    colors = FilterChipDefaults.filterChipColors(
+                        containerColor = HabitatTheme.colors.surfaceContainerLowest,
+                        labelColor = HabitatTheme.colors.onSurface,
+                        selectedContainerColor = if (available) HabitatTheme.colors.primarySoft else HabitatTheme.colors.errorContainer,
+                        selectedLabelColor = if (available) HabitatTheme.colors.primary else HabitatTheme.colors.onErrorContainer,
+                        selectedLeadingIconColor = if (available) HabitatTheme.colors.primary else HabitatTheme.colors.onErrorContainer,
+                    ),
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true,
+                        selected = checked,
+                        borderColor = HabitatTheme.colors.outline,
+                        selectedBorderColor = if (available) HabitatTheme.colors.primary else HabitatTheme.colors.error,
+                    ),
                 )
             }
+        }
+        if (message.isNotEmpty()) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (invalid) MaterialTheme.colorScheme.error else HabitatTheme.colors.textMuted,
+            )
         }
     }
 }
@@ -278,8 +281,9 @@ private fun PropertyField(
     enabled: Boolean,
     singleLine: Boolean,
     onValueChange: (String) -> Unit,
+    error: String = "",
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.sm)) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Bold),
@@ -289,10 +293,12 @@ private fun PropertyField(
             value = value,
             onValueChange = onValueChange,
             textStyle = FieldTextStyle,
+            isError = error.isNotBlank(),
+            supportingText = if (error.isNotBlank()) { { Text(error) } } else null,
             enabled = enabled,
             singleLine = singleLine,
             minLines = if (singleLine) 1 else 5,
-            shape = RoundedCornerShape(12.dp),
+            shape = MaterialTheme.shapes.small,
             placeholder = {
                 if (placeholder.isNotBlank()) {
                     Text(text = placeholder, style = MaterialTheme.typography.bodyLarge, color = HabitatTheme.colors.placeholder)
@@ -310,39 +316,6 @@ private fun PropertyField(
     }
 }
 
-// Botón +/- del contador: área táctil de 48dp con el cuadro visible de 34dp
-@Composable
-private fun CounterButton(
-    icon: ImageVector,
-    contentDescription: String,
-    enabled: Boolean,
-    color: Color,
-    onClick: () -> Unit,
-) {
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(color.copy(alpha = if (enabled) 1f else 0.35f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = contentDescription,
-                tint = HabitatTheme.colors.ink,
-                modifier = Modifier.size(16.dp),
-            )
-        }
-    }
-}
-
 @Preview(name = "Crear propiedad", showBackground = true)
 @Composable
 private fun CreatePropertyPreview() {
@@ -353,7 +326,6 @@ private fun CreatePropertyPreview() {
                 name = "",
                 address = "",
                 roomsText = "",
-                roomCount = 3,
                 roomOptions = MockData.roomOptions,
                 error = "",
                 locked = false,
@@ -379,7 +351,6 @@ private fun EditPropertyPreview() {
                 name = prop.name,
                 address = prop.address,
                 roomsText = prop.rooms.joinToString("\n"),
-                roomCount = prop.rooms.size,
                 roomOptions = MockData.roomOptions,
                 error = "",
                 locked = false,

@@ -9,7 +9,7 @@ import kotlin.math.roundToInt
 sealed interface DomainAction {
     data class SendCommand(val command: Command, val args: CommandArgs = CommandArgs()) : DomainAction
     data object Tick : DomainAction
-    data class SetChecks(val value: Boolean) : DomainAction
+    data class SetChecks(val value: Boolean, val propertyId: String? = null) : DomainAction
     data class SetScenario(val value: Scenario) : DomainAction
     data class SaveProperty(val property: Property) : DomainAction
     data class SetNetwork(val online: Boolean) : DomainAction
@@ -18,6 +18,8 @@ sealed interface DomainAction {
     data class Recover(val presence: Boolean) : DomainAction
     data object BlockPath : DomainAction
     data object ResolveCause : DomainAction
+    /** El operador despejó el paso en el lugar (acción real, no de prueba). Igual que `ClearPath` del backend. */
+    data class ClearPath(val presence: Boolean) : DomainAction
     data class SetTimeRatio(val value: Float) : DomainAction
     data object RequestStabilization : DomainAction
     data object RejectNext : DomainAction
@@ -58,17 +60,44 @@ object HabitatDomain {
         return property.route.filter { normalizeRoom(it) !in known }
     }
 
+    private fun stuckByPath(state: DomainState): Boolean {
+        val active = activeMission(state) ?: return false
+        return active.status == MissionStatus.Stuck && active.rooms.values.any { it.blocked || it.timeRatio > 2f }
+    }
+
+    /** Por qué el operador no puede confirmar que despejó el paso ("" si puede). Igual que `clear_path_reason`. */
+    fun clearPathReason(state: DomainState, presence: Boolean): String = when {
+        !stuckByPath(state) -> "Solo se confirma con la inspección trabada por un paso bloqueado o una demora."
+        !presence -> "Confirmá que estás en el lugar y que el paso quedó libre."
+        else -> ""
+    }
+
     /** Por qué el dominio ignoraría esta intención ("" si la acepta). Igual que `rejection_reason` del backend. */
     fun rejectionReason(state: DomainState, action: DomainAction, nowMs: Long): String {
         val busy = activeMission(state) != null || state.orders.any { it.status == OrderStatus.Pending }
         return when (action) {
             is DomainAction.SendCommand -> disabledReason(state, action.command, nowMs, action.args)
+            is DomainAction.ClearPath -> clearPathReason(state, action.presence)
             is DomainAction.SaveProperty ->
                 if (busy) "No se pueden editar propiedades durante una inspección o con una orden pendiente."
-                else validateProperty(action.property)
+                else propertySaveReason(state, action.property)
+            is DomainAction.SetChecks -> when {
+                busy -> "No se pueden cambiar las comprobaciones durante una inspección o con una orden pendiente."
+                action.value && state.properties.none { it.id == action.propertyId } -> "Seleccioná una vivienda válida para las comprobaciones."
+                else -> ""
+            }
             is DomainAction.SetScenario -> if (busy) "El escenario se elige antes de iniciar la inspección." else ""
             else -> ""
         }
+    }
+
+    val supportedRooms = listOf("Living", "Cocina", "Dormitorio", "Baño", "Comedor", "Escritorio", "Lavadero", "Balcón", "Pasillo", "Vestidor", "Hall", "Patio", "Acceso", "Entrepiso")
+
+    fun propertySaveReason(state: DomainState, property: Property): String {
+        val invalid = validateProperty(property)
+        if (invalid.isNotBlank()) return invalid
+        val known = (state.availableRooms ?: supportedRooms).map(::normalizeRoom).toSet()
+        return if (property.rooms.any { normalizeRoom(it) !in known }) "Elegí ambientes disponibles en el plano." else ""
     }
 
     fun validateProperty(property: Property): String {
@@ -80,7 +109,7 @@ object HabitatDomain {
         if (trimmedAddress.length < 5 || trimmedAddress.length > 120) {
             return "Dirección obligatoria de 5–120 caracteres."
         }
-        val normalizedNames = property.rooms.map { it.trim().lowercase(esLocale) }
+        val normalizedNames = property.rooms.map(::normalizeRoom)
         if (
             normalizedNames.isEmpty() ||
             normalizedNames.size > 10 ||
@@ -104,7 +133,7 @@ object HabitatDomain {
         room.blocked -> "intervención por paso bloqueado"
         room.coverage == 0f -> "no evaluado"
         room.coverage < 1f -> "evaluación parcial"
-        else -> "dentro del umbral simulado"
+        else -> "dentro del umbral"
     }
 
     fun computeReport(mission: Mission): MissionReportResult {
@@ -124,10 +153,12 @@ object HabitatDomain {
         val verdict = when {
             items.any { it.uniqueIds.size >= UNFAVORABLE_OBSTACLES } -> "desfavorable"
             items.any { it.blocked } -> "requiere intervención"
-            items.any { it.coverage < 1f } -> "sin dictamen global: evaluación pendiente"
-            else -> "dentro del umbral simulado"
+            mission.status != MissionStatus.Completed || items.isEmpty() ||
+                mission.rooms.keys != mission.property.rooms.toSet() ||
+                items.any { it.coverage != 1f } -> "sin dictamen global: evaluación pendiente"
+            else -> "dentro del umbral"
         }
-        val favorable = items.all { it.uniqueIds.size < UNFAVORABLE_OBSTACLES && !it.blocked }
+        val favorable = verdict == "dentro del umbral"
         return MissionReportResult(
             rooms = items,
             progress = progress,
@@ -181,7 +212,7 @@ object HabitatDomain {
                 ?: return "Seleccioná una alerta existente."
             if (alert.acknowledged) return "Alerta ya reconocida; la causa puede seguir activa."
             if (alert.severity == AlertSeverity.Critical && !args.presence) {
-                return "Requiere comprobación presencial simulada explícita."
+                return "Requiere comprobación presencial explícita."
             }
             return ""
         }
@@ -205,8 +236,10 @@ object HabitatDomain {
                 return "Robot no listo o falla crítica activa."
             }
             if (state.battery <= 10) return "Batería crítica: debe superar 10 %."
-            if (!state.checks) return "Completá las comprobaciones previas explícitas."
-            val property = args.property ?: return "Seleccioná una vivienda válida."
+            if (!state.checks || state.checksPropertyId.isNullOrBlank() || state.checksPropertyId != args.property?.id) {
+                return "Completá las comprobaciones previas explícitas."
+            }
+            val property = args.property
             val invalid = validateProperty(property)
             if (invalid.isNotBlank()) return invalid
             val missing = missingRooms(state, property)
@@ -299,11 +332,17 @@ object HabitatDomain {
                     "Paso bloqueado: el robot está detenido",
                     "Despejá el paso en el lugar y tocá Reanudar, o decidí Volver al punto seguro o Cancelar.",
                 )
-            } else {
+            } else if (activeRoom != null && activeRoom.timeRatio > 2f) {
                 NextAction(
                     NextActionTone.Warning,
                     "Avance demorado: el robot está detenido",
                     "El tramo tarda más del doble de lo previsto. Revisá el lugar y reanudá, volvé al punto seguro o cancelá.",
+                )
+            } else {
+                NextAction(
+                    NextActionTone.Info,
+                    "Causa despejada: el robot sigue detenido",
+                    "Verificá que sea seguro y tocá «Reanudar» para continuar. El robot no se mueve hasta que envíes esa orden.",
                 )
             }
         }
@@ -576,7 +615,12 @@ object HabitatDomain {
                 if (isLocal) acceptOrder(orderId)
             }
 
-            is DomainAction.SetChecks -> s = s.copy(checks = action.value)
+            is DomainAction.SetChecks -> {
+                if (activeMission(s) == null && s.orders.none { it.status == OrderStatus.Pending }) {
+                    val validId = s.properties.firstOrNull { it.id == action.propertyId }?.id
+                    s = s.copy(checks = action.value && validId != null, checksPropertyId = validId)
+                }
+            }
 
             is DomainAction.SetScenario -> {
                 if (activeMission(s) == null && s.orders.none { it.status == OrderStatus.Pending }) {
@@ -588,7 +632,7 @@ object HabitatDomain {
                 if (
                     activeMission(s) == null &&
                     s.orders.none { it.status == OrderStatus.Pending } &&
-                    validateProperty(action.property).isBlank()
+                    propertySaveReason(s, action.property).isBlank()
                 ) {
                     val clean = action.property.copy(
                         name = action.property.name.trim(),
@@ -600,7 +644,7 @@ object HabitatDomain {
                     } else {
                         s.properties + clean
                     }
-                    s = s.copy(properties = updatedList)
+                    s = s.copy(properties = updatedList, checks = false, checksPropertyId = null)
                     addEvent("Vivienda y recorrido guardados")
                 }
             }
@@ -648,7 +692,7 @@ object HabitatDomain {
 
             DomainAction.SimulateFall -> {
                 addAlert(
-                    "Caída del robot: inspección abortada. Requiere comprobación presencial simulada",
+                    "Caída del robot: inspección abortada. Requiere comprobación presencial",
                     AlertSeverity.Critical,
                     AlertKind.FALL,
                 )
@@ -667,7 +711,7 @@ object HabitatDomain {
                             if (it.kind == AlertKind.FALL || it.kind == AlertKind.RETURN_BLOCKED) it.copy(active = false) else it
                         },
                     )
-                    addEvent("Recuperación presencial simulada: solo robot listo; iniciar una inspección nueva.")
+                    addEvent("Recuperación presencial: solo robot listo; iniciar una inspección nueva.")
                 }
             }
 
@@ -739,7 +783,27 @@ object HabitatDomain {
                             }
                         },
                     )
-                    addEvent("Causa de paso/demora/estabilización resuelta simuladamente; no reanuda.")
+                    addEvent("Causa de paso/demora/estabilización resuelta; no reanuda.")
+                }
+            }
+
+            is DomainAction.ClearPath -> {
+                // Solo despeja el tramo y apaga sus alertas; reanudar sigue siendo una orden nueva (C03).
+                val active = activeMission(s)
+                if (active != null && clearPathReason(s, action.presence).isEmpty()) {
+                    updateActiveMission { mission ->
+                        mission.copy(rooms = mission.rooms.mapValues { (_, r) -> r.copy(blocked = false, timeRatio = 1f) })
+                    }
+                    s = s.copy(
+                        alerts = s.alerts.map { al ->
+                            if (al.missionId == active.id && (al.kind == AlertKind.BLOCKED_PATH || al.kind == AlertKind.DELAY)) {
+                                al.copy(active = false)
+                            } else {
+                                al
+                            }
+                        },
+                    )
+                    addEvent("El operador confirmó en el lugar que despejó el paso; no reanuda.")
                 }
             }
 
@@ -786,7 +850,7 @@ object HabitatDomain {
                         else -> true
                     }
                     val effect = if (valid) {
-                        "efecto verificado en telemetría simulada"
+                        "efecto verificado en la telemetría"
                     } else {
                         "efecto no verificado: estado cambió; no se ejecuta ni reenvía"
                     }
@@ -804,7 +868,7 @@ object HabitatDomain {
                     it.status == OrderStatus.Pending && !it.interrupted && nowMs - it.createdAtMs >= 1000L
                 }.forEach { order ->
                     if (s.rejectNext) {
-                        val reason = "El robot rechazó la orden (rechazo simulado). Revisá el estado antes de volver a intentar."
+                        val reason = "El robot rechazó la orden. Revisá el estado antes de volver a intentar."
                         s = s.copy(
                             rejectNext = false,
                             orders = s.orders.map {

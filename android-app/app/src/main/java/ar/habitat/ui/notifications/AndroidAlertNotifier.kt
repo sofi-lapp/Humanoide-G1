@@ -1,5 +1,6 @@
 package ar.habitat.ui.notifications
 
+import ar.habitat.ui.state.ui
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -55,8 +56,8 @@ class AndroidAlertNotifier(context: Context) : AlertNotifier {
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification_alert)
             .setContentTitle(context.getString(R.string.notif_critical_title))
-            .setContentText(alert.text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(alert.text))
+            .setContentText(alert.text.ui())
+            .setStyle(NotificationCompat.BigTextStyle().bigText(alert.text.ui()))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setContentIntent(pending)

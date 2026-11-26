@@ -22,11 +22,11 @@ class HabitatDomainParityTest {
 
     private fun ready(available: List<String>?): DomainState {
         val s = MockData.createDemoState(t0).copy(availableRooms = available)
-        return HabitatDomain.transition(s, DomainAction.SetChecks(true), t0)
+        return HabitatDomain.transition(s, DomainAction.SetChecks(true, s.properties.first().id), t0)
     }
 
     private fun reasonFor(state: DomainState, rooms: List<String>) = HabitatDomain.disabledReason(
-        state, Command.C01, t0, CommandArgs(property = Property("p-x", "Prueba", "Calle de prueba 123", rooms)),
+        state, Command.C01, t0, CommandArgs(property = Property(state.properties.first().id, "Prueba", "Calle de prueba 123", rooms)),
     )
 
     @Test fun `C01 rechaza ambientes que no existen en el plano cargado`() {
@@ -52,7 +52,7 @@ class HabitatDomainParityTest {
         assertTrue(HabitatDomain.rejectionReason(s, DomainAction.SendCommand(Command.C02), t0).contains("inspección"))
         val invalida = Property("p-x", "X", "Calle 1", emptyList())
         assertTrue(HabitatDomain.rejectionReason(s, DomainAction.SaveProperty(invalida), t0).isNotBlank())
-        assertEquals("", HabitatDomain.rejectionReason(s, DomainAction.SetChecks(true), t0))
+        assertEquals("", HabitatDomain.rejectionReason(s, DomainAction.SetChecks(true, s.properties.first().id), t0))
     }
 
     @Test fun `sin plano vale cualquier ambiente`() {
@@ -100,7 +100,7 @@ class HabitatDomainParityTest {
         var s = HabitatDomain.transition(returning, DomainAction.SetNetwork(false), t)
         s = HabitatDomain.transition(s, DomainAction.SetNetwork(true), t + 3_000)
         assertEquals(MissionStatus.Incomplete, s.missions.last().status)
-        assertEquals("P", s.location) // el robot simulado del teléfono vuelve a P al instante, como SimulatedRobot
+        assertEquals("P", s.location) // el robot del teléfono vuelve a P al instante, como SimulatedRobot
     }
     @Test fun `las reglas usan el tipo de alerta y no su texto`() {
         var s = ready(null)

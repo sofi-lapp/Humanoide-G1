@@ -48,13 +48,13 @@ fun NextActionBanner(
         modifier = modifier
             .fillMaxWidth()
             .semantics { liveRegion = liveMode },
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         color = bg,
         border = BorderStroke(1.dp, border),
     ) {
         Row(
             modifier = Modifier.padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(Spacing.md),
         ) {
             Icon(
                 imageVector = icon,
@@ -62,16 +62,10 @@ fun NextActionBanner(
                 contentDescription = null,
                 tint = textColor,
                 modifier = Modifier
-                    .padding(top = 2.dp)
-                    .size(22.dp),
+                    .padding(top = Spacing.xs)
+                    .size(IconSize.row),
             )
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.mission_next_action).uppercase(),
-                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                    color = textColor.copy(alpha = 0.8f),
-                )
-                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = action.title,
                     style = MaterialTheme.typography.titleMedium,

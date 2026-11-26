@@ -213,4 +213,14 @@
     <string name="map_badge_route">RECORRIDO PREVISTO</string>
     <string name="map_rooms_no_scale">%1$d ambientes · Sin escala</string>
     <string name="map_schematic">Representación esquemática</string>
+    <string name="notif_channel_name">Alertas críticas</string>
+    <string name="notif_channel_description">Caídas, pasos bloqueados o pérdida de enlace del robot mientras usás otra app.</string>
+    <string name="notif_critical_title">Alerta crítica · Habitat</string>
+    <string name="notif_prompt_title">¿Te avisamos fuera de la app?</string>
+    <string name="notif_prompt_body">Activá las notificaciones para avisarte una caída o un paso bloqueado aunque estés en otra app. Solo se usan para alertas críticas del robot.</string>
+    <string name="notif_prompt_allow">Activar avisos</string>
+    <string name="notif_prompt_later">Ahora no</string>
+    <string name="notif_denied_title">Avisos fuera de la app desactivados</string>
+    <string name="notif_denied_body">Si cambiás de app, no te vas a enterar de una alerta crítica hasta volver.</string>
+    <string name="notif_denied_action">Abrir ajustes</string>
 </resources>

@@ -31,6 +31,7 @@ import ar.habitat.data.MockData
 import ar.habitat.model.AlertItem
 import ar.habitat.model.AlertSeverity
 import ar.habitat.model.PillTone
+import ar.habitat.ui.components.ButtonTone
 import ar.habitat.ui.components.HabitatButton
 import ar.habitat.ui.components.StatusPill
 import ar.habitat.ui.components.TopBar
@@ -44,6 +45,8 @@ fun AlertsScreen(
     activeCausesCount: Int,
     onSelectAlert: (AlertItem) -> Unit,
     modifier: Modifier = Modifier,
+    notificationsBlocked: Boolean = false,
+    onOpenNotificationSettings: () -> Unit = {},
 ) {
     // Críticas activas primero (material HMI: alarmas por prioridad)
     val ordered = orderAlertsForDisplay(alerts)
@@ -118,6 +121,10 @@ fun AlertsScreen(
                 }
             }
 
+            if (notificationsBlocked) {
+                item(key = "notifications_hint") { NotificationsBlockedCard(onOpenSettings = onOpenNotificationSettings) }
+            }
+
             item(key = "alerts_header") {
                 Row(
                     modifier = Modifier
@@ -174,6 +181,48 @@ fun AlertsScreen(
                     AlertCard(alert = alert, onClick = { onSelectAlert(alert) })
                 }
             }
+        }
+    }
+}
+
+/** Sin permiso de notificaciones, una crítica con la app en segundo plano pasa desapercibida: se avisa y se ofrece el ajuste. */
+@Composable
+private fun NotificationsBlockedCard(onOpenSettings: () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = HabitatTheme.colors.surfaceContainerLowest,
+        border = BorderStroke(1.dp, HabitatTheme.colors.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.NotificationsOff,
+                contentDescription = null,
+                tint = HabitatTheme.colors.iconMuted,
+                modifier = Modifier.size(22.dp),
+            )
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.notif_denied_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = HabitatTheme.colors.onSurface,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = stringResource(R.string.notif_denied_body),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = HabitatTheme.colors.textMuted,
+                )
+            }
+            HabitatButton(
+                text = stringResource(R.string.notif_denied_action),
+                onClick = onOpenSettings,
+                tone = ButtonTone.Secondary,
+            )
         }
     }
 }

@@ -44,6 +44,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.3")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.3")
     implementation("androidx.lifecycle:lifecycle-viewmodel-savedstate:2.8.3")
+    // ProcessLifecycleOwner: saber si la app está en segundo plano antes de notificar una alerta crítica.
+    implementation("androidx.lifecycle:lifecycle-process:2.8.3")
 
     // Red: Retrofit + Moshi para REST; el WebSocket de telemetría usa el mismo OkHttpClient.
     implementation("com.squareup.okhttp3:okhttp:4.12.0")

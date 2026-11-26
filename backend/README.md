@@ -31,7 +31,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt        # robo
 |---|---|
 | `GET /api/health` | servicio, adaptador de robot y si las acciones de prueba están habilitadas |
 | `GET /api/state` | instantánea completa `{serverNowMs, robotAdapter, testActions, operator, state}` |
-| `POST /api/session` | `{operator, code?}` → `{token, operator}`. 409 si otro operador tiene el robot (visto hace menos de 60 s), 401 con código de emparejamiento incorrecto, 422 nombre inválido (2–40). El mismo nombre reabre y reemplaza su token |
+| `POST /api/session` | `{operator, deviceId, code?}` → `{token, operator}`. 409 si otro dispositivo tiene el robot (visto hace menos de 60 s), 401 con código de emparejamiento incorrecto, 422 nombre inválido (2–40) o `deviceId` inválido (texto de 8–128 caracteres). Solo el mismo dispositivo reabre y reemplaza su token; el nombre no acredita la sesión |
 | `DELETE /api/session` | libera la sesión (header `X-Habitat-Session`); 204, o 401 con otro token |
 | `POST /api/actions` | exige el header `X-Habitat-Session` del operador (401 sin sesión, 409 si es de otro). `{type, ...}`: `SendCommand`, `SetChecks`, `SetScenario`, `SaveProperty`, `Recover` y, de prueba, `SetNetwork`, `SetBattery`, `SimulateFall`, `BlockPath`, `ResolveCause`, `SetTimeRatio`, `RequestStabilization`, `RejectNext` |
 | `GET /api/missions/{id}/report` | informe por ambiente y resultado |
@@ -40,7 +40,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt        # robo
 
 **Informe y registro.** `/report` y `/log` son API pública para otros clientes (por ejemplo, un tablero o un export). La app no los llama: arma el informe y el registro localmente con las mismas reglas del dominio (`HabitatDomain.kt`, espejo de `domain.py`), así también funcionan sin conexión y en modo demo.
 
-**Operador único.** Un solo dispositivo manda órdenes: el que abrió la sesión. Los demás pueden leer el estado y la telemetría, pero no comandar. Si el operador deja de dar señales (órdenes o su WebSocket) por 60 s, otra persona puede tomar el robot.
+**Operador único.** Un solo dispositivo manda órdenes: el que abrió la sesión. La app genera un `deviceId` aleatorio una sola vez y lo guarda en DataStore; lo conserva al reiniciarse. Reabrir desde ese dispositivo rota el token e invalida el anterior. El identificador no se publica en instantáneas ni en logs: el nombre público, incluso si coincide, no permite tomar una sesión viva desde otro dispositivo. Los demás pueden leer el estado y la telemetría, pero no comandar. Si el operador libera la sesión o deja de dar señales (órdenes o su WebSocket) por 60 s, otro dispositivo puede tomar el robot.
 
 ## Estructura
 

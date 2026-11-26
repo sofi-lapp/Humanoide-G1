@@ -21,9 +21,82 @@ def run(state, t, seconds, step=500):
 def start(scenario=Scenario.Normal, t=T0):
     s = demo_state(t)
     s = domain.transition(s, domain.SetScenario(scenario), t)
-    s = domain.transition(s, domain.SetChecks(True), t)
+    s = domain.transition(s, domain.SetChecks(True, s.properties[0].id), t)
     prop = s.properties[0]
     return domain.transition(s, SendCommand(Command.C01, CommandArgs(property=prop)), t), t
+
+
+def test_unbound_checks_fail_closed_and_legacy_payload_loads():
+    s = demo_state(T0)
+    s = domain.transition(s, domain.SetChecks(True), T0)
+    assert not s.checks
+    raw = to_json(s)
+    raw["checks"] = True
+    raw.pop("checksPropertyId", None)
+    restored = state_from_json(raw)
+    assert not restored.checks
+    assert domain.disabled_reason(restored, Command.C01, T0, CommandArgs(property=s.properties[0]))
+
+
+def test_aborted_full_and_empty_reports_are_not_favorable():
+    s, t = start()
+    s, t = run(s, t, 60)
+    mission = s.missions[-1]
+    mission.status = MissionStatus.Aborted
+    assert not domain.compute_report(mission)["favorable"]
+    assert "sin dictamen global" in domain.compute_report(mission)["verdict"]
+    mission.status = MissionStatus.Completed
+    mission.rooms = {}
+    assert not domain.compute_report(mission)["favorable"]
+
+
+def test_property_binding_reset_and_active_guard():
+    s = demo_state(T0)
+    first, second = s.properties[:2]
+    for invalid in (None, "", "missing"):
+        rejected = domain.transition(s, domain.SetChecks(True, invalid), T0)
+        assert not rejected.checks
+        assert domain.rejection_reason(s, domain.SetChecks(True, invalid), T0)
+    s = domain.transition(s, domain.SetChecks(True, first.id), T0)
+    assert not domain.disabled_reason(s, Command.C01, T0, CommandArgs(property=first))
+    assert domain.disabled_reason(s, Command.C01, T0, CommandArgs(property=second))
+    assert state_from_json(to_json(s)).checks_property_id == first.id
+    same = domain.transition(s, domain.SetChecks(True, first.id), T0)
+    assert same.checks
+    reset = domain.transition(same, domain.SetChecks(False, second.id), T0)
+    assert not reset.checks and reset.checks_property_id == second.id
+    s = domain.transition(s, SendCommand(Command.C01, CommandArgs(property=first)), T0)
+    # No se cambian comprobaciones mientras la orden está pendiente.
+    assert domain.rejection_reason(s, domain.SetChecks(False, second.id), T0)
+    assert domain.transition(s, domain.SetChecks(False, second.id), T0).checks_property_id == first.id
+    s, t = run(s, T0, 2)
+    assert not s.checks  # C01 consume las comprobaciones: no sirven para una nueva inspección.
+    assert domain.rejection_reason(s, domain.SetChecks(True, first.id), t)
+    assert not domain.transition(s, domain.SetChecks(True, first.id), t).checks
+
+
+def test_report_requires_completed_full_property_coverage():
+    import copy
+    s, t = start()
+    s, t = run(s, t, 60)
+    full = s.missions[-1]
+    assert domain.compute_report(full)["favorable"]
+    for status in (MissionStatus.Aborted, MissionStatus.Cancelled, MissionStatus.Incomplete, MissionStatus.Running):
+        m = copy.deepcopy(full)
+        m.status = status
+        assert not domain.compute_report(m)["favorable"]
+    for coverage in (0.0, 0.5):
+        m = copy.deepcopy(full)
+        m.rooms[m.property.rooms[0]].coverage = coverage
+        report = domain.compute_report(m)
+        assert not report["favorable"]
+        assert report["rooms"][0]["uniqueIds"]  # conservar conteos parciales reales
+    m = copy.deepcopy(full)
+    del m.rooms[m.property.rooms[-1]]
+    assert not domain.compute_report(m)["favorable"]
+    m = copy.deepcopy(full)
+    m.rooms[m.property.rooms[0]].ids = [str(i) for i in range(6)]
+    assert domain.compute_report(m)["verdict"] == "desfavorable"
 
 
 def test_start_blocked_without_checks():
@@ -39,7 +112,7 @@ def test_normal_flow_completes_and_reports():
     assert m.status == MissionStatus.Completed
     assert s.robot == RobotState.Ready and s.location == "P"
     rep = domain.compute_report(m)
-    assert rep["progress"] == 100 and rep["verdict"] == "dentro del umbral simulado"
+    assert rep["progress"] == 100 and rep["verdict"] == "dentro del umbral"
     assert rep["totalObstacles"] == 4  # 1 + 2 + 0 + 1
     assert s.orders[-1].status == OrderStatus.Confirmed
 
@@ -161,3 +234,39 @@ def test_report_progress_rounds_half_up_like_the_app():
                  "C": RoomResult(), "D": RoomResult()}
         m = Mission("m", prop, Scenario.Normal, MissionStatus.Running, rooms, 0, T0)
         assert domain.compute_report(m)["progress"] == expected
+
+
+# ---------- el operador confirma que despejó el paso (acción real, no de prueba) ----------
+
+CLEAR_ONLY_STUCK = "Solo se confirma con la inspección trabada por un paso bloqueado o una demora."
+
+
+def test_operator_clears_blocked_path_with_presence_and_can_resume():
+    s, t = start(Scenario.Blocked)
+    s, t = run(s, t, 8)
+    assert domain.clear_path_reason(s, presence=False) == "Confirmá que estás en el lugar y que el paso quedó libre."
+    same = domain.transition(s, domain.ClearPath(presence=False), t)
+    assert domain.disabled_reason(same, Command.C03, t) != ""  # sin presencia no cambia nada
+    assert domain.clear_path_reason(s, presence=True) == ""
+    s = domain.transition(s, domain.ClearPath(presence=True), t)
+    assert not any(r.blocked for r in s.missions[-1].rooms.values())
+    assert AlertKind.BLOCKED_PATH not in [a.kind for a in s.alerts if a.active]
+    assert s.missions[-1].status == MissionStatus.Stuck  # no reanuda solo: hace falta C03
+    assert domain.disabled_reason(s, Command.C03, t) == ""
+    assert domain.clear_path_reason(s, presence=True) == CLEAR_ONLY_STUCK  # ya no hay nada que despejar
+
+
+def test_operator_clears_a_delay():
+    s, t = start()
+    s, t = run(s, t, 3)
+    s = domain.transition(s, domain.SetTimeRatio(2.5), t)
+    assert s.missions[-1].status == MissionStatus.Stuck
+    s = domain.transition(s, domain.ClearPath(presence=True), t)
+    assert domain.disabled_reason(s, Command.C03, t) == ""
+
+
+def test_clear_path_is_rejected_without_a_stuck_mission():
+    s, t = start()
+    assert domain.clear_path_reason(s, presence=True) == CLEAR_ONLY_STUCK
+    assert domain.rejection_reason(s, domain.ClearPath(presence=True), t) == CLEAR_ONLY_STUCK
+    assert domain.ClearPath not in domain.TEST_ONLY_ACTIONS

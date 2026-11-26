@@ -50,7 +50,7 @@ class DemoHabitatRepository(
         val reason = if (current == null) "" else HabitatDomain.rejectionReason(current, action, clock())
         // Igual que el backend: lo que el dominio no ejecutaría vuelve como error, no como éxito silencioso.
         if (reason.isNotBlank()) return Result.failure(IllegalStateException(reason))
-        apply(action)
+        apply(withOperator(action))
         return Result.success(Unit)
     }
 
@@ -66,6 +66,14 @@ class DemoHabitatRepository(
         _snapshots.value = RepoSnapshot(state, now, DataSource.Live, operator = operator.ifBlank { null })
         history.save(state)
     }
+
+    /** Como hace el backend con su sesión: la orden lleva quién la envió (así C01 registra quién inspeccionó). */
+    private fun withOperator(action: DomainAction): DomainAction =
+        if (action is DomainAction.SendCommand && operator.isNotBlank()) {
+            action.copy(args = action.args.copy(operator = operator))
+        } else {
+            action
+        }
 
     private fun restore(seed: DomainState, cached: CachedHistory, now: Long): DomainState = seed.copy(
         properties = cached.properties,

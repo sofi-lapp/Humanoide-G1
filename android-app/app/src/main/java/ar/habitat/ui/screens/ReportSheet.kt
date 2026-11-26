@@ -56,6 +56,7 @@ fun ReportSheet(
     ) {
         ReportSheetBody(
             propertyName = mission.property.name,
+            operator = mission.operator,
             report = report,
             log = log,
             onClose = onClose,
@@ -66,6 +67,7 @@ fun ReportSheet(
 @Composable
 private fun ReportSheetBody(
     propertyName: String,
+    operator: String?,
     report: MissionReportResult,
     log: List<LogLine>,
     onClose: () -> Unit,
@@ -95,6 +97,14 @@ private fun ReportSheetBody(
                     style = MaterialTheme.typography.headlineSmall,
                     color = HabitatTheme.colors.onSurface,
                 )
+                operator?.let { name ->
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = stringResource(R.string.operated_by, name),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = HabitatTheme.colors.textMuted,
+                    )
+                }
             }
             Surface(
                 onClick = onClose,
@@ -255,6 +265,7 @@ private fun ReportFavorablePreview() {
         Surface(color = HabitatTheme.colors.surface) {
             ReportSheetBody(
                 propertyName = mission.property.name,
+                operator = "Martina",
                 report = HabitatDomain.computeReport(mission),
                 log = HabitatDomain.missionLog(demo, mission),
                 onClose = {},
@@ -272,6 +283,7 @@ private fun ReportUnfavorablePreview() {
         Surface(color = HabitatTheme.colors.surface) {
             ReportSheetBody(
                 propertyName = mission.property.name,
+                operator = "Martina",
                 report = HabitatDomain.computeReport(mission),
                 log = HabitatDomain.missionLog(demo, mission),
                 onClose = {},

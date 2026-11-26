@@ -47,6 +47,8 @@ data class MissionEntity(
     @ColumnInfo(name = "started_at_ms") val startedAtMs: Long,
     @ColumnInfo(name = "ended_at_ms") val endedAtMs: Long?,
     val rooms: Map<String, RoomResult>,
+    /** Columna agregada en la versión 2 de la base (ver `MIGRATION_1_2`); null en las inspecciones anteriores. */
+    val operator: String? = null,
 )
 
 /** Una sola fila: de qué fuente son los datos (demo o la URL de un backend), cuándo se guardaron y el último estado del robot. */
@@ -62,5 +64,5 @@ data class SyncInfoEntity(
 fun Property.toEntity() = PropertyEntity(id, name, address, rooms, route)
 fun PropertyEntity.toModel() = Property(id, name, address, rooms, route)
 
-fun Mission.toEntity() = MissionEntity(id, property.id, property, scenario, status, index, startedAtMs, endedAtMs, rooms)
-fun MissionEntity.toModel() = Mission(id, property, scenario, status, rooms, routeIndex, startedAtMs, endedAtMs)
+fun Mission.toEntity() = MissionEntity(id, property.id, property, scenario, status, index, startedAtMs, endedAtMs, rooms, operator)
+fun MissionEntity.toModel() = Mission(id, property, scenario, status, rooms, routeIndex, startedAtMs, endedAtMs, operator)

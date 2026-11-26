@@ -226,6 +226,16 @@ private fun HistoryMissionCard(
                         style = MaterialTheme.typography.bodySmall,
                         color = HabitatTheme.colors.textMuted,
                     )
+                    // Trazabilidad: quién inició la inspección (el historial anterior no lo tiene).
+                    mission.operator?.let { name ->
+                        Text(
+                            text = stringResource(R.string.operated_by, name),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = HabitatTheme.colors.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = stringResource(R.string.history_mission_status, mission.status.label, progress),

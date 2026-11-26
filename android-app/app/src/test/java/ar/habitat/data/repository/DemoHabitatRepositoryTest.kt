@@ -2,6 +2,8 @@ package ar.habitat.data.repository
 
 import ar.habitat.data.MockData
 import ar.habitat.domain.DomainAction
+import ar.habitat.model.Command
+import ar.habitat.model.CommandArgs
 import ar.habitat.model.MissionStatus
 import ar.habitat.model.Property
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -25,6 +27,18 @@ class DemoHabitatRepositoryTest {
         val repo = DemoHabitatRepository(FakeCache(), backgroundScope, clock = { 1_000L }, seed = { seed }, operator = "Martina")
         repo.start()
         assertEquals("Martina", repo.snapshots.value!!.operator)
+    }
+
+    @Test fun `en demo la inspeccion registra al operador local`() = runTest(UnconfinedTestDispatcher()) {
+        var now = 1_000L
+        val repo = DemoHabitatRepository(FakeCache(), backgroundScope, clock = { now }, seed = { seed }, operator = "Martina")
+        repo.start()
+        repo.dispatch(DomainAction.SetChecks(true))
+        val prop = seed.properties.first()
+        assertTrue(repo.dispatch(DomainAction.SendCommand(Command.C01, CommandArgs(property = prop))).isSuccess)
+        now = 2_500L
+        repo.dispatch(DomainAction.Tick)
+        assertEquals("Martina", repo.snapshots.value!!.state.missions.last().operator)
     }
 
     @Test fun `una propiedad guardada sobrevive a reiniciar la app`() = runTest(UnconfinedTestDispatcher()) {

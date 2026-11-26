@@ -123,6 +123,8 @@ data class Mission(
     val index: Int,
     val startedAtMs: Long,
     val endedAtMs: Long? = null,
+    /** Quién la inició (sesión de operador). Null en el historial anterior: Moshi y Room usan este valor. */
+    val operator: String? = null,
 )
 
 data class CommandArgs(
@@ -130,6 +132,8 @@ data class CommandArgs(
     val confirmed: Boolean = false,
     val presence: Boolean = false,
     val alertId: String? = null,
+    /** Quién envía la orden. En demo lo pone el repositorio; conectado, el backend con su sesión (no viaja). */
+    val operator: String? = null,
 )
 
 data class DomainOrder(

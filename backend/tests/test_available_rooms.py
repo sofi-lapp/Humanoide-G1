@@ -14,11 +14,11 @@ T = 1_700_000_000_000
 def ready(rooms_available):
     s = demo_state(T)
     s.available_rooms = rooms_available
-    return domain.transition(s, domain.SetChecks(True), T)
+    return domain.transition(s, domain.SetChecks(True, s.properties[0].id), T)
 
 
 def reason(state, rooms):
-    prop = Property("p-x", "Prueba", "Calle de prueba 123", rooms)
+    prop = Property(state.properties[0].id, "Prueba", "Calle de prueba 123", rooms)
     return domain.disabled_reason(state, Command.C01, T, CommandArgs(property=prop))
 
 

@@ -69,9 +69,12 @@ def view(state: DomainState, now: int, seed_missions: set[str], seed_orders: set
         "movement": state.movement,
         "battery": state.battery,
         "checks": state.checks,
+        "checksPropertyId": state.checks_property_id,
         "alerts": [a.kind.name for a in state.alerts if a.active],
         "orders": [f"{o.id} {o.command.name} {o.status.name}" for o in state.orders if o.id not in seed_orders],
         "disabled": {c.name: domain.disabled_reason(state, c, now, probe_args(state, c, probe_property)) for c in PROBED},
+        # «Ya despejé el paso» (ClearPath) con la presencia confirmada: lo habilita la app igual que el servidor.
+        "clearPath": domain.clear_path_reason(state, presence=True),
     }
 
 
@@ -95,7 +98,10 @@ def run(scenario: dict[str, Any]) -> list[dict[str, Any]]:
 
 def seed_json() -> Any:
     # Ida y vuelta por JSON: la misma forma (números, nulos) que lee la app.
-    return json.loads(json.dumps(to_json(demo_state(T0)), ensure_ascii=False))
+    seed = json.loads(json.dumps(to_json(demo_state(T0)), ensure_ascii=False))
+    # Conservar la semilla legacy: ambos lectores deben aceptar la ausencia de identidad y fallar cerrado.
+    seed.pop("checksPropertyId", None)
+    return seed
 
 
 def dump(scenario: dict[str, Any]) -> str:

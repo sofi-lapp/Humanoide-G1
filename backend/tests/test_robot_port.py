@@ -29,7 +29,7 @@ def running_state():
     """Estado con una inspección en curso y movimiento verificado."""
     t = now_ms() - 10_000
     s = demo_state(t)
-    s = domain.transition(s, domain.SetChecks(True), t)
+    s = domain.transition(s, domain.SetChecks(True, s.properties[0].id), t)
     s = domain.transition(s, SendCommand(Command.C01, CommandArgs(property=s.properties[0])), t)
     for _ in range(6):
         t += 500
@@ -48,7 +48,7 @@ def test_tick_and_dispatch_sync_the_robot():
     robot = FakeRobot()
     runtime = make_runtime(robot)
     asyncio.run(runtime.tick())
-    asyncio.run(runtime.dispatch(domain.SetChecks(False)))
+    asyncio.run(runtime.dispatch(SendCommand(Command.C02)))
     assert len(robot.synced) == 2
 
 
@@ -98,7 +98,7 @@ def test_inspection_completes_only_when_the_robot_is_back_at_p():
     robot = SimulatedRobot()
     t = now_ms()
     s = demo_state(t)
-    s = domain.transition(s, domain.SetChecks(True), t)
+    s = domain.transition(s, domain.SetChecks(True, s.properties[0].id), t)
     s = domain.transition(s, SendCommand(Command.C01, CommandArgs(property=s.properties[0])), t)
     while domain.active_mission(s) is None or domain.active_mission(s).status != MissionStatus.Returning:
         t += 500
@@ -119,7 +119,7 @@ def test_blocked_while_returning_ends_incomplete_with_robot_stopped_out_of_p():
     robot = SimulatedRobot()
     t = now_ms()
     s = demo_state(t)
-    s = domain.transition(s, domain.SetChecks(True), t)
+    s = domain.transition(s, domain.SetChecks(True, s.properties[0].id), t)
     s = domain.transition(s, SendCommand(Command.C01, CommandArgs(property=s.properties[0])), t)
     while domain.active_mission(s) is None or domain.active_mission(s).status != MissionStatus.Returning:
         t += 500
@@ -136,7 +136,7 @@ def test_blocked_while_returning_ends_incomplete_with_robot_stopped_out_of_p():
 def _returning_state(robot):
     t = now_ms()
     s = demo_state(t)
-    s = domain.transition(s, domain.SetChecks(True), t)
+    s = domain.transition(s, domain.SetChecks(True, s.properties[0].id), t)
     s = domain.transition(s, SendCommand(Command.C01, CommandArgs(property=s.properties[0])), t)
     while domain.active_mission(s) is None or domain.active_mission(s).status != MissionStatus.Returning:
         t += 500

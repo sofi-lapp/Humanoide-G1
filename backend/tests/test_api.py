@@ -27,7 +27,7 @@ def test_full_inspection_over_http():
     with make_client() as c:
         h = operator(c)
         prop = c.get("/api/state").json()["state"]["properties"][0]
-        c.post("/api/actions", json={"type": "SetChecks", "value": True}, headers=h)
+        c.post("/api/actions", json={"type": "SetChecks", "value": True, "propertyId": prop["id"]}, headers=h)
         r = c.post("/api/actions", json={"type": "SendCommand", "command": "C01", "args": {"property": prop}}, headers=h).json()
         assert r["state"]["orders"][-1]["status"] == "Pending"
         time.sleep(2.2)  # el robot acepta y empieza a avanzar
@@ -54,7 +54,7 @@ def test_restart_with_live_inspection_aborts_it(tmp_path):
     db = str(tmp_path / "h.db")
     first = create_app(db_path=db, run_loop=False).state.runtime
     t = now_ms()
-    s = domain.transition(first.state, domain.SetChecks(True), t)
+    s = domain.transition(first.state, domain.SetChecks(True, first.state.properties[0].id), t)
     s = domain.transition(s, domain.SendCommand(domain.Command.C01, CommandArgs(property=s.properties[0])), t)
     for i in range(1, 6):  # el robot acepta la orden y la misión queda en curso
         s = domain.transition(s, domain.Tick(), t + i * 500)

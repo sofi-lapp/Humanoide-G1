@@ -3,7 +3,7 @@
 REST:
   GET  /api/health                       estado del servicio y del adaptador de robot
   GET  /api/state                        instantánea completa (incluye `operator`: quién tiene el robot, o null)
-  POST /api/session                      abrir la sesión del operador {operator, code?} -> {token, operator}
+  POST /api/session                      abrir la sesión del operador {operator, deviceId, code?} -> {token, operator}
   DELETE /api/session                    liberarla (header X-Habitat-Session)
   POST /api/actions                      enviar una intención; exige el header X-Habitat-Session del operador
   GET  /api/missions/{id}/report         informe por ambiente y resultado
@@ -11,8 +11,9 @@ REST:
 WebSocket:
   /ws/telemetry[?session=<token>]        instantánea cada 500 ms (la respuesta de POST /api/actions trae la del momento)
 
-Operador único: un solo dispositivo manda órdenes; los demás pueden mirar (lecturas y WebSocket abiertos). Otra persona
-recién puede tomar el robot si la sesión vigente no dio señales de vida por SESSION_TTL_MS.
+Operador único: un solo dispositivo manda órdenes; los demás pueden mirar (lecturas y WebSocket abiertos). La sesión
+es del dispositivo (`deviceId` aleatorio que la app genera una vez): solo ese mismo teléfono la reabre. Otro dispositivo,
+aunque use el mismo nombre, recién puede tomar el robot si la sesión se liberó o no dio señales por SESSION_TTL_MS.
 
 Variables de entorno (ver README.md):
   HABITAT_DB             ruta del SQLite (por defecto backend/data/habitat.db)
@@ -51,6 +52,7 @@ CLIENT_TIMEOUT_MS = 10_000  # sin la app del operador por este tiempo, el enlace
 SESSION_TTL_MS = 60_000  # sin señales del operador por este tiempo, otra persona puede tomar el robot
 SESSION_HEADER = "X-Habitat-Session"
 NO_SESSION = "Sesión de operador requerida: conectate desde la app."
+NO_DEVICE = "Falta el identificador de este dispositivo: actualizá la app."
 
 log = logging.getLogger(__name__)
 
@@ -111,17 +113,20 @@ class Runtime:
     def _taken_by(self) -> HTTPException:
         return HTTPException(409, f"El robot lo está operando {self.session.operator} desde otro dispositivo.")
 
-    def open_session(self, operator: Any, code: Any = None) -> OperatorSession:
+    def open_session(self, operator: Any, code: Any = None, device_id: Any = None) -> OperatorSession:
         name = operator.strip() if isinstance(operator, str) else ""
         if not 2 <= len(name) <= 40:
             raise HTTPException(422, "El nombre del operador tiene que tener entre 2 y 40 caracteres.")
+        if not (isinstance(device_id, str) and 8 <= len(device_id) <= 128):
+            raise HTTPException(422, NO_DEVICE)
         if self.pairing_code and not (isinstance(code, str) and secrets.compare_digest(code, self.pairing_code)):
             raise HTTPException(401, "Código de emparejamiento incorrecto.")
         now = now_ms()
-        # El mismo operador que vuelve (p. ej. reinició la app) reemplaza su sesión; otro tiene que esperar el TTL.
-        if self._session_alive(now) and self.session.operator.casefold() != name.casefold():
+        # Solo el mismo dispositivo (la app reiniciada en ese teléfono) reemplaza una sesión viva; el nombre es público
+        # y no prueba nada. Cualquier otro espera a que se libere o venza el TTL.
+        if self._session_alive(now) and not secrets.compare_digest(self.session.device_id.encode(), device_id.encode()):
             raise self._taken_by()
-        self.session = OperatorSession(secrets.token_urlsafe(24), name, now)
+        self.session = OperatorSession(secrets.token_urlsafe(24), name, now, device_id)
         log.info("Sesión de operador abierta: %s", name)
         return self.session
 
@@ -221,13 +226,23 @@ def parse_action(body: dict[str, Any], allow_test_actions: bool) -> Any:
         if kind == "SendCommand":
             return domain.SendCommand(Command[body["command"]], args_from_json(body.get("args")))
         if kind == "SetChecks":
-            return domain.SetChecks(bool(body["value"]))
+            if type(body.get("value")) is not bool:
+                raise HTTPException(422, "value debe ser booleano.")
+            property_id = body.get("propertyId")
+            if property_id is not None and not isinstance(property_id, str):
+                raise HTTPException(422, "propertyId debe ser texto.")
+            return domain.SetChecks(body["value"], property_id)
         if kind == "SetScenario":
             return domain.SetScenario(Scenario[body["value"]])
         if kind == "SaveProperty":
             return domain.SaveProperty(property_from_json(body["property"]))
         if kind == "Recover":
             return domain.Recover(bool(body.get("presence", False)))
+        if kind == "ClearPath":
+            presence = body.get("presence", False)
+            if not isinstance(presence, bool):
+                raise TypeError("presence tiene que ser un booleano.")
+            return domain.ClearPath(presence)
         test_actions = {
             "SetNetwork": lambda: domain.SetNetwork(bool(body["online"])),
             "SetBattery": lambda: domain.SetBattery(int(body["value"])),
@@ -296,7 +311,7 @@ def create_app(db_path: str | None = None, robot: RobotAdapter | None = None,
     @app.post("/api/session")
     async def open_session(body: dict[str, Any]):
         async with runtime.lock:
-            s = runtime.open_session(body.get("operator"), body.get("code"))
+            s = runtime.open_session(body.get("operator"), body.get("code"), body.get("deviceId"))
         return {"token": s.token, "operator": s.operator}
 
     @app.delete("/api/session", status_code=204)

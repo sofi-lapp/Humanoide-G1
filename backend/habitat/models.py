@@ -106,10 +106,12 @@ def now_ms() -> int:
 
 @dataclass
 class OperatorSession:
-    """Quien tiene la autoridad sobre el robot. Vive en memoria: si el servidor se reinicia, la app la vuelve a abrir."""
+    """Quien tiene la autoridad sobre el robot. Vive en memoria: si el servidor se reinicia, la app la vuelve a abrir.
+    La sesión pertenece a un dispositivo (`device_id`, secreto): el nombre es público y no alcanza para reabrirla."""
     token: str
     operator: str
     last_seen_ms: int
+    device_id: str = field(default="", repr=False)  # nunca sale en instantáneas ni en logs
 
 
 @dataclass
@@ -206,6 +208,7 @@ class DomainState:
     movement: bool = False
     location: str = "P"
     checks: bool = False
+    checks_property_id: Optional[str] = None
     reconciled: bool = True
     return_possible: bool = True
     scenario: Scenario = Scenario.Normal
@@ -302,7 +305,9 @@ def state_from_json(d: dict[str, Any]) -> DomainState:
         events=[InspectionEvent(e["id"], int(e["atMs"]), e["text"], e.get("missionId")) for e in d["events"]],
         robot=RobotState[d["robot"]], battery=int(d["battery"]), link=bool(d["link"]),
         last_update_ms=int(d["lastUpdateMs"]), movement=bool(d["movement"]), location=d["location"],
-        checks=bool(d["checks"]), reconciled=bool(d["reconciled"]), return_possible=bool(d["returnPossible"]),
+        checks=bool(d["checks"]) and any(p["id"] == d.get("checksPropertyId") for p in d["properties"]),
+        checks_property_id=d.get("checksPropertyId"),
+        reconciled=bool(d["reconciled"]), return_possible=bool(d["returnPossible"]),
         scenario=Scenario[d["scenario"]], scenario_fired=bool(d["scenarioFired"]),
         reject_next=bool(d["rejectNext"]), warning=d.get("warning", ""), sequence=int(d["sequence"]),
         next_step_ms=int(d["nextStepMs"]),

@@ -57,6 +57,19 @@ def missing_rooms(state: DomainState, p: Property) -> list[str]:
     return [r for r in p.route if normalize_room(r) not in known]
 
 
+SUPPORTED_ROOMS = ["Living", "Cocina", "Dormitorio", "Baño", "Comedor", "Escritorio", "Lavadero", "Balcón", "Pasillo", "Vestidor", "Hall", "Patio", "Acceso", "Entrepiso"]
+
+
+def property_save_reason(state: DomainState, p: Property) -> str:
+    invalid = validate_property(p)
+    if invalid:
+        return invalid
+    known = {normalize_room(r) for r in (state.available_rooms if state.available_rooms is not None else SUPPORTED_ROOMS)}
+    if any(normalize_room(r) not in known for r in p.rooms):
+        return "Elegí ambientes disponibles en el plano."
+    return ""
+
+
 def validate_property(p: Property) -> str:
     name = p.name.strip()
     if not p.id.strip() or len(name) < 3 or len(name) > 60:
@@ -64,7 +77,7 @@ def validate_property(p: Property) -> str:
     address = p.address.strip()
     if len(address) < 5 or len(address) > 120:
         return "Dirección obligatoria de 5–120 caracteres."
-    names = [r.strip().lower() for r in p.rooms]
+    names = [normalize_room(r) for r in p.rooms]
     if not names or len(names) > 10 or any((not n) or len(n) > 60 for n in names) or len(set(names)) != len(names):
         return "Debe haber 1–10 ambientes con nombres únicos (hasta 60 caracteres)."
     if len(p.route) != len(p.rooms) or len(set(p.route)) != len(p.rooms) or any(r not in p.rooms for r in p.route):
@@ -81,7 +94,7 @@ def room_verdict(room: RoomResult) -> str:
         return "no evaluado"
     if room.coverage < 1.0:
         return "evaluación parcial"
-    return "dentro del umbral simulado"
+    return "dentro del umbral"
 
 
 def compute_report(mission: Mission) -> dict[str, Any]:
@@ -98,16 +111,18 @@ def compute_report(mission: Mission) -> dict[str, Any]:
         verdict = "desfavorable"
     elif any(i["blocked"] for i in items):
         verdict = "requiere intervención"
-    elif any(i["coverage"] < 1.0 for i in items):
+    elif (mission.status != MissionStatus.Completed or not items
+          or set(mission.rooms) != set(mission.property.rooms)
+          or any(i["coverage"] != 1.0 for i in items)):
         verdict = "sin dictamen global: evaluación pendiente"
     else:
-        verdict = "dentro del umbral simulado"
+        verdict = "dentro del umbral"
     return {
         "operator": mission.operator,
         "rooms": items, "progress": progress,
         "totalObstacles": sum(len(i["uniqueIds"]) for i in items),
         "verdict": verdict,
-        "favorable": all(len(i["uniqueIds"]) < UNFAVORABLE_OBSTACLES and not i["blocked"] for i in items),
+        "favorable": verdict == "dentro del umbral",
     }
 
 
@@ -138,7 +153,7 @@ def disabled_reason(state: DomainState, command: Command, now_ms: int, args: Opt
         if alert.acknowledged:
             return "Alerta ya reconocida; la causa puede seguir activa."
         if alert.severity == AlertSeverity.Critical and not args.presence:
-            return "Requiere comprobación presencial simulada explícita."
+            return "Requiere comprobación presencial explícita."
         return ""
 
     if not state.link or freshness(state, now_ms) != "Recent":
@@ -158,7 +173,8 @@ def disabled_reason(state: DomainState, command: Command, now_ms: int, args: Opt
             return "Robot no listo o falla crítica activa."
         if state.battery <= 10:
             return "Batería crítica: debe superar 10 %."
-        if not state.checks:
+        if (not state.checks or not state.checks_property_id or args.property is None
+                or state.checks_property_id != args.property.id):
             return "Completá las comprobaciones previas explícitas."
         if args.property is None:
             return "Seleccioná una vivienda válida."
@@ -195,16 +211,38 @@ def disabled_reason(state: DomainState, command: Command, now_ms: int, args: Opt
     return ""
 
 
+def _stuck_by_path(state: DomainState) -> bool:
+    am = active_mission(state)
+    return (am is not None and am.status == MissionStatus.Stuck
+            and any(r.blocked or r.time_ratio > 2.0 for r in am.rooms.values()))
+
+
+def clear_path_reason(state: DomainState, presence: bool) -> str:
+    """Por qué el operador no puede confirmar ahora que despejó el paso ("" si puede). Exige estar en el lugar."""
+    if not _stuck_by_path(state):
+        return "Solo se confirma con la inspección trabada por un paso bloqueado o una demora."
+    if not presence:
+        return "Confirmá que estás en el lugar y que el paso quedó libre."
+    return ""
+
+
 def rejection_reason(state: DomainState, action: Any, now_ms: int) -> str:
     """Por qué el dominio ignoraría esta intención ("" si la acepta). El servidor lo devuelve como error explícito:
     responder 200 a algo que no se ejecutó hacía que la app lo diera por hecho."""
     busy = active_mission(state) is not None or any(o.status == OrderStatus.Pending for o in state.orders)
     if isinstance(action, SendCommand):
         return disabled_reason(state, action.command, now_ms, action.args)
+    if isinstance(action, ClearPath):
+        return clear_path_reason(state, action.presence)
     if isinstance(action, SaveProperty):
         if busy:
             return "No se pueden editar propiedades durante una inspección o con una orden pendiente."
-        return validate_property(action.property)
+        return property_save_reason(state, action.property)
+    if isinstance(action, SetChecks):
+        if busy:
+            return "No se pueden cambiar las comprobaciones durante una inspección o con una orden pendiente."
+        if action.value and not any(p.id == action.property_id for p in state.properties):
+            return "Seleccioná una vivienda válida para las comprobaciones."
     if isinstance(action, SetScenario) and busy:
         return "El escenario se elige antes de iniciar la inspección."
     return ""
@@ -220,7 +258,9 @@ class SendCommand:
 @dataclass
 class Tick: pass
 @dataclass
-class SetChecks: value: bool
+class SetChecks:
+    value: bool
+    property_id: Optional[str] = None
 @dataclass
 class SetScenario: value: Scenario
 @dataclass
@@ -237,6 +277,8 @@ class Recover: presence: bool
 class BlockPath: pass
 @dataclass
 class ResolveCause: pass
+@dataclass
+class ClearPath: presence: bool  # el operador despejó el paso en el lugar (acción real, no de prueba)
 @dataclass
 class SetTimeRatio: value: float
 @dataclass
@@ -408,7 +450,10 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
             accept_order(order_id)
 
     elif isinstance(action, SetChecks):
-        s.checks = action.value
+        if active_mission(s) is None and not any(o.status == OrderStatus.Pending for o in s.orders):
+            valid_id = next((p.id for p in s.properties if p.id == action.property_id), None)
+            s.checks = action.value and valid_id is not None
+            s.checks_property_id = valid_id
 
     elif isinstance(action, SetScenario):
         if active_mission(s) is None and not any(o.status == OrderStatus.Pending for o in s.orders):
@@ -416,7 +461,7 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
 
     elif isinstance(action, SaveProperty):
         if (active_mission(s) is None and not any(o.status == OrderStatus.Pending for o in s.orders)
-                and not validate_property(action.property)):
+                and not property_save_reason(s, action.property)):
             clean = copy.deepcopy(action.property)
             clean.name = clean.name.strip()
             clean.address = clean.address.strip()
@@ -425,6 +470,8 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
                 s.properties.append(clean)
             else:
                 s.properties[idx] = clean
+            s.checks = False
+            s.checks_property_id = None
             add_event("Vivienda y recorrido guardados")
 
     elif isinstance(action, RejectNext):
@@ -464,7 +511,7 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
         set_battery_level(action.value)
 
     elif isinstance(action, SimulateFall):
-        add_alert("Caída del robot: inspección abortada. Requiere comprobación presencial simulada",
+        add_alert("Caída del robot: inspección abortada. Requiere comprobación presencial",
                   AlertSeverity.Critical, AlertKind.FALL)
         finish_mission(MissionStatus.Aborted)
         s.robot = RobotState.Fallen
@@ -478,7 +525,7 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
             for a in s.alerts:
                 if a.kind in (AlertKind.FALL, AlertKind.RETURN_BLOCKED):
                     a.active = False
-            add_event("Recuperación presencial simulada: solo robot listo; iniciar una inspección nueva.")
+            add_event("Recuperación presencial: solo robot listo; iniciar una inspección nueva.")
 
     elif isinstance(action, BlockPath):
         trigger_block()
@@ -517,7 +564,19 @@ def transition(input_state: DomainState, action: Any, now_ms: int, robot: Option
                 if (a.mission_id == am.id and a.kind not in _CAUSE_OUTSIDE_SITE
                         and a.severity != AlertSeverity.Critical):
                     a.active = False
-            add_event("Causa de paso/demora/estabilización resuelta simuladamente; no reanuda.")
+            add_event("Causa de paso/demora/estabilización resuelta; no reanuda.")
+
+    elif isinstance(action, ClearPath):
+        # Solo despeja el tramo y apaga sus alertas; reanudar sigue siendo una orden nueva (C03).
+        if not clear_path_reason(s, action.presence):
+            am = active_mission(s)
+            for r in am.rooms.values():
+                r.blocked = False
+                r.time_ratio = 1.0
+            for a in s.alerts:
+                if a.mission_id == am.id and a.kind in (AlertKind.BLOCKED_PATH, AlertKind.DELAY):
+                    a.active = False
+            add_event("El operador confirmó en el lugar que despejó el paso; no reanuda.")
 
     elif isinstance(action, Tick):
         _tick(s, now_ms, robot, add_event, accept_order, reject, finish_mission, set_battery_level,
@@ -556,7 +615,7 @@ def _tick(s, now_ms, robot, add_event, accept_order, reject, finish_mission, set
             valid = s.robot == RobotState.Stopped
         else:
             valid = True
-        order.effect = "efecto verificado en telemetría simulada" if valid else "efecto no verificado: estado cambió; no se ejecuta ni reenvía"
+        order.effect = "efecto verificado en la telemetría" if valid else "efecto no verificado: estado cambió; no se ejecuta ni reenvía"
         order.updated_at_ms = now_ms
         if moving and valid:
             s.movement = True
@@ -567,7 +626,7 @@ def _tick(s, now_ms, robot, add_event, accept_order, reject, finish_mission, set
                   and now_ms - o.created_at_ms >= ORDER_DECISION_MS]:
         if s.reject_next:
             s.reject_next = False
-            reject(order, "El robot rechazó la orden (rechazo simulado). Revisá el estado antes de volver a intentar.")
+            reject(order, "El robot rechazó la orden. Revisá el estado antes de volver a intentar.")
             continue
         check_state = copy.copy(s)
         check_state.orders = [o for o in s.orders if o.id != order.id]

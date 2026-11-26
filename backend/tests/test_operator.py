@@ -12,7 +12,7 @@ T0 = 1_700_000_000_000
 
 
 def started(args: CommandArgs):
-    s = domain.transition(demo_state(T0), domain.SetChecks(True), T0)
+    s = domain.transition(demo_state(T0), domain.SetChecks(True, args.property.id), T0)
     s = domain.transition(s, SendCommand(Command.C01, args), T0)
     return domain.transition(s, Tick(), T0 + 1_000)  # el robot acepta la orden
 
@@ -45,7 +45,7 @@ def test_server_stamps_the_session_operator_and_report_includes_it():
     with TestClient(app) as c:
         h = operator(c, "Martina")
         prop = c.get("/api/state").json()["state"]["properties"][0]
-        c.post("/api/actions", json={"type": "SetChecks", "value": True}, headers=h)
+        c.post("/api/actions", json={"type": "SetChecks", "value": True, "propertyId": prop["id"]}, headers=h)
         # Lo que mande el cliente no cuenta: el operador sale de la sesión, no del cuerpo.
         args = {"property": prop, "operator": "Impostor"}
         assert c.post("/api/actions", json={"type": "SendCommand", "command": "C01", "args": args}, headers=h).status_code == 200

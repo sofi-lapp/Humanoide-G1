@@ -17,7 +17,7 @@ T = 1_700_000_000_000
 
 def running(t=T):
     s = demo_state(t)
-    s = domain.transition(s, domain.SetChecks(True), t)
+    s = domain.transition(s, domain.SetChecks(True, s.properties[0].id), t)
     s = domain.transition(s, SendCommand(Command.C01, CommandArgs(property=s.properties[0])), t)
     for _ in range(6):
         t += 500
@@ -89,5 +89,5 @@ def test_only_the_operator_counts_as_heartbeat_not_any_reader():
         c.get("/api/state")  # un curl, un monitoreo o el sondeo de descubrimiento no son el operador
         c.post("/api/actions", json={"type": "SetChecks", "value": True})  # ni una orden sin sesión (401)
         assert runtime.last_client_ms == 0
-        c.post("/api/actions", json={"type": "SetChecks", "value": True}, headers=h)  # la del operador sí
+        c.post("/api/actions", json={"type": "SetChecks", "value": True, "propertyId": runtime.state.properties[0].id}, headers=h)  # la del operador sí
         assert runtime.last_client_ms > 0
